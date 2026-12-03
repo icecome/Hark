@@ -6,7 +6,7 @@ export interface ColumnWidths {
   list: number
 }
 
-export const COLUMN_DEFAULTS: ColumnWidths = { sidebar: 248, list: 384 }
+export const COLUMN_DEFAULTS: ColumnWidths = { sidebar: 248, list: 420 }
 
 /** Fixed bounds. A column narrower than its minimum stops being usable; wider stops leaving room
  * for the article. */

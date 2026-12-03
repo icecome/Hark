@@ -152,7 +152,7 @@ export const Reader = memo(function Reader({
                 className="btn"
                 onClick={onStar}
                 data-on={entry.starred ? "true" : "false"}
-                style={entry.starred ? { color: "var(--rs-warning)" } : undefined}
+                style={entry.starred ? { color: "var(--rs-ink)" } : undefined}
               >
                 <IconStar size={14} filled={entry.starred} />
                 {entry.starred ? "已收藏" : "收藏"}

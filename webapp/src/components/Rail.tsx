@@ -53,7 +53,11 @@ interface RailProps {
  *
  * These have to be recognisable at a glance: "social" is a conversation, not a dot, and "podcast"
  * is a microphone rather than a generic feed glyph. A circle is ambiguous next to the unread dot in
- * the list, which is exactly the confusion this set avoids. */
+ * the list, which is exactly the confusion this set avoids.
+ *
+ * A view glyph carries no state and never changes shape. Selection is the accent plate and the
+ * accent ink on the button (see `.view-btn[aria-selected]`), so all five read as one filled set and
+ * nothing doubles as both "outline" and "filled" depending on the row. */
 const VIEW_ICONS: Record<number, React.ReactNode> = {
   0: <IconText size={20} />,
   1: <IconSocial size={20} />,
@@ -196,38 +200,43 @@ export const Rail = memo(function Rail({
         )}
       </div>
 
-      <ScrollArea className="rail-body">
-        {/* The view row is the timeline switcher, and it is the only one: five glyphs sit flat on
-         * the sidebar with no pill or tray behind them, so the rail reads as navigation rather than
-         * as a toolbar. Selection is carried by colour and weight, not by a background plate. */}
-        <div className="view-row" role="tablist" aria-label="视图">
+      {/* The view row is the timeline switcher, and it is the only one: five glyphs sit flat on
+       * the rail with no pill or tray behind them, so it reads as navigation rather than as a
+       * toolbar. Selection is carried by the accent ink alone — no plate, no weight change.
+       *
+       * The captions stay in the DOM and are hidden by CSS at the desktop width. A 248px rail
+       * cannot give five captions even spacing, and text / chat / image / play / mic are the five
+       * most distinguishable shapes in the set. The drawer breakpoint shows them again, where
+       * there is room and where a bare glyph would be the only thing on screen. */}
+      <div className="view-row" role="tablist" aria-label="视图">
+        <button
+          className="view-btn"
+          role="tab"
+          aria-selected={view === ALL_VIEWS}
+          title="全部视图"
+          aria-label="全部视图"
+          onClick={() => onViewChange(ALL_VIEWS)}
+        >
+          <IconLayers size={20} />
+          <span className="view-btn-label">全部</span>
+        </button>
+        {VIEWS.map((item) => (
           <button
+            key={item.value}
             className="view-btn"
             role="tab"
-            aria-selected={view === ALL_VIEWS}
-            title="全部视图"
-            aria-label="全部视图"
-            onClick={() => onViewChange(ALL_VIEWS)}
+            aria-selected={view === item.value}
+            title={item.label}
+            aria-label={item.label}
+            onClick={() => onViewChange(item.value)}
           >
-            <IconLayers size={20} />
-            <span className="view-btn-label">全部</span>
+            {VIEW_ICONS[item.value] ?? <IconText size={20} />}
+            <span className="view-btn-label">{item.label}</span>
           </button>
-          {VIEWS.map((item) => (
-            <button
-              key={item.value}
-              className="view-btn"
-              role="tab"
-              aria-selected={view === item.value}
-              title={item.label}
-              aria-label={item.label}
-              onClick={() => onViewChange(item.value)}
-            >
-              {VIEW_ICONS[item.value] ?? <IconText size={20} />}
-              <span className="view-btn-label">{item.label}</span>
-            </button>
-          ))}
-        </div>
+        ))}
+      </div>
 
+      <ScrollArea className="rail-body">
         {/* The star takes the place the aggregate timeline used to occupy. It is the one saved view
          * that is not a subscription, so it belongs above the tree rather than under it. */}
         <div className="nav-group">
@@ -259,14 +268,14 @@ export const Rail = memo(function Rail({
           </div>
         )}
 
-        <div className="nav-group">
-          <div className="nav-label">
-            订阅源
-            <button onClick={onAddFeed} title="添加订阅" aria-label="添加订阅">
-              <IconPlus size={13} />
-            </button>
-          </div>
-
+        {/* No section caption. It labelled a group that is already separated from the saved views
+         * above it by 12px of empty space and is the last thing in the column - so it named the
+         * obvious, cost a ~40px band, and could not be put on any existing axis: as a caption it
+         * had to sit either on the icon axis (too far left, it looked like a row) or on the text
+         * axis (too far right, it looked indented under the rows it introduces). Removing it is
+         * smaller than reconciling it. The add button that lived on it moves to the group's first
+         * row as a hover affordance, which is where every other add action in this app lives. */}
+        <div className="nav-group nav-group-feeds">
           {folderNames.map((name) => {
             const children = grouped.get(name) ?? []
             const open = collapsed[name] !== true

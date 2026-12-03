@@ -44,6 +44,9 @@ node_modules/
 # produce.
 /data/
 /.testdata/
+/.iconwork/
+/.history/
+/.screenshots/
 
 # ---------------------------------------------------------------- runtime state
 #

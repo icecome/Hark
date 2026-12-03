@@ -82,11 +82,18 @@ export function ScrollArea({ className, children, viewRef, onContextMenu }: Scro
   })
 
   // A short highlight while scrolling tells the reader where the thumb is without needing hover.
+  //
+  // The same handler publishes the scroll offset as a boolean on the scroll box, because the header
+  // above it is a sibling: the header needs to know whether content is passing under it in order to
+  // paint its edge, and a CSS selector cannot read a sibling's scrollTop. The box states it and the
+  // header in the parent reads it with :has(). Nothing re-renders — one attribute write per scroll
+  // event, the same cost as the thumb's transform.
   const onScroll = useCallback(() => {
     sync()
     const outer = outerRef.current
     if (!outer) return
     outer.dataset.scrolling = "true"
+    outer.dataset.scrolled = (innerRef.current?.scrollTop ?? 0) > 8 ? "true" : "false"
     window.clearTimeout(hideTimer.current)
     hideTimer.current = window.setTimeout(() => {
       outer.dataset.scrolling = "false"

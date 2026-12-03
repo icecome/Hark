@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="zh-CN" data-mode="after" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Riven 视觉升级 · 前后对比预览</title>
+<style>
+/* ============================================================
+   Preview only. Tokens mirror webapp/src/styles/tokens.css.
+   Colour hue unchanged. Layers follow Apple split view:
+   translucent sidebar over window ground, content on white.
+   ============================================================ */
+:root {
+  color-scheme: light;
+  --accent: #005cb8;
+  --accent-fill: #0066cc;
+  --on-accent: #fff;
+  --accent-container: #e3f0fd;
+  --on-accent-container: #004b96;
+  --accent-ring: rgb(0 92 184 / .3);
+
+  --ground: #e8e8ed;
+  --surface: #fff;
+  --surface-2: #f5f5f7;
+  --surface-3: #ececf0;
+  --rail-bg: rgb(246 246 248 / .78);
+  --glass: rgb(255 255 255 / .76);
+
+  --ink: #1d1d1f;
+  --ink-2: #48484a;
+  --ink-3: #6e6e73;
+  --ink-4: #8e8e93;
+
+  --line: rgb(0 0 0 / .08);
+  --line-2: rgb(0 0 0 / .12);
+  --danger: #d70015;
+  --danger-container: #ffe8e8;
+
+  --row-hover: rgb(0 0 0 / .035);
+  --row-active: rgb(0 0 0 / .06);
+
+  --radius-xs: 5px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .05);
+  --shadow-3: 0 10px 30px -12px rgb(0 0 0 / .22), 0 2px 6px -2px rgb(0 0 0 / .08);
+
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
+    "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-read: "New York", "Iowan Old Style", "Charter", "Cambria", "Source Han Serif SC",
+    "Songti SC", "Noto Serif CJK SC", Georgia, serif;
+
+  --dur-1: 100ms;
+  --dur-2: 180ms;
+  --ease-std: cubic-bezier(.2, 0, 0, 1);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --accent: #6cb4ff;
+  --accent-fill: #0a84ff;
+  --on-accent: #001528;
+  --accent-container: rgb(10 132 255 / .18);
+  --on-accent-container: #eaf3ff;
+  --accent-ring: rgb(10 132 255 / .38);
+
+  --ground: #0a0a0a;
+  --surface: #1c1c1e;
+  --surface-2: #232326;
+  --surface-3: #2c2c2e;
+  --rail-bg: rgb(38 38 41 / .72);
+  --glass: rgb(28 28 30 / .76);
+
+  --ink: #f5f5f7;
+  --ink-2: #c7c7cc;
+  --ink-3: #a1a1a6;
+  --ink-4: #8e8e93;
+
+  --line: rgb(255 255 255 / .09);
+  --line-2: rgb(255 255 255 / .14);
+  --danger: #ff6961;
+  --danger-container: rgb(255 69 58 / .18);
+
+  --row-hover: rgb(255 255 255 / .05);
+  --row-active: rgb(255 255 255 / .09);
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .5);
+  --shadow-3: 0 10px 30px -12px rgb(0 0 0 / .7), 0 2px 6px -2px rgb(0 0 0 / .4);
+}
+
+/* before: everything one tone, lines everywhere */
+html[data-mode="before"] { --ground: #f5f5f7; --rail-bg: #ececf0; }
+html[data-mode="before"][data-theme="dark"] { --ground: #000; --rail-bg: #232326; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: background-color 200ms var(--ease-std);
+}
+
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+svg { flex-shrink: 0; vertical-align: middle; fill: currentColor; }
+
+/* ---------------- preview chrome ---------------- */
+.toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.toolbar strong { color: var(--ink); font-weight: 600; font-size: 13px; }
+.toolbar .spacer { flex: 1; }
+.seg { display: flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--surface-2); }
+.seg button {
+  height: 24px; padding: 0 9px; border-radius: 5px; font-size: 12px; color: var(--ink-3);
+  transition: background-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std);
+}
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 500; box-shadow: var(--shadow-1); }
+
+.hint {
+  position: fixed; left: 16px; bottom: 14px; z-index: 90; max-width: 430px;
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px;
+  background: var(--glass);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  font-size: 11px; line-height: 1.6; color: var(--ink-3);
+  box-shadow: var(--shadow-3); pointer-events: none;
+}
+.hint b { color: var(--ink-2); font-weight: 600; }
+
+/* ---------------- shell ---------------- */
+.app {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: 248px minmax(0, 420px) minmax(0, 1fr);
+  overflow: hidden;
+  background: var(--ground);
+  transition: background-color 200ms var(--ease-std);
+}
+
+.rail, .pane, .reader { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+
+/* sidebar = translucent material floating over the window ground */
+.rail {
+  background: var(--rail-bg);
+  backdrop-filter: saturate(180%) blur(30px);
+  -webkit-backdrop-filter: saturate(180%) blur(30px);
+}
+html[data-mode="before"] .rail { backdrop-filter: none; -webkit-backdrop-filter: none; border-right: 1px solid var(--line); }
+
+.pane { background: var(--surface); border-left: 1px solid var(--line); }
+html[data-mode="before"] .pane { border-left: 0; }
+.reader { background: var(--surface); border-left: 1px solid var(--line); }
+
+/* ---------------- rail ---------------- */
+.rail-head { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 12px 0 16px; flex-shrink: 0; }
+.brand { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.brand-mark {
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px;
+  background: var(--accent-fill); color: var(--on-accent); flex-shrink: 0; box-shadow: var(--shadow-1);
+}
+html[data-mode="after"] .brand-mark { width: 27px; height: 27px; border-radius: 8px; box-shadow: var(--shadow-1), inset 0 1px 0 rgb(255 255 255 / .2); }
+.brand-name { font-size: 14px; font-weight: 600; letter-spacing: -.012em; white-space: nowrap; }
+html[data-mode="after"] .brand-name { font-family: var(--font-read); font-size: 16px; letter-spacing: -.008em; }
+
+.icon-btn {
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-sm);
+  color: var(--ink-3);
+  transition: background-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std), transform 90ms var(--ease-std);
+}
+.icon-btn:hover { background: var(--row-hover); color: var(--ink); }
+html[data-mode="after"] .icon-btn:active { transform: scale(.94); }
+
+.rail-search { position: relative; display: flex; align-items: center; margin: 0 8px 10px; flex-shrink: 0; }
+.rail-search .s-icon { position: absolute; left: 8px; display: grid; place-items: center; color: var(--ink-4); pointer-events: none; }
+.rail-search input {
+  width: 100%; height: 28px; padding: 0 24px 0 28px;
+  border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: var(--row-hover); color: var(--ink); font: inherit; font-size: 12px; outline: none;
+  transition: background-color var(--dur-1) var(--ease-std), border-color var(--dur-1) var(--ease-std);
+}
+.rail-search input::placeholder { color: var(--ink-4); }
+.rail-search input:focus { background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+
+/* view switcher: icons only, selection carried by accent colour alone */
+.view-row {
+  display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  margin: 0 8px 12px; flex-shrink: 0;
+}
+.view-btn {
+  display: grid; place-items: center; height: 30px;
+  border-radius: var(--radius-sm); color: var(--ink-3);
+  transition: color var(--dur-1) var(--ease-std), background-color var(--dur-1) var(--ease-std);
+}
+.view-btn svg { width: 20px; height: 20px; }
+.view-btn:hover { background: var(--row-hover); color: var(--ink); }
+.view-btn[aria-selected="true"] { color: var(--accent); }
+html[data-mode="before"] .view-row {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px;
+  padding: 4px; border-radius: 12px; background: var(--surface-3);
+  margin: 0 8px 12px;
+}
+html[data-mode="before"] .view-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  width: auto; height: auto; padding: 7px 0 5px; border-radius: 10px; color: var(--ink-4);
+}
+html[data-mode="before"] .view-btn span { display: block; font-size: 10px; line-height: 1; }
+html[data-mode="before"] .view-btn[aria-selected="true"] {
+  color: var(--accent); background: var(--accent-container);
+  box-shadow: inset 0 0 0 1px var(--accent-ring);
+}
+.view-btn span { display: none; }
+
+.rail-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 16px; scrollbar-width: none; }
+.rail-body::-webkit-scrollbar { width: 0; }
+
+.nav-group + .nav-group { margin-top: 14px; }
+.nav-label {
+  padding: 4px 8px 3px;
+  font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-4);
+}
+.nav-item {
+  position: relative;
+  display: flex; align-items: center; gap: 7px; width: 100%; height: 28px;
+  padding: 0 8px; border-radius: var(--radius-sm);
+  font-size: 13px; font-weight: 400; color: var(--ink-2); text-align: left;
+  transition: background-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std);
+}
+.nav-item:hover { background: var(--row-hover); }
+.nav-item .n-icon { display: grid; place-items: center; flex-shrink: 0; color: var(--ink-3); }
+.nav-item .n-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-item .n-count { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink-4); }
+
+/* selected: same grey fill as the article list, no accent, no seam */
+.nav-item[aria-current="true"] { background: var(--row-active); color: var(--ink); font-weight: 500; }
+.nav-item[aria-current="true"] .n-icon { color: var(--ink-2); }
+.nav-item[aria-current="true"] .n-count { color: var(--ink-3); }
+
+/* before: accent block + left bar */
+html[data-mode="before"] .nav-item[aria-current="true"] {
+  background: var(--accent-container); color: var(--on-accent-container); font-weight: 500;
+}
+html[data-mode="before"] .nav-item[aria-current="true"] .n-icon { color: var(--accent); }
+html[data-mode="before"] .nav-item[aria-current="true"]::before {
+  content: ""; position: absolute; left: 0; top: 50%; width: 2px; height: 16px;
+  border-radius: 2px; background: var(--accent); transform: translateY(-50%);
+}
+
+.nav-row { display: flex; align-items: center; height: 28px; border-radius: var(--radius-sm); }
+.nav-row:hover { background: var(--row-hover); }
+.nav-caret {
+  display: grid; place-items: center; width: 16px; height: 16px; margin-left: 4px;
+  flex-shrink: 0; color: var(--ink-4);
+}
+.nav-row-label {
+  display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; height: 100%;
+  padding-right: 8px; font-size: 13px; color: var(--ink-2);
+}
+.nav-item.is-child { padding-left: 27px; }
+
+.rail-foot { flex-shrink: 0; padding: 8px; }
+html[data-mode="before"] .rail-foot { border-top: 1px solid var(--line); }
+.account {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px;
+  border-radius: var(--radius-sm); text-align: left;
+  transition: background-color var(--dur-1) var(--ease-std);
+}
+.account:hover { background: var(--row-hover); }
+.avatar {
+  display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px;
+  background: var(--accent-container); color: var(--on-accent-container);
+  font-size: 11px; font-weight: 600; flex-shrink: 0;
+}
+.account-name { flex: 1; min-width: 0; font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account > svg { color: var(--ink-4); }
+
+/* ---------------- list pane ---------------- */
+.pane-head {
+  position: relative; flex-shrink: 0; padding: 6px 12px;
+  background: var(--surface); z-index: 2;
+  border-bottom: 1px solid var(--line);
+  transition: box-shadow var(--dur-2) var(--ease-std), border-color var(--dur-2) var(--ease-std);
+}
+.pane-title-row { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 2px; }
+.pane-title { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; letter-spacing: -.018em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane-sub { font-size: 11px; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+html[data-mode="after"] .pane-head { border-bottom-color: transparent; }
+html[data-mode="after"] .pane-head.is-scrolled { box-shadow: 0 1px 0 var(--line), 0 8px 14px -12px rgb(0 0 0 / .35); }
+
+.list-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 16px; scrollbar-width: none; }
+.list-scroll::-webkit-scrollbar { width: 0; }
+
+/* entry: four columns — unread dot / feed icon / text / thumbnail */
+.entry { position: relative; border-radius: var(--radius-md); transition: background-color var(--dur-1) var(--ease-std); }
+.entry:hover { background: var(--row-hover); }
+.entry[data-active="true"] { background: var(--row-active); }
+
+.entry-open {
+  display: grid;
+  grid-template-columns: 8px 36px minmax(0, 1fr) 76px;
+  column-gap: 10px;
+  align-items: start;
+  width: 100%; padding: 12px 12px 12px 8px;
+  text-align: left; border-radius: inherit;
+}
+
+.entry-dot {
+  width: 8px; height: 8px; margin-top: 14px; border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-container);
+  transition: background-color var(--dur-1) var(--ease-std);
+}
+.entry[data-read="true"] .entry-dot { background: transparent; box-shadow: none; }
+
+/* feed icon: top-aligned, tall enough to span the feed line and the title */
+.entry-mark {
+  display: grid; place-items: center;
+  width: 36px; height: 36px; border-radius: var(--radius-md);
+  background: var(--surface-2); color: var(--ink-3);
+  font-size: 13px; font-weight: 600; text-transform: uppercase;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+html[data-mode="before"] .entry-mark {
+  width: 20px; height: 20px; border-radius: var(--radius-xs); font-size: 10px; box-shadow: none;
+  background: var(--surface-3);
+}
+
+.entry-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.entry-meta {
+  display: flex; align-items: center; gap: 5px; min-width: 0;
+  overflow: hidden; white-space: nowrap;
+  font-size: 11px; color: var(--ink-4);
+}
+.entry-meta .feed { overflow: hidden; text-overflow: ellipsis; }
+.entry-meta .time { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.entry-title {
+  display: -webkit-box; margin: 0;
+  font-size: 15px; font-weight: 600; line-height: 1.4; letter-spacing: -.008em; color: var(--ink);
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+html[data-mode="before"] .entry-title { font-size: 14px; letter-spacing: 0; }
+.entry[data-read="true"] .entry-title { color: var(--ink-2); font-weight: 500; }
+.entry-summary {
+  display: -webkit-box; margin: 1px 0 0;
+  font-size: 13px; line-height: 1.5; color: var(--ink-3);
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+html[data-mode="before"] .entry-summary { -webkit-line-clamp: 3; color: var(--ink-3); }
+.entry-thumb {
+  width: 76px; height: 60px; border-radius: var(--radius-sm); object-fit: cover;
+  background: linear-gradient(135deg, var(--surface-3), var(--surface-2));
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.entry[data-read="true"] .entry-thumb { opacity: .8; }
+
+/* ---------------- reader ---------------- */
+.reader-head {
+  display: flex; align-items: center; gap: 2px; height: 50px; padding: 0 12px; flex-shrink: 0;
+  background: var(--glass);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--line);
+  position: relative; z-index: 2;
+  transition: box-shadow var(--dur-2) var(--ease-std), border-color var(--dur-2) var(--ease-std);
+}
+html[data-mode="after"] .reader-head { border-bottom-color: transparent; }
+html[data-mode="after"] .reader-head.is-scrolled { box-shadow: 0 1px 0 var(--line), 0 8px 14px -12px rgb(0 0 0 / .35); }
+.reader-head .head-title { flex: 1; min-width: 0; padding: 0 6px; font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.reader-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.reader-scroll::-webkit-scrollbar { width: 0; }
+
+.article { max-width: 680px; margin: 0 auto; padding: 40px 32px 96px; }
+.article-eyebrow { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-4); }
+.article-title {
+  margin: 10px 0 0; font-family: var(--font-read);
+  font-size: 33px; font-weight: 600; line-height: 1.24; letter-spacing: -.021em;
+  color: var(--ink); text-wrap: balance;
+}
+.article-byline {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+  margin-top: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--line);
+  font-size: 12px; color: var(--ink-3);
+}
+.article-toolbar { display: flex; gap: 4px; margin-left: auto; }
+.article-body {
+  margin-top: 22px; font-family: var(--font-read);
+  font-size: 17px; line-height: 1.75; letter-spacing: -.003em; color: var(--ink);
+}
+.article-body p { margin: 0 0 1.1em; }
+.article-body h2 { margin: 1.7em 0 .6em; font-family: var(--font-ui); font-size: 1.26em; font-weight: 600; letter-spacing: -.016em; line-height: 1.4; }
+.article-body blockquote { margin: 0 0 1.1em; padding: 2px 0 2px 14px; border-left: 2px solid var(--line-2); color: var(--ink-2); font-style: italic; }
+.article-body figure { margin: 1.4em 0; }
+.article-body .fig {
+  height: 200px; border-radius: var(--radius-md);
+  background:
+    repeating-linear-gradient(45deg, transparent 0 10px, rgb(0 0 0 / .025) 10px 11px),
+    linear-gradient(135deg, var(--surface-3), var(--surface-2));
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.article-body figcaption { margin-top: 8px; font-family: var(--font-ui); font-size: 12px; color: var(--ink-4); text-align: center; }
+.article-foot { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  height: 28px; padding: 0 11px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line-2); background: var(--surface); color: var(--ink);
+  font-size: 12px; font-weight: 500; white-space: nowrap;
+  transition: background-color var(--dur-1) var(--ease-std), transform 90ms var(--ease-std);
+}
+.btn:hover { background: var(--surface-2); }
+html[data-mode="after"] .btn:active { transform: scale(.98); }
+.btn-sm { height: 24px; padding: 0 8px; font-size: 11px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+}
+@media (max-width: 1180px) {
+  .app { grid-template-columns: 224px minmax(0, 348px) minmax(0, 1fr); }
+  .article { padding: 32px 24px 96px; }
+  .article-title { font-size: 28px; }
+}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <strong>Riven 视觉升级预览</strong>
+  <span>主色与中性色未改动，只调整层次、形态、排版、动效</span>
+  <span class="spacer"></span>
+  <div class="seg" role="group" aria-label="对比模式">
+    <button type="button" data-set-mode="before" aria-pressed="false">改进前</button>
+    <button type="button" data-set-mode="after" aria-pressed="true">改进后</button>
+  </div>
+  <div class="seg" role="group" aria-label="主题">
+    <button type="button" data-set-theme="light" aria-pressed="true">浅色</button>
+    <button type="button" data-set-theme="dark" aria-pressed="false">深色</button>
+  </div>
+</div>
+
+<div class="app">
+  <!-- ============ rail ============ -->
+  <aside class="rail">
+    <div class="rail-head">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24"><path d="M6.18 17.82a1.64 1.64 0 1 1 0-3.28 1.64 1.64 0 0 1 0 3.28Zm-1.5-6.4v2.4a8.2 8.2 0 0 1 8.2 8.2h2.4c0-5.86-4.74-10.6-10.6-10.6Zm0-4.8v2.4c7.24 0 13 5.76 13 13h2.4c0-8.56-6.84-15.4-15.4-15.4Z"/></svg>
+        </span>
+        <span class="brand-name">Riven</span>
+      </div>
+      <button class="icon-btn" aria-label="添加订阅">
+        <svg width="16" height="16" viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z"/></svg>
+      </button>
+    </div>
+
+    <div class="rail-search">
+      <span class="s-icon">
+        <svg width="13" height="13" viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.06l4.24 4.24-1.4 1.4-4.24-4.24A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
+      </span>
+      <input type="search" placeholder="搜索订阅与文章" aria-label="搜索" />
+    </div>
+
+    <div class="view-row" role="tablist" aria-label="视图">
+      <button class="view-btn" role="tab" aria-selected="true" title="全部" aria-label="全部">
+        <svg width="17" height="17" viewBox="0 0 24 24"><path d="M4 5h16v2H4V5Zm0 6h16v2H4v-2Zm0 6h10v2H4v-2Z"/></svg>
+      </button>
+      <button class="view-btn" role="tab" aria-selected="false" title="收藏" aria-label="收藏">
+        <svg width="17" height="17" viewBox="0 0 24 24"><path d="m12 2 2.9 6.26L21.5 9l-4.75 4.6 1.12 6.65L12 17.1l-5.87 3.15 1.12-6.65L2.5 9l6.6-.74L12 2Z"/></svg>
+      </button>
+      <button class="view-btn" role="tab" aria-selected="false" title="稍后读" aria-label="稍后读">
+        <svg width="17" height="17" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm1 3v4.6l3.2 1.9-1 1.7-4.2-2.5V7h2Z"/></svg>
+      </button>
+      <button class="view-btn" role="tab" aria-selected="false" title="动态" aria-label="动态">
+        <svg width="17" height="17" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg>
+      </button>
+      <button class="view-btn" role="tab" aria-selected="false" title="订阅" aria-label="订阅">
+        <svg width="17" height="17" viewBox="0 0 24 24"><path d="M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z"/></svg>
+      </button>
+    </div>
+
+    <div class="rail-body">
+      <div class="nav-group">
+        <div class="nav-label">今天</div>
+        <button class="nav-item" aria-current="true">
+          <span class="n-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 5h16v2H4V5Zm0 6h16v2H4v-2Zm0 6h10v2H4v-2Z"/></svg></span>
+          <span class="n-text">全部文章</span>
+          <span class="n-count">128</span>
+        </button>
+        <button class="nav-item">
+          <span class="n-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path d="m12 2 2.9 6.26L21.5 9l-4.75 4.6 1.12 6.65L12 17.1l-5.87 3.15 1.12-6.65L2.5 9l6.6-.74L12 2Z"/></svg></span>
+          <span class="n-text">收藏</span>
+          <span class="n-count">12</span>
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label">订阅</div>
+        <div class="nav-row">
+          <button class="nav-caret" aria-label="折叠">
+            <svg width="13" height="13" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6-1.4-1.4 4.6-4.6-4.6-4.6L9 6Z"/></svg>
+          </button>
+          <button class="nav-row-label">
+            <span class="n-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z"/></svg></span>
+            <span class="n-text">技术</span>
+            <span class="n-count">42</span>
+          </button>
+        </div>
+        <button class="nav-item is-child">
+          <span class="n-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 4h16v16H4V4Zm2 2v12h12V6H6Z"/></svg></span>
+          <span class="n-text">少数派</span>
+          <span class="n-count">18</span>
+        </button>
+        <button class="nav-item is-child">
+          <span class="n-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 4h16v16H4V4Zm2 2v12h12V6H6Z"/></svg></span>
+          <span class="n-text">阮一峰的网络日志</span>
+          <span class="n-count">7</span>
+        </button>
+        <button class="nav-item is-child">
+          <span class="n-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 4h16v16H4V4Zm2 2v12h12V6H6Z"/></svg></span>
+          <span class="n-text">Hacker News</span>
+          <span class="n-count">24</span>
+        </button>
+        <div class="nav-row">
+          <button class="nav-caret" aria-label="折叠">
+            <svg width="13" height="13" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6-1.4-1.4 4.6-4.6-4.6-4.6L9 6Z"/></svg>
+          </button>
+          <button class="nav-row-label">
+            <span class="n-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z"/></svg></span>
+            <span class="n-text">设计</span>
+            <span class="n-count">31</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="rail-foot">
+      <button class="account">
+        <span class="avatar">Y</span>
+        <span class="account-name">yu</span>
+        <svg width="14" height="14" viewBox="0 0 24 24"><path d="M12 8.6 15.4 12 12 15.4 8.6 12 12 8.6ZM19.4 12l-3 3 .9.9 3-3-3-3-.9.9 3 3ZM4.6 12l3-3-.9-.9-3 3 3 3 .9-.9-3-3Z"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ============ list ============ -->
+  <section class="pane">
+    <div class="pane-head" id="paneHead">
+      <div class="pane-title-row">
+        <h1 class="pane-title">全部文章</h1>
+        <span class="pane-sub">128 篇未读</span>
+        <button class="icon-btn" aria-label="只看未读" style="color:var(--accent)">
+          <svg width="15" height="15" viewBox="0 0 24 24"><path d="M12 4.5a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z"/></svg>
+        </button>
+        <button class="icon-btn" aria-label="刷新">
+          <svg width="15" height="15" viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7Z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="list-scroll" id="listScroll">
+      <article class="entry" data-active="true">
+        <button class="entry-open">
+          <span class="entry-dot"></span>
+          <span class="entry-mark" aria-hidden>少</span>
+          <span class="entry-main">
+            <span class="entry-meta"><span class="feed">少数派</span><span>·</span><span class="time">12 分钟前</span></span>
+            <h2 class="entry-title">当阅读器不再争夺注意力：一份关于信息密度的设计笔记</h2>
+            <p class="entry-summary">订阅工具的价值不在于聚合多少内容，而在于让人更快判断「这条要不要读」。密度、层次与节奏，决定了这个判断要花多少秒。</p>
+          </span>
+          <span class="entry-thumb" aria-hidden></span>
+        </button>
+      </article>
+
+      <article class="entry">
+        <button class="entry-open">
+          <span class="entry-dot"></span>
+          <span class="entry-mark" aria-hidden>阮</span>
+          <span class="entry-main">
+            <span class="entry-meta"><span class="feed">阮一峰的网络日志</span><span>·</span><span class="time">1 小时前</span></span>
+            <h2 class="entry-title">科技爱好者周刊（第 372 期）：把工具做小</h2>
+            <p class="entry-summary">本周话题：一个功能齐全的工具，往往输给一个只做一件事但做得极顺手的工具。附本周开源项目与读者留言。</p>
+          </span>
+          <span class="entry-thumb" aria-hidden></span>
+        </button>
+      </article>
+
+      <article class="entry" data-read="true">
+        <button class="entry-open">
+          <span class="entry-dot"></span>
+          <span class="entry-mark" aria-hidden>HN</span>
+          <span class="entry-main">
+            <span class="entry-meta"><span class="feed">Hacker News</span><span>·</span><span class="time">3 小时前</span></span>
+            <h2 class="entry-title">SQLite 作为应用文件格式的十年实践</h2>
+            <p class="entry-summary">从单文件可备份，到崩溃一致性，再到跨版本迁移。作者复盘了把 SQLite 当作「文档格式」而非「数据库」的取舍。</p>
+          </span>
+        </button>
+      </article>
+
+      <article class="entry">
+        <button class="entry-open">
+          <span class="entry-dot"></span>
+          <span class="entry-mark" aria-hidden>设</span>
+          <span class="entry-main">
+            <span class="entry-meta"><span class="feed">设计参考</span><span>·</span><span class="time">5 小时前</span></span>
+            <h2 class="entry-title">为什么系统蓝配中性灰依然高级：论明度秩序</h2>
+            <p class="entry-summary">高级感来自受控的明度台阶、明确的尺度对比和克制的分隔线，而不是色相本身。本文用三组界面拆解这套秩序。</p>
+          </span>
+          <span class="entry-thumb" aria-hidden></span>
+        </button>
+      </article>
+
+      <article class="entry" data-read="true">
+        <button class="entry-open">
+          <span class="entry-dot"></span>
+          <span class="entry-mark" aria-hidden>R</span>
+          <span class="entry-main">
+            <span class="entry-meta"><span class="feed">Rust 日报</span><span>·</span><span class="time">昨天</span></span>
+            <h2 class="entry-title">用 axum 写一个带增量同步的 RSS 服务</h2>
+            <p class="entry-summary">从游标设计到条件请求，逐步实现一个只在有变化时返回数据的同步接口，并讨论客户端信任游标的边界条件。</p>
+          </span>
+        </button>
+      </article>
+
+      <article class="entry" data-read="true">
+        <button class="entry-open">
+          <span class="entry-dot"></span>
+          <span class="entry-mark" aria-hidden>G</span>
+          <span class="entry-main">
+            <span class="entry-meta"><span class="feed">Google Design</span><span>·</span><span class="time">昨天</span></span>
+            <h2 class="entry-title">Tonal surfaces: using luminance instead of shadow</h2>
+            <p class="entry-summary">Elevation does not have to be a drop shadow. A controlled tone step can carry hierarchy with less visual noise.</p>
+          </span>
+        </button>
+      </article>
+
+      <article class="entry" data-read="true">
+        <button class="entry-open">
+          <span class="entry-dot"></span>
+          <span class="entry-mark" aria-hidden>F</span>
+          <span class="entry-main">
+            <span class="entry-meta"><span class="feed">Fluent 设计</span><span>·</span><span class="time">2 天前</span></span>
+            <h2 class="entry-title">Hairline, outline, and when a border earns its place</h2>
+            <p class="entry-summary">A border that appears only when content scrolls under a header does more work than one that is always drawn.</p>
+          </span>
+        </button>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ reader ============ -->
+  <main class="reader">
+    <div class="reader-head" id="readerHead">
+      <button class="icon-btn" aria-label="收藏">
+        <svg width="15" height="15" viewBox="0 0 24 24"><path d="m12 2 2.9 6.26L21.5 9l-4.75 4.6 1.12 6.65L12 17.1l-5.87 3.15 1.12-6.65L2.5 9l6.6-.74L12 2Zm0 3.4L10.1 9.3l-4.2.5 3.1 3-.8 4.3 3.8-2.1 3.8 2.1-.8-4.3 3.1-3-4.2-.5L12 5.4Z"/></svg>
+      </button>
+      <span class="head-title">少数派 · 当阅读器不再争夺注意力</span>
+      <button class="icon-btn" aria-label="在浏览器打开">
+        <svg width="15" height="15" viewBox="0 0 24 24"><path d="M14 3h7v7h-2V6.4l-8.3 8.3-1.4-1.4L17.6 5H14V3ZM5 5h6v2H7v10h10v-4h2v6H5V5Z"/></svg>
+      </button>
+      <button class="icon-btn" aria-label="更多">
+        <svg width="15" height="15" viewBox="0 0 24 24"><path d="M6 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm6 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm6 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z"/></svg>
+      </button>
+    </div>
+
+    <div class="reader-scroll" id="readerScroll">
+      <article class="article">
+        <div class="article-eyebrow">
+          <span>少数派</span><span>·</span><span>2026 年 12 月 3 日</span>
+        </div>
+        <h1 class="article-title">当阅读器不再争夺注意力：一份关于信息密度的设计笔记</h1>
+        <div class="article-byline">
+          <span>作者 · 林一</span><span>·</span><span>约 8 分钟</span>
+          <span class="article-toolbar">
+            <button class="btn btn-sm">全文提取</button>
+            <button class="btn btn-sm">标记已读</button>
+          </span>
+        </div>
+
+        <div class="article-body">
+          <p>订阅工具的价值不在于聚合多少内容，而在于让人更快判断「这条要不要读」。这个判断通常发生在半秒之内，而它依赖的不是信息量，是信息的排列方式。</p>
+          <p>我们把一屏之内的明度台阶控制在三级：窗口底、索引面、阅读面。台阶差很小，小到看不出「涂了颜色」，但眼睛仍然能读出谁在谁上面。这是层次的第一层含义——不是加阴影，而是分配明度。</p>
+          <h2>密度不是把字变小</h2>
+          <p>提高信息密度最常见的错误是缩字号、压行高。真正有效的是制造台阶：标题比摘要大两级，摘要比来源大一级，权重差拉到两百以上。三行文字因此各自有位置，读者的眼睛不需要重新对焦。</p>
+          <blockquote>克制的界面不是没有细节，而是细节都放在同一个方向上。</blockquote>
+          <p>同样重要的是线的数量。顶栏一条、栏头一条、页脚一条、署名区一条，四条线就把界面切成了表格。把它们改成「滚动时才出现的边缘投影」，静止时无缝，滚动时内容从顶栏下穿过，层次自然浮现。</p>
+          <figure>
+            <div class="fig" aria-hidden></div>
+            <figcaption>同一组内容，只改明度分配与分隔方式，密度感知会明显不同。</figcaption>
+          </figure>
+          <h2>动效负责「活着」</h2>
+          <p>按下时缩到 0.98，选中时底色轻微加深。这些动作都很短，短到说不出名字，但界面因此不像一张静态截图。动效的作用不是炫技，是让状态变化有一个可以被感知的过程。</p>
+          <p>最后是排版。界面用无衬线，正文用衬线，这条分界比任何装饰都更能说明「这是工具，也是读物」。字号、行高、字距都不必夸张，只要稳定，读久了自然舒服。</p>
+        </div>
+
+        <div class="article-foot">
+          <button class="btn">标记已读</button>
+          <button class="btn">收藏</button>
+          <button class="btn">在浏览器打开</button>
+        </div>
+      </article>
+    </div>
+  </main>
+</div>
+
+<div class="hint" id="hint">
+  <b>本轮改动：</b>视图切换改为纯图标、选中只换强调色 · 侧栏选中改为灰色填充，与文章卡片一致 · 文章行改为四列（未读点 / 站点图标 / 文字 / 头图）
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement
+  var modeButtons = document.querySelectorAll("[data-set-mode]")
+  var themeButtons = document.querySelectorAll("[data-set-theme]")
+
+  function setMode(mode) {
+    root.dataset.mode = mode
+    modeButtons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.setMode === mode)) })
+  }
+  function setTheme(theme) {
+    root.dataset.theme = theme
+    themeButtons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.setTheme === theme)) })
+  }
+
+  modeButtons.forEach(function (b) { b.addEventListener("click", function () { setMode(b.dataset.setMode) }) })
+  themeButtons.forEach(function (b) { b.addEventListener("click", function () { setTheme(b.dataset.setTheme) }) })
+
+  function bindScroll(scroller, head) {
+    scroller.addEventListener("scroll", function () {
+      head.classList.toggle("is-scrolled", scroller.scrollTop > 8)
+    }, { passive: true })
+  }
+  bindScroll(document.getElementById("listScroll"), document.getElementById("paneHead"))
+  bindScroll(document.getElementById("readerScroll"), document.getElementById("readerHead"))
+})()
+</script>
+</body>
+</html>

@@ -23,76 +23,142 @@
    * Apple system blue. `#0071e3` is the shade that holds 4.5:1 against white for text; `#007aff`
    * is the iOS fill and reads too light at small sizes on a white surface.
    */
-  --rs-accent: #0071e3;
-  --rs-accent-hover: #0062c4;
-  --rs-accent-press: #0055a8;
+  /* The ink values and the fill values are separate jobs, so they are separate tokens:
+   *
+   *   --rs-accent       text on a surface, a hairline, a 6px dot. Must clear 4.5:1 on every surface
+   *                     it lands on, which is surface-3/4 as well as white, so it is the darker
+   *                     #005cb8 (6.52 on white, 5.05 on surface-4).
+   *   --rs-accent-fill  a filled plate - primary button, switch track, brand tile. Nothing is read
+   *                     on top of it except --rs-on-accent, which clears 6.29 there.
+   *
+   * #0071e3 was doing both jobs. As ink it failed at 3.64 on surface-4 and 4.31 on the sidebar's
+   * ground; as a pale container treatment it left --rs-ink-4 near 3:1.
+   */
+  --rs-accent: #005cb8;
+  --rs-accent-hover: #00509f;
+  --rs-accent-press: #004587;
+  --rs-accent-fill: #0066cc;
+  --rs-accent-fill-hover: #0059b3;
+  --rs-accent-fill-press: #004d99;
   --rs-on-accent: #ffffff;
+  --rs-focus: #005cb8;
   /* MD3 container: the tonal fill behind a selected row or a soft badge. */
   --rs-accent-container: #e3f0fd;
   --rs-on-accent-container: #004b96;
-  --rs-accent-soft: rgb(0 113 227 / 0.1);
-  --rs-accent-ring: rgb(0 113 227 / 0.32);
+  --rs-accent-soft: rgb(0 92 184 / 0.1);
+  --rs-accent-ring: rgb(0 92 184 / 0.32);
 
   /* ---------------------------------------------------------------- surfaces
    *
-   * Apple's system greys, ordered by tone. `ground` is the window backdrop, `surface` is a column,
-   * and each step up is used for one level of nesting only.
+   * Three lightness steps, not one flat plane with lines drawn on it:
+   *
+   *   ground    the window backdrop. Darker than every column, so a column reads as a sheet laid
+   *             on the window rather than as a region painted into it. #e8e8ed, not #f5f5f7: at
+   *             0.02 of contrast the step was invisible and the hairline had to carry the whole
+   *             separation, which is what made the shell read as a table.
+   *   surface   a content column (list, reader). Pure white.
+   *   surface-2 the recessed step inside a column: an icon well, a code block, a search field.
+   *
+   * The step between ground and surface is the hierarchy. Nothing else has to assert it.
    */
-  --rs-ground: #f5f5f7;
+  --rs-ground: #e8e8ed;
   --rs-surface: #ffffff;
   --rs-surface-2: #f5f5f7;
   --rs-surface-3: #ececf0;
   --rs-surface-4: #e2e2e7;
 
-  /* Liquid Glass: the translucent chrome that content scrolls beneath. */
-  --rs-glass: rgb(255 255 255 / 0.72);
-  --rs-glass-strong: rgb(255 255 255 / 0.86);
+  /* The rail is translucent material over the ground, not an opaque column: whatever scrolls under
+   * it tints it. 78% opacity plus a 30px saturate/blur is the value the preview settles on — enough
+   * to read as glass, opaque enough that 13px text keeps its contrast. */
+  --rs-rail-bg: rgb(246 246 248 / 0.78);
+  /* Liquid Glass: the chrome that content scrolls beneath. */
+  --rs-glass: rgb(255 255 255 / 0.76);
+  --rs-glass-strong: rgb(255 255 255 / 0.88);
+
+  /* Row states are neutral, not tonal. A hovered or selected row is the same grey in the rail and
+   * in the list, which is what makes the two columns read as one source list. */
+  --rs-row-hover: rgb(0 0 0 / 0.035);
+  --rs-row-active: rgb(0 0 0 / 0.06);
 
   /* ---------------------------------------------------------------- ink */
   --rs-ink: #1d1d1f;
   --rs-ink-2: #48484a;
-  --rs-ink-3: #6e6e73;
-  --rs-ink-4: #8e8e93;
+  --rs-ink-3: #5f5f64;
+  /* Only placeholders and disabled text; a visible label must use --rs-ink-3 or darker. #8e8e93 was
+   * 3.26:1 on white and 2.99:1 on the sidebar ground, under the 4.5:1 body-text floor; #7a7a7f is
+   * 4.27:1 on white, the largest step that still stays visibly quieter than --rs-ink-3. */
+  --rs-ink-4: #7a7a7f;
   --rs-ink-inverse: #ffffff;
 
   /* ---------------------------------------------------------------- lines
    *
-   * Apple uses one hairline, not a set of borders. `line` is the only real separator; `line-strong`
-   * exists for a control that needs to read as an outline.
+   * Two hairline weights, both drawn as alpha over whatever is under them so a line over the glass
+   * rail and a line over a white column look like the same line:
+   *
+   *   line    the only real separator. Fluent 2 strokeWidthThin, Apple 1px hairline.
+   *   line-2  an outline a control needs in order to read as a control (inputs, buttons).
+   *
+   * Fluent's rule is that a stroke is a structural boundary, not decoration. Four of them at once
+   * (top bar, column head, footer, byline) cuts the window into a table, so the headers drop their
+   * border at rest and grow one only while content is passing under them.
    */
-  --rs-line: #e3e3e8;
-  --rs-line-2: #d6d6dc;
-  --rs-line-strong: #c7c7cc;
+  --rs-line: rgb(0 0 0 / 0.08);
+  --rs-line-2: rgb(0 0 0 / 0.12);
+  --rs-line-strong: rgb(0 0 0 / 0.18);
 
   /* ---------------------------------------------------------------- status */
   --rs-danger: #d70015;
   --rs-danger-container: #ffe8e8;
+  /* --rs-success and --rs-danger only clear 4.5:1 on surface-2: at 4.17 on surface-3/4 they are
+   * dots, hairlines and glyphs, never text. Text that says "saved" or "failed" uses the -text pair,
+   * which is one step darker and clears 5.4:1 on all four light surfaces. */
   --rs-success: #1d7a3a;
+  --rs-success-text: #14642e;
   --rs-success-container: #e6f5ea;
-  --rs-warning: #9a5b00;
+  --rs-danger-text: #b8000f;
+  /* Status ink is a glyph-and-text colour, so each one clears 4.5:1 on surface-4, the darkest
+   * surface a badge can land on, not only on white. */
+  --rs-warning: #7a4800;
   --rs-warning-container: #fff2de;
 
   /* ---------------------------------------------------------------- radii
    *
-   * Apple's continuous-curvature scale, rounded to the nearest 2px. */
-  --rs-radius-xs: 6px;
-  --rs-radius-sm: 8px;
-  --rs-radius-md: 10px;
-  --rs-radius-lg: 14px;
-  --rs-radius-xl: 20px;
+   * Three systems, reconciled. Each step is 2px apart so nesting never lands two radii a pixel
+   * apart, which reads as a mistake rather than as a hierarchy:
+   *
+   *   MD3 shape tokens   extra-small 4, small 8, medium 12, large 16, extra-large 28
+   *   Apple              continuous curvature; the optical curve of a 12px squircle is close to a
+   *                      16px border-radius, so the large steps run one notch wider than MD3's
+   *
+   * Rows and controls sit at 6-8 (MD3 small), icon wells and thumbnails at 8, dialogs and sheets at
+   * 16 (MD3 large), the sign-in card at 28 (MD3 extra-large).
+   */
+  --rs-radius-xs: 5px;
+  --rs-radius-sm: 6px;
+  --rs-radius-md: 8px;
+  --rs-radius-lg: 12px;
+  --rs-radius-xl: 16px;
   --rs-radius-2xl: 28px;
   --rs-radius-pill: 999px;
 
   /* ---------------------------------------------------------------- elevation
    *
-   * Whisper-light. Depth is carried by the tone step between surfaces; a shadow only confirms it,
-   * and the inner top highlight is what makes a panel read as a lit surface.
+   * MD3 says elevation is a tonal step, and only uses a shadow when the surface needs protection
+   * from a busy background. Both appear here, doing different jobs:
+   *
+   *   shadow-1  a raised chip inside a column (the pressed half of a segmented control)
+   *   shadow-3  a floating layer: menu, toast, popover
+   *   shadow-4  a modal window (settings, dialog)
+   *
+   * The scroll edge is its own value: a 14px penumbra that only appears while content is under a
+   * header, which is the Fluent answer to "the header and the content are the same tone".
    */
-  --rs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 1px rgb(0 0 0 / 0.03);
-  --rs-shadow-2: 0 2px 6px -1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04);
-  --rs-shadow-3: 0 8px 24px -8px rgb(0 0 0 / 0.12), 0 2px 6px -2px rgb(0 0 0 / 0.06);
-  --rs-shadow-4: 0 24px 64px -16px rgb(0 0 0 / 0.18), 0 8px 20px -8px rgb(0 0 0 / 0.1);
-  --rs-highlight: inset 0 1px 0 rgb(255 255 255 / 0.9);
+  --rs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.05);
+  --rs-shadow-2: 0 2px 6px -1px rgb(0 0 0 / 0.08);
+  --rs-shadow-3: 0 10px 30px -12px rgb(0 0 0 / 0.22), 0 2px 6px -2px rgb(0 0 0 / 0.08);
+  --rs-shadow-4: 0 24px 64px -16px rgb(0 0 0 / 0.28), 0 8px 20px -8px rgb(0 0 0 / 0.12);
+  --rs-scroll-edge: 0 1px 0 var(--rs-line), 0 8px 14px -12px rgb(0 0 0 / 0.35);
+  --rs-highlight: inset 0 1px 0 rgb(255 255 255 / 0.2);
 
   /* MD3 state layers: the interaction overlay for any control. */
   --rs-state-hover: rgb(29 29 31 / 0.045);
@@ -107,6 +173,14 @@
     "Songti SC", "Noto Serif CJK SC", Georgia, serif;
   --rs-font-mono: "SF Mono", "Cascadia Mono", ui-monospace, "JetBrains Mono", Consolas, monospace;
 
+  /* The scale is Apple's text styles snapped to whole pixels, because that is what the optical
+   * sizes already are: Caption 11/12, Footnote 13, Subhead 15, Body 13-15, Headline 17, Title 20,
+   * Title2 24, LargeTitle 34. MD3's typescale is the cross-check for the roles, not the numbers:
+   * its label-large is 14 and its title-large is 22, which land between these steps and would add
+   * two more.
+   *
+   * The list headline is 15 and the article body is 17. That 2px gap plus a 200 weight step is what
+   * separates "a row to scan" from "text to read"; setting both at 14 lost it. */
   --rs-text-11: 11px;
   --rs-text-12: 12px;
   --rs-text-13: 13px;
@@ -118,11 +192,15 @@
   --rs-text-28: 28px;
   --rs-text-34: 34px;
 
-  --rs-leading-tight: 1.22;
+  --rs-leading-tight: 1.24;
   --rs-leading-snug: 1.38;
   --rs-leading-normal: 1.5;
+  --rs-leading-relaxed: 1.6;
   --rs-leading-read: 1.75;
 
+  /* Large type is tightened, small type is not. Apple's rule: above 20px the tracking goes
+   * negative; at 11-13px it stays at zero or opens up, because negative tracking closes the
+   * counters of already-small glyphs. */
   --rs-tracking-title: -0.021em;
   --rs-tracking-heading: -0.014em;
   --rs-tracking-body: -0.003em;
@@ -131,11 +209,12 @@
   /* The height of one article row in the timeline.
    *
    * Fixed on purpose: with content-driven heights, a one-line headline sat next to a two-line one
-   * and the column read as a ragged stack. The bands are allocated rather than measured — a 10px
-   * pad, a 16px source line, a headline that takes what it needs up to two lines, then a summary
-   * that fills whatever is left — so the two cases land on the same total: a one-line headline
-   * leaves room for three lines of summary, a two-line headline for two. */
-  --rs-row-h: 116px;
+   * and the column read as a ragged stack. The bands are allocated rather than measured — a 12px
+   * pad, a 16px source line, a headline that takes up to two lines of 15/1.4, then a summary that
+   * fills whatever is left — so a one-line headline leaves room for two lines of summary and a
+   * two-line headline for one. 112px is that arithmetic at the 15px headline, and it stays on the
+   * 4px grid. */
+  --rs-row-h: 112px;
 
   /* ---------------------------------------------------------------- space (4px grid) */
   --rs-space-1: 4px;
@@ -149,18 +228,58 @@
   --rs-space-12: 48px;
 
   /* ---------------------------------------------------------------- layout */
+  /* One gutter, and every left edge in the window is derived from it.
+   *
+   * The rail used to carry three different lefts - 16px for the brand, 8px for the row plates,
+   * 12px for the search field and 27px for a child feed - so the eye read five ragged columns in
+   * a 248px strip. There is now one: `--rs-rail-gutter` is the distance from the rail's edge to
+   * the outside of a row plate, AA fills the search field and every row plate, and every glyph
+   * sits in a `--rs-rail-slot` box at the plate's padding. A label starts at
+   * gutter + plate-padding + slot + gap, and that is the second and last vertical axis in the
+   * rail: icons on the first, text on the second.
+   *
+   * Every value is on the 4px grid: gutter 12, plate padding 8, slot 16, icon gap 8, so the text
+   * axis is 12 + 8 + 16 + 8 = 44px from the rail's edge for a top-level row, and 60px for a child
+   * (one 16px indent step, not a recomputed number). */
+  --rs-rail-gutter: 12px;
+  --rs-plate-pad: 8px;
+  --rs-rail-slot: 16px;
+  --rs-rail-icon-gap: 8px;
+  --rs-rail-text: calc(
+    var(--rs-rail-gutter) + var(--rs-plate-pad) + var(--rs-rail-slot) + var(--rs-rail-icon-gap)
+  );
+
   --rs-sidebar-w: 248px;
-  --rs-list-w: 384px;
+  --rs-list-w: 420px;
   --rs-reader-max: 680px;
-  --rs-header-h: 52px;
-  --rs-control-h: 30px;
+  --rs-header-h: 48px;
+  --rs-rail-head-h: 52px;
+  --rs-control-h: 28px;
+  --rs-icon-h: 26px;
 
   /* ---------------------------------------------------------------- motion */
+  /* Three durations, each with a job. Anything longer than 200ms on a control the pointer touches
+   * reads as lag; anything shorter than 100ms is not perceived as an animation at all.
+   *
+   *   dur-1  100ms  state change on a pressed control: hover fill, caret turn
+   *   dur-2  180ms  something appears: menu, header's scroll edge
+   *   dur-3  280ms  something travels: sheet, drawer, toast
+   */
   --rs-dur-1: 100ms;
   --rs-dur-2: 180ms;
   --rs-dur-3: 280ms;
-  --rs-ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* MD3 emphasised decelerate, cubic-bezier(0.05, 0.7, 0.1, 1), in decimal form. Entering elements
+   * decelerate; the page never accelerates anything on its own. */
+  --rs-ease-std: cubic-bezier(0.2, 0, 0, 1);
+  --rs-ease-out: cubic-bezier(0.05, 0.7, 0.1, 1);
   --rs-ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+
+  /* Press feedback. Apple scales the control under the finger by ~2-6% and calls it done; MD3 uses
+   * a state layer and no scale. Here both are used, because a 26px icon hit area is too small for
+   * a state layer alone to register. */
+  --rs-press-scale: 0.94;
+  --rs-press-scale-btn: 0.98;
 }
 
 /* ---------------------------------------------------------------- dark
@@ -171,45 +290,63 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --rs-accent: #0a84ff;
-  --rs-accent-hover: #3d9dff;
-  --rs-accent-press: #6cb4ff;
-  --rs-on-accent: #ffffff;
+  /* #0a84ff is the fill here, not the ink: on white text it is 3.65:1, so --rs-on-accent turns dark.
+   * As ink it only clears 4.5:1 on the window ground (4.66) and fails on surface-2 upward (4.30,
+   * 3.82, 3.11), so text and icons take #6cb4ff (5.19 even on surface-4). */
+  --rs-accent: #6cb4ff;
+  --rs-accent-hover: #8dc6ff;
+  --rs-accent-press: #a8d4ff;
+  --rs-accent-fill: #0a84ff;
+  --rs-accent-fill-hover: #3d9dff;
+  --rs-accent-fill-press: #5aa9ff;
+  --rs-on-accent: #001528;
+  --rs-focus: #6cb4ff;
   --rs-accent-container: rgb(10 132 255 / 0.18);
-  --rs-on-accent-container: #a8d0ff;
+  /* #a8d0ff, not the MD3 tone-90 of a real dark scheme: against the blended plate (#192f47) that
+   * tone reads 1.86:1, and the plate is now used for the side nav's selected row. */
+  --rs-on-accent-container: #eaf3ff;
   --rs-accent-soft: rgb(10 132 255 / 0.16);
   --rs-accent-ring: rgb(10 132 255 / 0.4);
 
-  --rs-ground: #000000;
+  --rs-ground: #0a0a0a;
   --rs-surface: #1c1c1e;
   --rs-surface-2: #232326;
   --rs-surface-3: #2c2c2e;
   --rs-surface-4: #3a3a3c;
 
+  --rs-rail-bg: rgb(38 38 41 / 0.72);
   --rs-glass: rgb(28 28 30 / 0.76);
   --rs-glass-strong: rgb(28 28 30 / 0.9);
 
   --rs-ink: #f5f5f7;
   --rs-ink-2: #c7c7cc;
-  --rs-ink-3: #98989d;
+  --rs-ink-3: #a8a8ad;
   --rs-ink-4: #8e8e93;
   --rs-ink-inverse: #1d1d1f;
 
-  --rs-line: #2f2f32;
-  --rs-line-2: #3a3a3c;
-  --rs-line-strong: #48484a;
+  --rs-row-hover: rgb(255 255 255 / 0.05);
+  --rs-row-active: rgb(255 255 255 / 0.09);
+
+  /* Alpha, not a hex: a line over the translucent rail and a line over a raised card have to read
+   * as the same stroke, which an opaque grey cannot do in two different contexts. */
+  --rs-line: rgb(255 255 255 / 0.09);
+  --rs-line-2: rgb(255 255 255 / 0.14);
+  --rs-line-strong: rgb(255 255 255 / 0.22);
 
   --rs-danger: #ff6961;
   --rs-danger-container: rgb(255 69 58 / 0.16);
+  --rs-danger-text: #ff8a84;
   --rs-success: #30d158;
+  --rs-success-text: #4ede75;
   --rs-success-container: rgb(48 209 88 / 0.16);
   --rs-warning: #ffb340;
   --rs-warning-container: rgb(255 159 10 / 0.16);
 
-  --rs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
-  --rs-shadow-2: 0 2px 6px -1px rgb(0 0 0 / 0.46);
-  --rs-shadow-3: 0 8px 24px -8px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+  --rs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
+  --rs-shadow-2: 0 2px 6px -1px rgb(0 0 0 / 0.56);
+  --rs-shadow-3: 0 10px 30px -12px rgb(0 0 0 / 0.7), 0 2px 6px -2px rgb(0 0 0 / 0.4);
   --rs-shadow-4: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.5);
+  --rs-scroll-edge: 0 1px 0 var(--rs-line), 0 8px 14px -12px rgb(0 0 0 / 0.8);
   --rs-highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
 
   --rs-state-hover: rgb(245 245 247 / 0.06);
@@ -221,44 +358,56 @@
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
     color-scheme: dark;
 
-    --rs-accent: #0a84ff;
-    --rs-accent-hover: #3d9dff;
-    --rs-accent-press: #6cb4ff;
+    --rs-accent: #6cb4ff;
+    --rs-accent-hover: #8dc6ff;
+    --rs-accent-press: #a8d4ff;
+    --rs-accent-fill: #0a84ff;
+    --rs-accent-fill-hover: #3d9dff;
+    --rs-accent-fill-press: #5aa9ff;
+    --rs-on-accent: #001528;
+    --rs-focus: #6cb4ff;
     --rs-accent-container: rgb(10 132 255 / 0.18);
-    --rs-on-accent-container: #a8d0ff;
+    --rs-on-accent-container: #eaf3ff;
     --rs-accent-soft: rgb(10 132 255 / 0.16);
     --rs-accent-ring: rgb(10 132 255 / 0.4);
 
-    --rs-ground: #000000;
+    --rs-ground: #0a0a0a;
     --rs-surface: #1c1c1e;
     --rs-surface-2: #232326;
     --rs-surface-3: #2c2c2e;
     --rs-surface-4: #3a3a3c;
 
+    --rs-rail-bg: rgb(38 38 41 / 0.72);
     --rs-glass: rgb(28 28 30 / 0.76);
     --rs-glass-strong: rgb(28 28 30 / 0.9);
 
     --rs-ink: #f5f5f7;
     --rs-ink-2: #c7c7cc;
-    --rs-ink-3: #98989d;
+    --rs-ink-3: #a8a8ad;
     --rs-ink-4: #8e8e93;
     --rs-ink-inverse: #1d1d1f;
 
-    --rs-line: #2f2f32;
-    --rs-line-2: #3a3a3c;
-    --rs-line-strong: #48484a;
+    --rs-row-hover: rgb(255 255 255 / 0.05);
+    --rs-row-active: rgb(255 255 255 / 0.09);
+
+    --rs-line: rgb(255 255 255 / 0.09);
+    --rs-line-2: rgb(255 255 255 / 0.14);
+    --rs-line-strong: rgb(255 255 255 / 0.22);
 
     --rs-danger: #ff6961;
     --rs-danger-container: rgb(255 69 58 / 0.16);
+    --rs-danger-text: #ff8a84;
     --rs-success: #30d158;
+    --rs-success-text: #4ede75;
     --rs-success-container: rgb(48 209 88 / 0.16);
     --rs-warning: #ffb340;
     --rs-warning-container: rgb(255 159 10 / 0.16);
 
-    --rs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
-    --rs-shadow-2: 0 2px 6px -1px rgb(0 0 0 / 0.46);
-    --rs-shadow-3: 0 8px 24px -8px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+    --rs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
+    --rs-shadow-2: 0 2px 6px -1px rgb(0 0 0 / 0.56);
+    --rs-shadow-3: 0 10px 30px -12px rgb(0 0 0 / 0.7), 0 2px 6px -2px rgb(0 0 0 / 0.4);
     --rs-shadow-4: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.5);
+    --rs-scroll-edge: 0 1px 0 var(--rs-line), 0 8px 14px -12px rgb(0 0 0 / 0.8);
     --rs-highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
 
     --rs-state-hover: rgb(245 245 247 / 0.06);

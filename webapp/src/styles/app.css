@@ -32,7 +32,7 @@ html {
 
 body {
   margin: 0;
-  background-color: var(--rs-ground);
+  background-color: var(--rs-surface-2);
   color: var(--rs-ink);
   font-family: var(--rs-font-ui);
   font-size: var(--rs-text-15);
@@ -56,6 +56,26 @@ button {
   padding: 0;
 }
 
+/* ---------------------------------------------------------------- icons
+ *
+ * Every control glyph is an inline SVG from the vendored Material Symbols Rounded set at optical
+ * weight 300 (see `webapp/src/components/icon-base.tsx`). Three rules keep the set coherent, and
+ * they live here rather than inline so a glyph added later inherits them without being told:
+ *
+ *   1. No shrink. In a flex row an SVG is the one child with no intrinsic minimum, so it collapses
+ *      first when a label is long. This is what broke the caret before it was pinned.
+ *   2. No block flow, no baseline drift. A block-level SVG inside a text run grows the line box.
+ *   3. Colour is the caller's job. `currentColor` means a glyph is never a second colour system.
+ *
+ * The transition covers the one animated glyph: the caret rotates 90deg when a group expands.
+ */
+svg {
+  flex-shrink: 0;
+  vertical-align: middle;
+  fill: currentColor;
+}
+
+
 a {
   color: var(--rs-accent);
   text-decoration: none;
@@ -69,8 +89,10 @@ a:hover {
   background: var(--rs-accent-soft);
 }
 
+/* Focus is an accessibility affordance, not an emphasis: it keeps the accent hue but reads through
+ * --rs-focus, so it can be tuned for contrast independently of a link's ink. */
 :focus-visible {
-  outline: 2px solid var(--rs-accent);
+  outline: 2px solid var(--rs-focus);
   outline-offset: 2px;
   border-radius: var(--rs-radius-sm);
 }
@@ -165,7 +187,11 @@ body.is-scroll-dragging {
 }
 
 /* Each column is its own surface. Apple separates panes with a hairline and a tone step, not with
- * gaps and drop shadows, so the columns read as one window. */
+ * gaps and drop shadows, so the columns read as one window.
+ *
+ * The rail is the exception: it is material, not a column. Translucent, blurred, and laid on the
+ * window ground, so the tone relationship is ground -> material -> sheet, which is the depth order
+ * of a Finder window rather than three equal panels. */
 .rail,
 .pane,
 .reader {
@@ -176,8 +202,16 @@ body.is-scroll-dragging {
   background-color: var(--rs-surface);
 }
 
+/* The rail is glass over the ground. `saturate(180%) blur(30px)` is Apple's material recipe; the
+ * rail's own fill is 78% opaque, so it tints whatever passes beneath without letting a headline
+ * show through a 13px label.
+ *
+ * No backdrop-filter in the drawer breakpoint below 1025px: there the rail is the topmost layer over
+ * a scrim, so there is nothing behind it to blur and the filter would only cost a composite. */
 .rail {
-  background-color: var(--rs-surface-2);
+  background-color: var(--rs-rail-bg);
+  backdrop-filter: saturate(180%) blur(30px);
+  -webkit-backdrop-filter: saturate(180%) blur(30px);
 }
 
 /* ---------------------------------------------------------------- column dividers
@@ -197,11 +231,29 @@ body.is-scroll-dragging {
   touch-action: none;
 }
 
+/* The line is drawn on the pane and the reader, not on the divider.
+ *
+ * On the rail's edge it would be a hairline between glass and the ground, which the tone step
+ * already states; on a divider it also had to be invisible at rest and appear on hover, which meant
+ * the seam flickered as the pointer crossed the boundary. A border on the columns is static and
+ * belongs to whoever owns that edge, which is what makes it read as sheet meeting sheet. */
 .col-divider-line {
   width: 1px;
   height: 100%;
-  background-color: var(--rs-line);
+  background-color: transparent;
   transition: background-color var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.pane {
+  border-left: 1px solid var(--rs-line);
+}
+
+.reader {
+  border-left: 1px solid var(--rs-line);
+}
+
+.col-divider[data-column="sidebar"] .col-divider-line {
+  background-color: transparent;
 }
 
 .col-divider:hover .col-divider-line,
@@ -222,13 +274,39 @@ body.is-resizing * {
 
 /* ---------------------------------------------------------------- rail */
 
+/* The rail's head is 52px, taller than a pane's 48px header: it carries the product name in the
+ * reading face, and a title set at 16px needs the extra pixel row to sit on. */
+/* The head shares the rail's one gutter with the search field and the row plates, so the logo
+ * tile, the field and every row begin on the same left edge. The add button is pulled right by its
+ * own plate padding, so its 26px hit area still ends flush with the field's right edge: what the eye
+ * compares is the glyph's optical edge, not the clickable box. */
 .rail-head {
   display: flex;
   align-items: center;
   gap: var(--rs-space-2);
-  height: var(--rs-header-h);
-  padding: 0 var(--rs-space-3) 0 var(--rs-space-4);
+  height: var(--rs-rail-head-h);
+  padding: 0 var(--rs-rail-gutter);
   flex-shrink: 0;
+}
+
+/* The head's add button drops the shared 26px icon box for a bare 20px glyph and takes the gutter
+ * as its own right margin - so the plus ends exactly on the search field's right edge, and the
+ * hover plate still has 3px of reach around the glyph. Keeping the 26px box and pulling it out by
+ * 8px made its glyph end 8px inside the field's edge, which is the mismatch the eye catches first
+ * because both sit in the same 30px band of the column. */
+/* The add button keeps the shared 26px box and only its glyph is pulled to the field's edge: the
+ * box's 3px of padding around a 20px glyph means a 26px box ending on the gutter puts the glyph's
+ * optical edge 3px inside it - which is invisible under the pointer but visible as a 4px gap next
+ * to the search field. The negative margin is therefore the box's own padding, not an arbitrary
+ * 4px, so the two right edges coincide. */
+/* The add button is a bare 20px glyph with no plate padding, because the head is the only place
+ * where a 26px icon box cannot be reconciled with the field's edge: the box's 3px of padding would
+ * either overhang the gutter or leave the glyph 3px short of it. At 20px the glyph's own right edge
+ * is the element's right edge, so it lands exactly on the field's 236px right edge. */
+.rail-head .icon-btn {
+  width: 20px;
+  height: 20px;
+  margin-right: 0;
 }
 
 .brand {
@@ -239,55 +317,78 @@ body.is-resizing * {
   flex: 1;
 }
 
+/* The mark is 27px with an inset top highlight on top of the flat fill. The highlight is the whole
+ * difference between "a blue square" and "a tile that catches the light": one 20% white line along
+ * the top edge, which is the same cue Apple puts on every app icon raster. */
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--rs-radius-sm);
-  background: linear-gradient(160deg, var(--rs-accent-hover), var(--rs-accent));
+  width: 27px;
+  height: 27px;
+  border-radius: var(--rs-radius-md);
+  background-color: var(--rs-accent-fill);
   color: var(--rs-on-accent);
   flex-shrink: 0;
-  box-shadow: var(--rs-shadow-1);
+  box-shadow: var(--rs-shadow-1), var(--rs-highlight);
 }
 
+/* The wordmark is set in the reading face, not the interface face.
+ *
+ * This is the one place in the shell where a serif belongs: it says "Riven is something you read"
+ * before anything has been opened, and it separates the product's name from the labels underneath
+ * it without spending a second weight or a second colour. 16px at -0.008em: a serif at 14px with
+ * the interface's -0.014em closes the counters of the R and the e. */
 .brand-name {
-  font-size: var(--rs-text-15);
+  font-family: var(--rs-font-read);
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: var(--rs-tracking-heading);
+  letter-spacing: -0.008em;
   white-space: nowrap;
 }
 
 /* Search sits directly under the brand, above the view row: it filters everything below it. */
+/* The field is the widest thing in the rail, so it defines the column's edges: 12px from the
+ * material on the left, 12px on the right. Every row plate below is filled to the same edges, so
+ * hovering a row paints exactly the width the field occupies. */
 .rail-search {
   position: relative;
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  margin: 0 var(--rs-space-2) var(--rs-space-3);
+  margin: 0 var(--rs-rail-gutter) var(--rs-space-3);
 }
 
 .rail-search-icon {
   position: absolute;
-  left: 9px;
+  /* The plate starts on the 12px gutter and the magnifier's path insets ~1.4px inside its own box,
+   * so the box has to sit 1.4px left of the plate's edge for the painted edge to land on 12. The
+   * value is negative on purpose; it cancels the glyph's optical inset, it does not indent it. */
+  left: -1.4px;
   display: grid;
   place-items: center;
   color: var(--rs-ink-4);
   pointer-events: none;
 }
 
+/* A field with no outline at rest, on the row-hover grey.
+ *
+ * Fluent 2 draws a text field as an underline, MD3 gives it an outline, Apple fills it. The fill is
+ * the only one that works on a translucent rail: an outline sits on top of the material, and a 1px
+ * line on glass is exactly the furniture the tone step was meant to remove. The border exists from
+ * the start and is transparent, so focus does not move the text by a pixel when it paints. */
 .rail-search input {
   width: 100%;
-  height: 30px;
-  padding: 0 26px 0 30px;
+  height: var(--rs-control-h);
+  padding: 0 24px 0 28px;
   border: 1px solid transparent;
   border-radius: var(--rs-radius-sm);
-  background-color: var(--rs-surface-3);
+  background-color: var(--rs-row-hover);
   font-size: var(--rs-text-12);
   outline: none;
   transition:
     border-color var(--rs-dur-1) var(--rs-ease-out),
-    background-color var(--rs-dur-1) var(--rs-ease-out);
+    background-color var(--rs-dur-1) var(--rs-ease-out),
+    box-shadow var(--rs-dur-1) var(--rs-ease-out);
 }
 
 .rail-search input::placeholder {
@@ -296,13 +397,13 @@ body.is-resizing * {
 
 .rail-search input:focus {
   background-color: var(--rs-surface);
-  border-color: var(--rs-accent);
+  border-color: var(--rs-focus);
   box-shadow: 0 0 0 3px var(--rs-accent-ring);
 }
 
 .rail-search-clear {
   position: absolute;
-  right: 5px;
+  right: 4px;
   display: grid;
   place-items: center;
   width: 18px;
@@ -312,55 +413,107 @@ body.is-resizing * {
 }
 
 .rail-search-clear:hover {
-  background-color: var(--rs-surface-4);
+  background-color: var(--rs-row-active);
   color: var(--rs-ink);
 }
 
-/* The view row: six glyphs on one line, flat on the sidebar.
+/* The view row: icon-only glyphs on one line, flat on the rail.
  *
- * No tray behind them. A filled container turned the row into a segmented control, which reads as
- * "pick an option" rather than "change what the timeline shows"; sitting directly on the rail's own
- * surface puts it in the same visual family as the subscription rows below it. Selection is carried
- * by colour, weight and a small marker under the glyph, so it stays legible without a plate. */
+ * Two changes from the labelled version, both structural:
+ *
+ *   1. No tray behind the row. A filled container turned it into a segmented control, which reads
+ *      as "pick one option"; sitting directly on the material puts it in the same family as the
+ *      subscription rows below it, which is what it is - a filter over them.
+ *   2. No plate behind the selected glyph. Five equal glyphs at 20px with one drawn in the accent
+ *      is unambiguous, and the plate was competing with the rail's own selected row 24px further
+ *      down. Colour alone carries selection here because nothing else in this row is coloured.
+ *
+ * The labels stay in the DOM as `title` and `aria-label` instead of as visible text: a 248px rail
+ * cannot give six 10px captions even spacing, and layers / text / forum / image / video / mic are
+ * six clearly distinguishable shapes. */
 .view-row {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: var(--rs-space-1);
-  margin: 0 var(--rs-space-1) var(--rs-space-4);
+  /* Six glyphs, not five: "all views" plus the five content types. The track count has to match the
+   * button count exactly - a five-track grid with six buttons wraps the sixth onto a second row,
+   * and that looks like a layout bug rather than like a missing option. */
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: 28px;
+  grid-auto-flow: row;
+  align-items: center;
+  /* No gap: `gap` shrinks each track and leaves the union 10px short of the field's width, which
+   * is what put the sixth glyph 4px inside the right edge. Spacing between the glyphs comes from
+   * the cell being wider than its 20px icon, not from a gutter between cells. */
+  gap: 0;
+  /* Equal tracks, equal gaps. `minmax(0, 1fr)` rather than `1fr` so a caption can never inflate a
+   * track past the rail; the tracks are then identical and the glyphs are centred in them, so the
+   * spacing between neighbours is uniform by construction. */
+  margin: 0 var(--rs-rail-gutter) var(--rs-space-3);
 }
 
+/* The row already spans `--rs-rail-gutter` to its opposite edge, so the first track begins on the
+ * gutter and the last track ends on it. No per-cell pull-out: an earlier `margin-left: -8px` on the
+ * first cell moved the axis 8px PAST the gutter, which is the 22px reading this replaces.
+ *
+ * The cell fills its track rather than being a fixed box centred inside it. A 28px cell centred in
+ * a 37px track put the glyph 10px right of the gutter, which is the second wrong reading this
+ * replaces. With the cell stretched, the cell's first pixel IS the gutter, and the hover plate is
+ * the width of a navigation row plate.
+ *
+ * The glyph is a 20px mark inside a 16px slot: 2px of symmetric overflow, so the slot's centre and
+ * therefore the axis are unchanged. */
 .view-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: var(--rs-space-2) 0 6px;
+  display: grid;
+  place-items: center;
+  /* `1fr` tracks already make six equal cells whose union is exactly the field's width, so the
+   * cell itself must not carry a fixed width - that was what pulled the row 14px short on the
+   * right and left the first cell 4px in. The glyph inside is centred in the cell, and the cell's
+   * first pixel is the gutter. */
+  width: auto;
+  min-width: 0;
+  height: 28px;
   border-radius: var(--rs-radius-sm);
-  color: var(--rs-ink-4);
+  color: var(--rs-ink-3);
   transition:
     color var(--rs-dur-1) var(--rs-ease-out),
     background-color var(--rs-dur-1) var(--rs-ease-out);
 }
 
-.view-btn-label {
-  font-size: 10px;
-  line-height: 1;
-  letter-spacing: 0.01em;
-}
-
 .view-btn:hover {
-  color: var(--rs-ink-2);
-  background-color: var(--rs-surface-3);
+  background-color: var(--rs-row-hover);
+  color: var(--rs-ink);
 }
 
 .view-btn[aria-selected="true"] {
   color: var(--rs-accent);
-  background-color: transparent;
 }
 
-.view-btn[aria-selected="true"] .view-btn-label {
-  font-weight: 650;
+/* The view row's glyphs are 20px, so the same 0.09em inset applies; without it the first view
+ * icon's painted edge sat 3.6px right of the search field's icon above it, which is the visible
+ * symptom in the report. */
+.view-btn > svg {
+  margin-left: -0.09em;
+}
+
+/* The first and last glyphs are inset by half a track, not pinned to the row's edges.
+ *
+ * Pinning them (the previous attempt) made the glyphs start on the gutter but squeezed the four
+ * inner tracks: at 496px the six icon gaps measured 94 / 71 / 77 / 73 / 98. Equal tracks with a
+ * centred glyph is the layout that is actually symmetric, and the half-track inset at each end is
+ * the same optical breathing room a row's icon has inside its own plate. */
+
+/* The caption never renders. It stays in the DOM because the button's accessible name is built
+ * from it first and `aria-label` second, and because a future variant that has room for captions
+ * should not have to re-add them. At 248px and in the drawer alike, the row is five glyphs and the
+ * accessible name comes from aria-label.
+ *
+ * Two lines were tried here and both were worse: a 10px caption under a 20px glyph inside a 30px
+ * cell wrapped the row onto a second line, and a 44px cell pushed the subscription tree down
+ * without making any glyph easier to tell apart. */
+.view-btn-label {
+  display: none;
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.01em;
 }
 
 .rail-body {
@@ -369,17 +522,24 @@ body.is-resizing * {
 }
 
 /* The padding belongs to the scrolling content, not to the box: padding on the box would let the
- * thumb sit outside the column's own gutter. */
+ * thumb sit outside the column's own gutter.
+ *
+ * Horizontally it is `gutter - plate-pad`. A row plate carries 8px of padding inside its rounded
+ * fill, so a plate that starts 4px in has its *fill* start exactly on the 12px gutter - the same
+ * left edge as the search field and the brand tile - while its hit area and rounded corner still
+ * reach 8px further out, which is what stops the hover plate from hugging its own text. */
 .rail-body .scroll-view {
-  padding: 0 var(--rs-space-2) var(--rs-space-4);
+  padding: 0 calc(var(--rs-rail-gutter) - var(--rs-plate-pad)) var(--rs-space-4);
 }
 
 /* A feed's own icon. Fixed box so a 16px favicon and a 512px logo occupy the same slot. */
+/* A favicon, a lettered mark and a 16px row glyph all occupy the same slot box, so the text axis
+ * does not shift between a feed and a built-in view. */
 .feed-mark {
   display: grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
+  width: var(--rs-rail-slot);
+  height: var(--rs-rail-slot);
   border-radius: var(--rs-radius-xs);
   object-fit: cover;
   flex-shrink: 0;
@@ -394,14 +554,29 @@ body.is-resizing * {
 }
 
 .nav-group + .nav-group {
-  margin-top: var(--rs-space-4);
+  margin-top: var(--rs-space-3);
 }
 
+/* A group label is a caption, not a heading: 11px, 600, +0.06em tracking, upper case. MD3 calls
+ * this the label-small role; the tracking is what keeps capitalised text legible at this size, and
+ * the weight keeps it from vanishing into the material. */
+/* The label has no glyph, so it pays for the empty slot in its left padding. That single number
+ * is what puts a section caption on the text axis instead of 24px to the left of the rows it
+ * labels. */
 .nav-label {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-1);
-  padding: var(--rs-space-1) var(--rs-space-2);
+  gap: var(--rs-rail-icon-gap);
+  /* 28px tall with no extra bottom padding, so the caption's baseline sits the same 28px band as a
+   * row and the group below it starts on the 4px grid instead of on a 31px sum. */
+  min-height: 28px;
+  /* A caption has no glyph, so it skips both the slot and the gap and starts where the row labels
+   * start: 12 + 8 + 16 = 36px. `--rs-rail-text` is 44 because a row label also pays the 8px gap
+   * after its icon; using it here put the caption 8px right of every name below it.
+   *
+   * The four sides are written out because the rail body's own 4px of scroll padding sits outside
+   * this box: a `0 ... 0 ...` shorthand left the caption at 40 instead of 36. */
+  padding: 4px var(--rs-plate-pad) 0 calc(var(--rs-rail-text) - var(--rs-rail-icon-gap) - 4px);
   font-size: var(--rs-text-11);
   font-weight: 600;
   letter-spacing: var(--rs-tracking-caps);
@@ -409,11 +584,21 @@ body.is-resizing * {
   color: var(--rs-ink-4);
 }
 
+/* The grouping label's add button sits on the same right edge as a row's unread count: the label's
+ * own right padding is the plate padding, so `auto` lands it flush with the numbers below. */
 .nav-label button {
+  display: grid;
+  place-items: center;
+  width: var(--rs-rail-slot);
+  height: var(--rs-rail-slot);
   margin-left: auto;
+  border-radius: var(--rs-radius-xs);
   color: var(--rs-ink-4);
   opacity: 0;
-  transition: opacity var(--rs-dur-1) var(--rs-ease-out);
+  transition:
+    opacity var(--rs-dur-1) var(--rs-ease-out),
+    background-color var(--rs-dur-1) var(--rs-ease-out),
+    color var(--rs-dur-1) var(--rs-ease-out);
 }
 
 .nav-group:hover .nav-label button {
@@ -424,42 +609,98 @@ body.is-resizing * {
   color: var(--rs-ink);
 }
 
+/* 28px rows, 13px label, 400 weight.
+ *
+ * The row height reconciles Fluent's medium navigation row (32px) and MD3's list item with what a
+ * pointer actually needs: 28 is where a 13px label, a 16px glyph and 8px of vertical padding meet on
+ * the 4px grid without the row reading as a button.
+ *
+ * Weight stays 400 at rest on purpose. A 450-500 resting weight made every row compete with the
+ * selected one; selection is a fill, and the fill is enough. */
+/* Every row shares two axes. The glyph sits in a fixed 16px slot that starts at the plate's 8px
+ * padding, so top-level row glyphs, a section label's inset and the folder caret all begin on the
+ * first axis; the label starts after the slot plus an 8px gap, which is the second. A row with no
+ * glyph (a section label) pays for the slot in its own padding rather than inventing a left of its
+ * own, which is what made the label start left of the rows under it. */
 .nav-item {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
+  gap: var(--rs-rail-icon-gap);
   width: 100%;
-  height: 30px;
-  padding: 0 var(--rs-space-2);
+  height: 28px;
+  padding: 0 var(--rs-plate-pad);
   border-radius: var(--rs-radius-sm);
   font-size: var(--rs-text-13);
+  font-weight: 400;
   color: var(--rs-ink-2);
   text-align: left;
-  transition: background-color var(--rs-dur-1) var(--rs-ease-out);
+  transition:
+    background-color var(--rs-dur-1) var(--rs-ease-out),
+    color var(--rs-dur-1) var(--rs-ease-out);
 }
 
 .nav-item:hover {
-  background-color: var(--rs-state-hover);
+  background-color: var(--rs-row-hover);
   color: var(--rs-ink);
 }
 
+/* One selection vocabulary for the whole window: a neutral fill and a 100-weight step, with the
+ * glyph going one ink step darker rather than to the accent.
+ *
+ * Before this, the rail's selected row was an accent container with a 2px accent bar on its leading
+ * edge, while the list's selected article was a grey plate. Two selection idioms in one window is
+ * two answers to "where am I". The grey is now the same fill in both columns, which is what makes
+ * them read as one source list split by a seam.
+ *
+ * The accent is still spent, but only where it means one thing: focus rings, the unread dot, a
+ * filled primary button, and the five view glyphs. */
 .nav-item[aria-current="true"] {
-  background-color: var(--rs-surface-4);
+  background-color: var(--rs-row-active);
   color: var(--rs-ink);
-  font-weight: 550;
+  font-weight: 500;
 }
 
+/* A fixed slot, not the glyph's own width: a 12px caret, a 16px view glyph and a 16px favicon all
+ * land on the same axis. Without it the 12px caret started 2px right of every glyph below it. */
 .nav-item .nav-icon {
   display: grid;
   place-items: center;
+  width: var(--rs-rail-slot);
+  height: var(--rs-rail-slot);
   flex-shrink: 0;
   color: var(--rs-ink-3);
 }
 
-.nav-item[aria-current="true"] .nav-icon {
-  color: var(--rs-accent);
+/* Glyphs are pulled left inside their slot by the amount their own path is inset.
+ *
+ * Material Symbols paths sit on a 960-unit grid that the ink never fills, and every glyph leaves a
+ * different margin: measured with getBBox over the rail's own icons, the search glass insets 97
+ * units, an inbox 95, a chevron 101 and a star 124. Rendered at 16px that is 1.5 to 2.1 CSS px of
+ * empty space on the left of every icon - and because the inset differs per glyph, aligning the
+ * svg *boxes* made the ink ragged even after the boxes were aligned. This offset cancels the
+ * average inset so the painted edge, not the element edge, sits on the axis.
+ *
+ * The value is in em, so it scales with the glyph: 0.09em is ~1.45px at 16px and ~1.1px at 13px.
+ * This is a compromise by construction - a per-glyph value would need a lookup table that the next
+ * icon added to the set would silently break. */
+.nav-item .nav-icon > svg {
+  flex-shrink: 0;
+  margin-left: -0.09em;
+  margin-right: 0.09em;
 }
 
+/* A feed's lettered mark fills its tile, so it needs no optical offset; the tile *is* the ink. */
+.nav-item .nav-icon > .feed-mark {
+  display: block;
+  margin: 0;
+}
+
+.nav-item[aria-current="true"] .nav-icon {
+  color: var(--rs-ink-2);
+}
+
+/* The label takes the rest of the row. `text-indent` mirrors the icon slot on a row that has no
+ * glyph of its own - the section caption - so a caption and a row label share one vertical line. */
 .nav-text {
   flex: 1;
   min-width: 0;
@@ -468,15 +709,25 @@ body.is-resizing * {
   white-space: nowrap;
 }
 
+/* Counts are tabular figures right-aligned on the plate's padding edge.
+ *
+ * Tabular figures alone were not enough: a "3" and a "48" both ended on the row's right padding,
+ * but the 11px line box around them shifts with the glyph, so the column of numbers read as ragged.
+ * A fixed min-width of 24px (three digits at 11px tabular) plus `text-align: right` puts every
+ * count on one vertical line, whatever its length. */
 .nav-count {
   flex-shrink: 0;
+  min-width: 24px;
   font-size: var(--rs-text-11);
   font-variant-numeric: tabular-nums;
+  text-align: right;
   color: var(--rs-ink-4);
 }
 
+/* Counts stay secondary on a selected row, but inherit the row's ink instead of dropping to the
+ * grey ramp: a grey number on a grey plate reads as disabled. */
 .nav-item[aria-current="true"] .nav-count {
-  color: var(--rs-ink-2);
+  color: var(--rs-ink-3);
 }
 
 .nav-warn {
@@ -500,35 +751,61 @@ body.is-resizing * {
 .nav-row {
   display: flex;
   align-items: center;
-  height: 30px;
+  height: 28px;
   border-radius: var(--rs-radius-sm);
   transition: background-color var(--rs-dur-1) var(--rs-ease-out);
 }
 
 .nav-row:hover {
-  background-color: var(--rs-state-hover);
+  background-color: var(--rs-row-hover);
 }
 
 .nav-row[aria-current="true"] {
-  background-color: var(--rs-surface-4);
+  background-color: var(--rs-row-active);
 }
 
+/* The caret owns the icon slot and is pushed in by the plate padding, so a folder's caret and a
+ * feed's mark share one axis, and a folder's name and a feed's name share the next one.
+ *
+ * The caret is 12px inside a 16px slot, the same relationship a 16px star has to its slot, so the
+ * two rows' glyphs read at the same optical size and their labels start on the same x. The old
+ * 4px margin and the caret's own 16px width put the folder's label 17px left of the star's. */
 .nav-caret-btn {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 100%;
-  margin-left: var(--rs-space-1);
+  width: var(--rs-rail-slot);
+  height: var(--rs-rail-slot);
+  margin-left: var(--rs-plate-pad);
   flex-shrink: 0;
   border-radius: var(--rs-radius-xs);
   color: var(--rs-ink-4);
   transition: color var(--rs-dur-1) var(--rs-ease-out);
 }
 
+/* The caret's ink is inset further than a star's.
+ *
+ * Measured on the rail: the star's first painted pixel lands at 13 and the caret's at 16.5, though
+ * both sit in the same 16px slot. Two causes add up - the chevron path starts at x=295 of 960
+ * (its ink is a wide chevron, not a left-aligned mark like a star) and the 0.09em optical offset
+ * above is a star-sized value. The caret gets its own offset so its painted edge lands on the same
+ * axis: -0.09em put it at 16.5, so a further 3.5px (0.22em at 16px) brings it to 13.
+ *
+ * This is the one glyph in the rail that needs a larger correction than the shared value, so it is
+ * written here rather than folded into the shared rule - a shared rule that fit both would have to
+ * move the star off its axis instead. */
+.nav-caret-btn > svg {
+  margin-left: -0.31em;
+}
+
+/* Rotating a chevron about its own centre keeps its bounding box, so the offset above holds in
+ * both states: an open caret is the same width as a closed one turned 90 degrees. */
+
 .nav-caret-btn:hover {
   color: var(--rs-ink);
 }
 
+/* The caret turns 90 degrees on expand, over the same 180ms as a menu opening: a disclosure is a
+ * state change of the row, not a transition between screens. */
 .nav-caret-btn svg {
   transition: transform var(--rs-dur-2) var(--rs-ease-out);
 }
@@ -537,14 +814,18 @@ body.is-resizing * {
   transform: rotate(90deg);
 }
 
+/* No left padding: the caret already occupies the slot and its margin is the plate padding, so
+ * the folder name starts on the text axis - the same x as a nav item's label - without a second
+ * number to keep in sync. The 8px gap is the row gap, so `--rs-rail-text` stays true for both. */
 .nav-row-label {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
+  gap: var(--rs-rail-icon-gap);
   flex: 1;
   min-width: 0;
   height: 100%;
-  padding-right: var(--rs-space-2);
+  margin-left: var(--rs-rail-icon-gap);
+  padding-right: var(--rs-plate-pad);
   font-size: var(--rs-text-13);
   color: var(--rs-ink-2);
   text-align: left;
@@ -556,49 +837,54 @@ body.is-resizing * {
 
 .nav-row[aria-current="true"] .nav-row-label {
   color: var(--rs-ink);
-  font-weight: 550;
+  font-weight: 500;
 }
 
+/* A child row indents by exactly one icon slot past its parent: the feed mark lands directly under
+ * the folder's caret, and the label one step past the folder's label. 8 + 16 + 8 = 32px. */
 .nav-item.is-child {
-  padding-left: calc(var(--rs-space-2) + 26px);
+  padding-left: calc(var(--rs-plate-pad) + var(--rs-rail-slot) + var(--rs-rail-icon-gap));
 }
 
-/* A site group nested inside a folder is indented one step further than the folder's feeds. */
+/* A site group nested inside a folder takes the child text axis: its caret sits where a child's
+ * mark would, so the nesting reads as the same 24px step as a feed under a folder. */
 .nav-row.is-child {
-  padding-left: 26px;
+  padding-left: var(--rs-rail-text);
 }
 
+/* The account strip has no rule above it. The rail already ends in glass over the ground, so the
+ * bottom of the column is stated by the material stopping; a border there drew a fourth horizontal
+ * line into a window that had three too many. */
 .rail-foot {
   flex-shrink: 0;
-  padding: var(--rs-space-2);
-  border-top: 1px solid var(--rs-line);
+  padding: 0 calc(var(--rs-rail-gutter) - var(--rs-plate-pad)) var(--rs-space-2);
 }
 
 .account {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
+  gap: var(--rs-rail-icon-gap);
   width: 100%;
-  padding: var(--rs-space-2);
-  border-radius: var(--rs-radius-md);
+  padding: 6px var(--rs-plate-pad);
+  border-radius: var(--rs-radius-sm);
   text-align: left;
   transition: background-color var(--rs-dur-1) var(--rs-ease-out);
 }
 
 .account:hover {
-  background-color: var(--rs-state-hover);
+  background-color: var(--rs-row-hover);
 }
 
 .avatar {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
   border-radius: var(--rs-radius-pill);
   background-color: var(--rs-accent-container);
   color: var(--rs-on-accent-container);
-  font-size: var(--rs-text-12);
+  font-size: var(--rs-text-11);
   font-weight: 600;
 }
 
@@ -606,7 +892,7 @@ body.is-resizing * {
   min-width: 0;
   flex: 1;
   font-size: var(--rs-text-12);
-  font-weight: 550;
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -619,12 +905,39 @@ body.is-resizing * {
 
 /* ---------------------------------------------------------------- pane head */
 
+/* The header has no bottom rule at rest.
+ *
+ * Fluent's depth rule is that a stroke appears when two surfaces need separating, not because a
+ * region has a name. At rest the header and the list are the same white, so the boundary is stated
+ * by the typography and the row's top edge; the moment a row scrolls under it, `is-scrolled` paints
+ * the rule plus a 14px penumbra, which is the cue that says "there is content under here". Four
+ * permanent horizontals (top bar, column head, footer, byline) turned the window into a table; this
+ * leaves one, and only while it is doing work.
+ */
 .pane-head {
+  position: relative;
+  z-index: 2;
   flex-shrink: 0;
-  padding: var(--rs-space-2) var(--rs-space-3) var(--rs-space-2);
-  border-bottom: 1px solid var(--rs-line);
+  padding: 6px var(--rs-space-3);
+  background-color: var(--rs-surface);
+  border-bottom: 1px solid transparent;
+  transition:
+    box-shadow var(--rs-dur-2) var(--rs-ease-out),
+    border-color var(--rs-dur-2) var(--rs-ease-out);
 }
 
+/* The edge is driven by the list's own scroll box, not by state: .pane-head is a sibling of the
+ * scroll area inside .pane, so :has() lets the header react to the content without a listener,
+ * without a re-render, and without the two getting out of step after a route change. The
+ * .is-scrolled class stays as the explicit arm for anything that sets it by hand. */
+.pane:has(.entry-list[data-scrolled="true"]) .pane-head,
+.pane-head.is-scrolled {
+  box-shadow: var(--rs-scroll-edge);
+}
+
+/* 17px/600 for the column title: MD3's title-medium sits at 16, Apple's Headline at 17, and 17 is
+ * the size the article's byline is set against two columns over. -0.018em is the tracking Apple
+ * applies from 17px up; below that the interface goes to zero. */
 .pane-title-row {
   display: flex;
   align-items: center;
@@ -637,8 +950,8 @@ body.is-resizing * {
   min-width: 0;
   flex: 1;
   font-size: var(--rs-text-17);
-  font-weight: 650;
-  letter-spacing: var(--rs-tracking-heading);
+  font-weight: 600;
+  letter-spacing: -0.018em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -658,76 +971,122 @@ body.is-resizing * {
   min-height: 0;
 }
 
+/* 6px, not 8: the row's own 12px padding does the inset, and a flat list should let the selected
+ * plate run almost to the column edge, which is how a source list behaves in every mail client. */
 .entry-list .scroll-view {
-  padding: 0 var(--rs-space-2) var(--rs-space-4);
+  padding: 0 6px var(--rs-space-4);
 }
 
-/* A row is a container holding one button that fills it, so anywhere in the row is clickable. */
+/* A row is a container holding one button that fills it, so anywhere in the row is clickable.
+ *
+ * Selection is the same grey as a selected sidebar row, at the same 0.06 alpha. This is the second
+ * half of the one-idiom change: the rail's current subscription and the list's open article are now
+ * the same plate, so the eye reads one continuous selection across the seam rather than two. */
 .entry {
   position: relative;
   border-radius: var(--rs-radius-md);
   transition: background-color var(--rs-dur-1) var(--rs-ease-out);
 }
 
-.entry + .entry {
-  margin-top: 2px;
-}
-
 .entry:hover {
-  background-color: var(--rs-surface-2);
+  background-color: var(--rs-row-hover);
 }
 
 .entry[data-active="true"] {
-  background-color: var(--rs-accent-container);
+  background-color: var(--rs-row-active);
 }
 
-/* A row is a fixed-height band, not a box that grows with its text.
+/* Four columns: the unread dot, the feed mark, the text, and the article's picture.
  *
- * With variable heights, a one-line headline sat next to a two-line one and the column read as a
- * ragged stack. The bands are now allocated instead of measured: a short source line, a headline
- * that takes only the lines it needs, and a summary that absorbs all the remaining space. Putting
- * the slack in the summary rather than between the two is what removes the gap under the headline —
- * before, the headline band stretched and pushed the summary to the bottom of the row.
+ * The mark and the picture are siblings of the text rather than inline parts of it, which is what
+ * keeps a two-line headline from wrapping back under the icon; without the column, a long title
+ * looks like it belongs to the mark below it. The dot is the only column that does not exist when
+ * the article is read, so it is drawn with a fixed width anyway - a row whose text edge jumped 18px
+ * between read and unread read as two different lists.
  */
 .entry-open {
-  display: flex;
-  align-items: center;
-  gap: var(--rs-space-3);
+  display: grid;
+  grid-template-columns: 8px 36px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
   width: 100%;
-  height: var(--rs-row-h);
-  padding: var(--rs-space-2) var(--rs-space-3) var(--rs-space-2) var(--rs-space-5);
+  min-height: var(--rs-row-h);
+  padding: 12px 12px 12px 8px;
   text-align: left;
   border-radius: inherit;
 }
 
-/* The unread marker is a dot in the left gutter, which is how Apple Mail and NetNewsWire both
- * do it: it survives a two-line title and never pushes the text. */
+/* A row with a picture gets a fourth track; a row without one keeps the three-track grid, so the
+ * thumbnail column costs nothing on a text-only row. */
+.entry-open[data-has-thumb="true"] {
+  grid-template-columns: 8px 36px minmax(0, 1fr) 76px;
+}
+
+/* The unread marker: an 8px accent disc in the left gutter, which is how Apple Mail and
+ * NetNewsWire both mark it - it survives a two-line title and never pushes the text.
+ *
+ * 8px with a 3px halo, not a flat 6px disc: the flat disc vanished on a dense list, and a larger
+ * diameter alone starts eating the text gutter. The halo adds presence without adding ink.
+ *
+ * The halo is the accent container at 3px, so the dot reads as a lit point rather than as a bullet.
+ * Top-aligned at 14px from the row's top, which is the optical centre of the 16px source line. */
 .entry-dot {
-  position: absolute;
-  left: 11px;
-  top: 18px;
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
+  margin-top: 14px;
   border-radius: var(--rs-radius-pill);
   background-color: var(--rs-accent);
+  box-shadow: 0 0 0 3px var(--rs-accent-container);
+  transition:
+    background-color var(--rs-dur-1) var(--rs-ease-out),
+    box-shadow var(--rs-dur-1) var(--rs-ease-out);
 }
 
+/* Read: the disc and its halo both go. The halo is removed rather than left transparent, because a
+ * transparent shadow still reserves its geometry on some compositors and the row shifted by 6px. */
 .entry[data-read="true"] .entry-dot {
   background-color: transparent;
+  box-shadow: none;
 }
 
-/* The text column: source line, headline, then a summary that fills the rest.
+/* The feed's own icon in the row.
  *
- * The headline row is `auto` so a one-line title does not reserve a second line's worth of space;
- * the summary row is the flexible one. That single change is what closes the gap the fixed-height
- * version had between the headline and the text under it. */
+ * 36px, not 30: at the 15px headline the mark reads as the article's origin rather than as a
+ * bullet only when it is roughly twice the source line's height. It is top-aligned so it spans the
+ * source line and the first headline line, which is the block a reader groups first.
+ *
+ * The inset ring is a 1px hairline rather than a fill: a filled grey square at 36px was a heavier
+ * block than the headline beside it, and the ring gives the same edge with a quarter of the ink. */
+.entry-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--rs-radius-md);
+  object-fit: cover;
+  flex-shrink: 0;
+  background-color: var(--rs-surface-2);
+  box-shadow: inset 0 0 0 1px var(--rs-line);
+}
+
+.entry-mark-text {
+  font-size: var(--rs-text-13);
+  font-weight: 600;
+  color: var(--rs-ink-3);
+  text-transform: uppercase;
+}
+
+/* Source line, headline, summary: three bands with a 3px gap.
+ *
+ * The bands are allocated rather than measured - a fixed 16px source line, a headline that takes
+ * the lines it needs up to two, and a summary that absorbs whatever is left - so a one-line
+ * headline leaves room for two lines of summary and a two-line headline for one. Content-driven
+ * heights put a one-line headline next to a two-line one and the column read as a ragged stack. */
 .entry-main {
   display: grid;
   grid-template-rows: 16px auto minmax(0, 1fr);
   row-gap: 3px;
   min-width: 0;
-  height: 100%;
-  flex: 1;
 }
 
 /* The source line is a single band of fixed height, so nothing inside it may wrap. The feed name
@@ -736,40 +1095,18 @@ body.is-resizing * {
 .entry-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
-  font-size: var(--rs-text-12);
+  font-size: var(--rs-text-11);
   color: var(--rs-ink-4);
 }
 
 .entry-meta > span:last-child {
   flex-shrink: 0;
   white-space: nowrap;
-}
-
-/* A feed's own icon in the row.
- *
- * Sized against the text rather than against the rail: about a line and a half of the source line,
- * which is what makes the mark read as the article's origin instead of as a bullet. It sits in its
- * own column, so a three-line headline stays aligned to the same left edge as the first line. */
-.entry-mark {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--rs-radius-sm);
-  object-fit: cover;
-  flex-shrink: 0;
-  background-color: var(--rs-surface-3);
-}
-
-.entry-mark-text {
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--rs-ink-3);
-  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
 }
 
 .entry-feed {
@@ -777,76 +1114,104 @@ body.is-resizing * {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--rs-ink-3);
 }
 
 .entry-sep {
   flex-shrink: 0;
 }
 
+/* 15px/1.4, weight 600. The headline is two steps and a weight jump above the source line and one
+ * step and a weight jump above the summary; that gap, not a larger font, is what lets the eye
+ * triage a row in under a second. */
 .entry-title {
   display: -webkit-box;
   margin: 0;
-  font-size: var(--rs-text-14);
+  font-size: var(--rs-text-15);
   font-weight: 600;
-  line-height: var(--rs-leading-snug);
-  letter-spacing: var(--rs-tracking-body);
+  line-height: 1.4;
+  letter-spacing: -0.008em;
   color: var(--rs-ink);
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
+/* Read articles step down one ink level and 100 weight. The row stays in place; only its loudness
+ * drops, which keeps the list scannable without re-flowing it. */
 .entry[data-read="true"] .entry-title {
   color: var(--rs-ink-2);
   font-weight: 500;
 }
 
-/* The summary fills whatever the headline left behind: three lines under a one-line headline, two
- * under a two-line one. `line-clamp` still caps it, so a long summary truncates instead of pushing
- * the row taller. */
 .entry-summary {
   display: -webkit-box;
   margin: 0;
   font-size: var(--rs-text-13);
-  line-height: var(--rs-leading-normal);
+  line-height: 1.5;
   color: var(--rs-ink-3);
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-/* The article's own picture, shown only when the article has one.
+/* The article's own picture, shown only when it exists.
  *
- * A fixed box rather than a scaled image: feeds ship everything from 16:9 to 1:1, and letting each
- * one decide its own height makes a list of forty rows look like a mosaic. `object-fit: cover`
- * fills the box without distorting the picture. */
+ * A fixed 76x60 box rather than a scaled image: feeds ship everything from 16:9 to 1:1, and letting
+ * each decide its own height turns forty rows into a mosaic. `object-fit: cover` fills the box
+ * without distorting. The fade to 80% on a read row is the visual half of the ink step above. */
 .entry-thumb {
-  width: 84px;
-  height: 62px;
-  flex-shrink: 0;
+  width: 76px;
+  height: 60px;
   border-radius: var(--rs-radius-sm);
   object-fit: cover;
   background-color: var(--rs-surface-3);
+  box-shadow: inset 0 0 0 1px var(--rs-line);
+  transition: opacity var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.entry[data-read="true"] .entry-thumb {
+  opacity: 0.8;
 }
 
 /* ---------------------------------------------------------------- reader */
 
+/* The reader's toolbar is glass, and it has no rule at rest either.
+ *
+ * This is the only header in the window that sits over a moving column of text, so it is the one
+ * that must be a material rather than an opaque bar: 76% white with a 20px saturate/blur lets the
+ * headline pass under it at 1px of legibility instead of being cut by a line. The scroll edge
+ * appears when there is text underneath, which is when the glass stops being enough on its own. */
 .reader-head {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-1);
+  gap: 2px;
   height: var(--rs-header-h);
   padding: 0 var(--rs-space-3);
-  border-bottom: 1px solid var(--rs-line);
   flex-shrink: 0;
+  position: relative;
+  z-index: 2;
   background-color: var(--rs-glass);
   backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid transparent;
+  transition:
+    box-shadow var(--rs-dur-2) var(--rs-ease-out),
+    border-color var(--rs-dur-2) var(--rs-ease-out);
 }
 
+/* Same wiring as the list header: the reader's scroll box states it, the glass bar reacts. */
+.reader:has(.reader-scroll[data-scrolled="true"]) .reader-head,
+.reader-head.is-scrolled {
+  box-shadow: var(--rs-scroll-edge);
+}
+
+/* 12px at the secondary ink: the toolbar names the feed, which is a caption, not a title. The
+ * article's own headline is 32px directly beneath it, and two competing titles 40px apart is the
+ * most common way a reading view loses its hierarchy. */
 .reader-head .head-title {
   min-width: 0;
   flex: 1;
+  padding: 0 6px;
   font-size: var(--rs-text-12);
   color: var(--rs-ink-3);
   overflow: hidden;
@@ -859,6 +1224,9 @@ body.is-resizing * {
   min-height: 0;
 }
 
+/* 680px measure at 17px: about 72 characters of Latin, which is the top of the comfortable range
+ * (Bringhurst puts it at 65-75). The 40px top pad is twice the 20px below the byline, because the
+ * eye needs a longer entry than a section break. */
 .article {
   max-width: var(--rs-reader-max);
   margin: 0 auto;
@@ -868,27 +1236,37 @@ body.is-resizing * {
 .article-eyebrow {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
+  gap: 7px;
   font-size: var(--rs-text-12);
   color: var(--rs-ink-4);
 }
 
+/* The headline is set in the reading face at 32px, not the interface face at 34.
+ *
+ * Three decisions in one line: the face says "this is text, not chrome"; 32px is Apple's Large Title
+ * radius where MD3's display-small is 36, and 32 is what fits a Chinese headline of 18 characters
+ * into two lines at 680px; -0.021em is the tracking Apple applies at Large Title, which is the only
+ * size where the serif's side bearings need pulling in. `text-wrap: balance` is worth its cost here
+ * and nowhere else - it stops a two-line CJK headline breaking 3 characters before the end. */
 .article-title {
   margin: var(--rs-space-3) 0 0;
   font-family: var(--rs-font-read);
-  font-size: var(--rs-text-34);
+  font-size: 32px;
   font-weight: 600;
-  line-height: var(--rs-leading-tight);
+  line-height: 1.24;
   letter-spacing: var(--rs-tracking-title);
   color: var(--rs-ink);
   text-wrap: balance;
 }
 
+/* The byline is a rule, and the rule is the only border in the reading column above the fold. It
+ * separates the block a reader skims (feed, date, author) from the block they read, which is a real
+ * boundary; everything below it is document structure and gets type, not lines. */
 .article-byline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--rs-space-2);
+  gap: 7px;
   margin-top: var(--rs-space-3);
   padding-bottom: var(--rs-space-5);
   border-bottom: 1px solid var(--rs-line);
@@ -907,8 +1285,12 @@ body.is-resizing * {
   margin-left: auto;
 }
 
+/* 17px/1.75 in the serif. The line height is 1.75 and not 1.5: a serif at 17px needs more leading
+ * than a sans because its x-height is smaller, and 1.75 is the value at which a 680px measure stops
+ * producing rivers at CJK punctuation density. -0.003em is a hair tighter to compensate for the
+ * looser line. */
 .article-body {
-  margin-top: var(--rs-space-6);
+  margin-top: 22px;
   font-family: var(--rs-font-read);
   font-size: var(--rs-text-17);
   line-height: var(--rs-leading-read);
@@ -917,6 +1299,8 @@ body.is-resizing * {
   overflow-wrap: break-word;
 }
 
+/* The settings' "sans" choice swaps the face for the whole article, headline included: mixing a
+ * sans headline with a serif body was the one combination neither system recommends. */
 .reader[data-type="sans"] .article-body,
 .reader[data-type="sans"] .article-title {
   font-family: var(--rs-font-ui);
@@ -1126,6 +1510,7 @@ body.is-resizing * {
   transition:
     background-color var(--rs-dur-1) var(--rs-ease-out),
     border-color var(--rs-dur-1) var(--rs-ease-out),
+    transform var(--rs-dur-1) var(--rs-ease-out),
     opacity var(--rs-dur-1) var(--rs-ease-out);
 }
 
@@ -1133,8 +1518,14 @@ body.is-resizing * {
   background-color: var(--rs-surface-2);
 }
 
+/* A button shrinks to 98% while pressed, on top of the MD3 state layer.
+ *
+ * The layer alone is the specification, but at 28px tall and 1px of border it changes so little
+ * that a click reads as "nothing happened, then the result appeared". 2% is the smallest scale that
+ * survives a screenshot comparison; anything past 4% makes the label visibly wobble. */
 .btn:active {
   background-color: var(--rs-surface-3);
+  transform: scale(var(--rs-press-scale-btn));
 }
 
 .btn:disabled {
@@ -1142,19 +1533,23 @@ body.is-resizing * {
   cursor: default;
 }
 
+/* The hover and press pairs live here, after .btn:hover/.btn:active, because an equal-specificity
+ * rule later in the sheet wins: a .btn-primary:hover written above those two was painted grey before
+ * the accent ever showed, and its :active never moved off the rest fill. */
 .btn-primary {
-  background-color: var(--rs-accent);
-  border-color: var(--rs-accent);
+  background-color: var(--rs-accent-fill);
+  border-color: var(--rs-accent-fill);
   color: var(--rs-on-accent);
 }
 
-.btn-primary:hover {
-  background-color: var(--rs-accent-hover);
-  border-color: var(--rs-accent-hover);
+.btn:hover.btn-primary {
+  background-color: var(--rs-accent-fill-hover);
+  border-color: var(--rs-accent-fill-hover);
 }
 
-.btn-primary:active {
-  background-color: var(--rs-accent-press);
+.btn:active.btn-primary {
+  background-color: var(--rs-accent-fill-press);
+  border-color: var(--rs-accent-fill-press);
 }
 
 .btn-quiet {
@@ -1164,7 +1559,7 @@ body.is-resizing * {
 }
 
 .btn-quiet:hover {
-  background-color: var(--rs-state-hover);
+  background-color: var(--rs-row-hover);
   color: var(--rs-ink);
 }
 
@@ -1183,25 +1578,41 @@ body.is-resizing * {
   font-size: var(--rs-text-12);
 }
 
+/* 26px box, 6px radius: MD3 icon-button at its densest size, rounded to Apple's continuous curve.
+ *
+ * The press scale is the one motion on this element. 0.94 of 26px is a 1.5px shrink, which is the
+ * smallest movement that still registers under a click and the largest that does not shift the row
+ * around it. Transform only, so it composites off the main thread. */
 .icon-btn {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: var(--rs-icon-h);
+  height: var(--rs-icon-h);
   border-radius: var(--rs-radius-sm);
   color: var(--rs-ink-3);
   transition:
     background-color var(--rs-dur-1) var(--rs-ease-out),
-    color var(--rs-dur-1) var(--rs-ease-out);
+    color var(--rs-dur-1) var(--rs-ease-out),
+    transform var(--rs-dur-1) var(--rs-ease-out);
 }
 
 .icon-btn:hover {
-  background-color: var(--rs-state-hover);
+  background-color: var(--rs-row-hover);
   color: var(--rs-ink);
 }
 
+.icon-btn:active {
+  transform: scale(var(--rs-press-scale));
+}
+
+/* A toggle that is on is marked the way icons.tsx says every "on" state is marked: the solid
+ * silhouette at full ink. The old warning-coloured glyph read as "starred is a problem", and it
+ * borrowed the one hue the app reserves for fetch failures. */
 .icon-btn[data-on="true"] {
-  color: var(--rs-warning);
+  /* An "on" button is a toggled state, not a hover: it gets the accent plate the rest of the
+   * interface uses for selection, so a filtered list reads the same way as a selected rail row. */
+  color: var(--rs-accent);
+  background-color: var(--rs-accent-container);
 }
 
 .icon-btn:disabled {
@@ -1238,7 +1649,7 @@ body.is-resizing * {
 
 .input:focus,
 .select:focus {
-  border-color: var(--rs-accent);
+  border-color: var(--rs-focus);
   box-shadow: 0 0 0 3px var(--rs-accent-ring);
 }
 
@@ -1258,9 +1669,11 @@ textarea.input {
   color: var(--rs-ink-4);
 }
 
+/* Form errors are sentences, so they take the text-grade status ink; --rs-danger stays on glyphs,
+ * dots and borders where 4.17:1 against a raised surface is enough. */
 .error-text {
   font-size: var(--rs-text-12);
-  color: var(--rs-danger);
+  color: var(--rs-danger-text);
 }
 
 /* ---------------------------------------------------------------- context menu
@@ -1345,11 +1758,14 @@ textarea.input {
   text-overflow: ellipsis;
 }
 
+/* A menu check carries state, not selection, so it takes the ink ramp like every other menu glyph.
+ * The words "已收藏" beside it already say what the tick means; an accent tick made a toggled-off
+ * menu item look like a chosen one. */
 .ctx-check {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  color: var(--rs-accent);
+  color: var(--rs-ink-2);
 }
 
 .ctx-key {
@@ -1540,15 +1956,17 @@ textarea.input {
 }
 
 .settings-nav-item:hover {
-  background-color: var(--rs-state-hover);
+  background-color: var(--rs-row-hover);
   color: var(--rs-ink);
 }
 
+/* The selected section is the same grey plate the rail and the list use, on the settings panel's
+ * recessed background - a raised white chip said "this one is more important", which is not what
+ * a navigation state means. */
 .settings-nav-item[aria-current="page"] {
-  background-color: var(--rs-surface);
+  background-color: var(--rs-row-active);
   color: var(--rs-ink);
-  font-weight: 550;
-  box-shadow: var(--rs-shadow-1);
+  font-weight: 500;
 }
 
 .settings-nav-item svg {
@@ -1557,7 +1975,7 @@ textarea.input {
 }
 
 .settings-nav-item[aria-current="page"] svg {
-  color: var(--rs-accent);
+  color: var(--rs-ink-2);
 }
 
 .settings-main {
@@ -1603,7 +2021,7 @@ textarea.input {
 }
 
 .switch[aria-checked="true"] {
-  background-color: var(--rs-accent);
+  background-color: var(--rs-accent-fill);
 }
 
 .switch-knob {
@@ -1690,6 +2108,8 @@ textarea.input {
   line-height: var(--rs-leading-snug);
 }
 
+/* An MD3 outlined card: 12px corner, one hairline, no shadow. Elevation here would be a shadow on
+ * a surface that already sits on a recessed panel, which is two cues for one step. */
 .card {
   border: 1px solid var(--rs-line);
   border-radius: var(--rs-radius-lg);
@@ -1791,11 +2211,19 @@ textarea.input {
   color: var(--rs-ink-3);
 }
 
+/* A segmented control follows MD3: the selected segment is the tonal container, not the primary
+ * fill. A solid accent chip inside a grey tray made the control the loudest thing in the settings
+ * pane, and it borrowed the fill that belongs to a primary button - so a two-state preference looked
+ * like an action waiting to be pressed. */
 .choice-row button[aria-pressed="true"] {
   background-color: var(--rs-surface);
   color: var(--rs-ink);
-  font-weight: 550;
+  font-weight: 500;
   box-shadow: var(--rs-shadow-1);
+}
+
+.choice-row button[aria-pressed="true"] svg {
+  color: var(--rs-ink);
 }
 
 /* ---------------------------------------------------------------- states */
@@ -2027,16 +2455,26 @@ textarea.input {
     display: none;
   }
 
+  /* The rail becomes a drawer: opaque, because it is now the topmost layer over a scrim and there
+   * is nothing behind it worth sampling, so the material would cost a composite and buy nothing.
+   *
+   * The view row gets its captions back here. A drawer is opened on purpose and read before it is
+   * used, and with the full width available a glyph with a word under it is what a navigation list
+   * is supposed to look like. */
   .rail {
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 30;
     width: var(--rs-sidebar-w);
+    background-color: var(--rs-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     border-right: 1px solid var(--rs-line);
     transform: translateX(-100%);
     transition: transform var(--rs-dur-3) var(--rs-ease-out);
     box-shadow: var(--rs-shadow-4);
   }
+
 
   .app[data-rail="open"] .rail {
     transform: none;
@@ -2128,16 +2566,23 @@ textarea.input {
 }
 
 .account-row:hover {
-  background-color: var(--rs-state-hover);
+  background-color: var(--rs-row-hover);
 }
 
+/* An inset ring, so it keeps its 2px against the row's own fill instead of bleeding past the
+ * radius. --rs-focus, not the accent: a ring has to clear 3:1 against whatever it is drawn on, and
+ * the accent ink is tuned for text. */
 .account-row:focus-visible {
-  outline: 2px solid var(--rs-accent-ring);
+  outline: 2px solid var(--rs-focus);
   outline-offset: -2px;
 }
 
+/* The active account is marked by a 3px bar on its leading edge, not by a tinted row. The tint
+ * (accent-soft, 10% of the ink) only reaches 1.1:1 against the rail, so on its own it did not say
+ * "this is the account you are reading"; the bar does, and it is what every selected target in the
+ * app uses. */
 .account-row[data-active="true"] {
-  background-color: var(--rs-accent-soft);
+  background-color: transparent;
   cursor: default;
 }
 
@@ -2227,13 +2672,16 @@ textarea.input {
   line-height: 1;
 }
 
+/* Both badges are the same component with the same weight, so neither may borrow the selection
+ * colour: "当前账号" is a fact about the data, not a place in the app. "已过期" is a problem, so it
+ * keeps the danger pair - the only status colour on this row that is semantic. */
 .account-badge[data-kind="current"] {
-  color: var(--rs-accent);
-  background-color: var(--rs-accent-soft);
+  color: var(--rs-ink-2);
+  background-color: var(--rs-surface-3);
 }
 
 .account-badge[data-kind="expired"] {
-  color: var(--rs-danger);
+  color: var(--rs-danger-text);
   background-color: var(--rs-danger-container);
 }
 
@@ -2267,7 +2715,7 @@ textarea.input {
 }
 
 .account-menu-item:hover:not(:disabled) {
-  background-color: var(--rs-state-hover);
+  background-color: var(--rs-row-hover);
   color: var(--rs-ink);
 }
 

@@ -430,6 +430,9 @@ function Choice<T extends string>({
   options: { value: T; label: string; icon?: React.ReactNode }[]
   onChange: (next: T) => void
 }) {
+  // The glyph is the same in every option. The pressed state is the button's own fill and ink
+  // (see `.choice-row button[aria-pressed]`), which is what makes the chosen theme obvious without
+  // asking the icon to carry a second meaning at 13px.
   return (
     <>
       {options.map((option) => (
@@ -771,7 +774,7 @@ function FeedsPane({
                       <button
                         className="icon-btn"
                         data-on={feed.isPrivate ? "true" : "false"}
-                        style={feed.isPrivate ? { color: "var(--rs-accent)" } : undefined}
+                        style={feed.isPrivate ? { color: "var(--rs-ink)" } : undefined}
                         title={feed.isPrivate ? "取消私密" : "设为私密"}
                         aria-label={feed.isPrivate ? "取消私密" : "设为私密"}
                         aria-pressed={feed.isPrivate}
@@ -783,7 +786,7 @@ function FeedsPane({
                       <button
                         className="icon-btn"
                         data-on={feed.hideFromTimeline ? "true" : "false"}
-                        style={feed.hideFromTimeline ? { color: "var(--rs-accent)" } : undefined}
+                        style={feed.hideFromTimeline ? { color: "var(--rs-ink)" } : undefined}
                         title={feed.hideFromTimeline ? "恢复到时间线" : "从时间线隐藏"}
                         aria-label={feed.hideFromTimeline ? "恢复到时间线" : "从时间线隐藏"}
                         aria-pressed={feed.hideFromTimeline}

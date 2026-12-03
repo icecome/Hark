@@ -79,7 +79,11 @@ export const EntryList = memo(function EntryList({
             aria-label={unreadOnly ? "只看未读，点击显示全部" : "显示全部，点击只看未读"}
             aria-pressed={unreadOnly}
           >
-            {unreadOnly ? <IconDot size={15} /> : <IconCircle size={15} />}
+            {/* Both arms are the same 16px box so the button does not resize when toggled, and
+              * both are solid: a filled disc for "filtered to unread", a filled ring for "showing
+              * everything". The ring is filled at weight 500 rather than 300 so it holds up next
+              * to the two solid glyphs beside it in the toolbar. */}
+            {unreadOnly ? <IconDot size={16} /> : <IconCircle size={16} outlined />}
           </button>
           <button
             className="icon-btn"
@@ -162,7 +166,15 @@ const EntryRow = memo(function EntryRow({
       data-active={active ? "true" : "false"}
       onContextMenu={(event) => onContextMenu(event, entry)}
     >
-      <button className="entry-open" aria-current={active ? "true" : undefined} onClick={() => onOpen(entry)}>
+      {/* The thumbnail track is declared on the button rather than inferred from the children, so a
+        * row without a picture keeps a three-column grid and the text never gives up 86px to an
+        * empty column. */}
+      <button
+        className="entry-open"
+        data-has-thumb={entry.image ? "true" : "false"}
+        aria-current={active ? "true" : undefined}
+        onClick={() => onOpen(entry)}
+      >
         <span className="entry-dot" aria-hidden />
 
         {entry.feedImage ? (
