@@ -1,0 +1,159 @@
+# 命令行参考
+
+`riven` 二进制有三种运行方式：正常服务、容器探活、维护子命令。本文列出每种方式的参数与行为。
+
+## 覆盖范围与读者
+
+- 覆盖：服务模式、`-health` 探针、三个维护子命令、退出码约定。
+- 读者：要运维或排查数据问题的维护者。
+- 定义位置：`cmd/riven/main.go`、`cmd/riven/subcommands.go`。
+
+## 1. 运行方式判定
+
+启动时按参数判断，顺序固定：
+
+| 第一个参数 | 行为 |
+| --- | --- |
+| `-health` | 执行自探活，返回退出码后退出 |
+| 不以 `-` 开头且匹配已注册子命令 | 执行维护命令，操作数据库后退出 |
+| 其他（含无参数） | 启动 HTTP 服务 |
+
+维护子命令与正常服务互斥：子命令跑完即退出，不启动监听。
+
+## 2. 正常服务
+
+```bash
+./riven
+```
+
+全部行为由环境变量决定，见 [docs/operations/configuration.md](../operations/configuration.md)。
+
+| 行为 | 说明 |
+| --- | --- |
+| 监听 | `RIVEN_ADDR`，默认 `:8080` |
+| 首次启动 | 创建 `admin@example.com`，生成一次性令牌并打印到日志 |
+| 抓取调度 | 启动后立即进入调度循环 |
+| 关闭 | 收到 SIGINT 或 SIGTERM 后优雅关闭 |
+
+## 3. -health 探针
+
+```bash
+./riven -health
+```
+
+| 项目 | 说明 |
+| --- | --- |
+| 作用 | 向本机监听端口发一个请求，判断服务是否可达 |
+| 地址来源 | 读 `RIVEN_ADDR`；为 `:8080` 这类不可拨号形式时，提取端口并用回环地址替换 |
+| 是否触碰数据库 | 否 |
+| 退出码 | 0 表示健康，非 0 表示不可达 |
+
+放在二进制内部实现而非容器里的 shell 脚本，是因为运行镜像是 distroless：没有 curl、没有 wget、没有 shell。
+
+`docker-compose.yml` 的 healthcheck 直接调用它：
+
+```yaml
+healthcheck:
+  test: ["CMD", "/riven", "-health"]
+  interval: 30s
+  timeout: 5s
+  retries: 3
+  start_period: 10s
+```
+
+因为探针不碰数据库，迁移慢不会变成重启循环。
+
+## 4. backfill-text
+
+```bash
+./riven backfill-text [--dry-run]
+```
+
+| 参数 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `--dry-run` | 布尔 | false | 只统计将要改写的行数，不写库 |
+
+作用：把 `entries.description` 里仍是 HTML 片段的内容转成纯文本。列表视图把 `description` 当 Markdown 渲染，存 HTML 片段会显示出字面标签。新写入的行在入库时已经清理，这个命令用于清理此前的数据。
+
+| 项目 | 说明 |
+| --- | --- |
+| 影响范围 | 只改 `description`，不动 `content` 与 `readability_content` |
+| 事务 | 逐行更新，不是单个大事务 |
+| 前置条件 | 建议先停服务，避免与抓取写入并发 |
+| 输出 | `backfill-text: rewrote N of M entries`，试运行输出 `would be rewritten` |
+
+## 5. backfill-ids
+
+```bash
+./riven backfill-ids [--dry-run]
+```
+
+| 参数 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `--dry-run` | 布尔 | false | 只统计，不写库 |
+
+作用：把十六进制 ID 替换为雪花 ID。
+
+背景：客户端对收到的每个 ID 都过一遍 `isBizId` 校验，只接受 13 至 19 位十进制数字且高位时间戳合理的字符串。早期写入的行带十六进制 ID，结果文章列表能渲染，但点开任何一篇都报「not found」。
+
+| 项目 | 说明 |
+| --- | --- |
+| 影响范围 | 改写 `users`、`feeds`、`entries`、`lists` 的主键，以及指向它们的外键 |
+| 事务 | 单个事务，失败则数据库保持原样 |
+| 前置条件 | **必须停服务后执行** |
+| 输出 | 改写条数与失败原因 |
+
+## 6. stats
+
+```bash
+./riven stats
+```
+
+无参数。
+
+输出内容：
+
+| 部分 | 说明 |
+| --- | --- |
+| 数据库路径 | `cfg.DBPath()` |
+| 行数统计 | `users`、`feeds`、`entries`、`subscriptions`、`entry_reads`、`collections`、`lists` 七张表 |
+| ID 格式告警 | 存在不符合雪花格式的 ID 时提示运行 `backfill-ids` |
+| 标记残留告警 | `description` 中含标签或转义标签的行数，提示运行 `backfill-text` |
+
+用途：修复后的冒烟检查，以及判断是否需要清理或建索引。
+
+## 7. 在容器内执行
+
+镜像没有 shell，子命令的调用方式是让容器直接运行二进制：
+
+```bash
+docker compose exec riven /riven stats
+docker compose exec riven /riven backfill-text --dry-run
+```
+
+需要写库的命令先停服务：
+
+```bash
+docker compose stop riven
+docker compose run --rm riven /riven backfill-ids
+docker compose start riven
+```
+
+`--data-dir` 不是二进制参数：数据目录来自 `RIVEN_DATA_DIR` 环境变量，镜像里已设为 `/data`。
+
+## 8. 退出码
+
+| 退出码 | 含义 |
+| --- | --- |
+| 0 | 正常退出或探活成功 |
+| 非 0 | 配置校验失败、数据库打开失败、子命令执行失败、探活不可达 |
+
+失败信息以 `riven: <错误>` 形式打印到标准错误。配置校验失败的常见原因见 [docs/operations/troubleshooting.md](../operations/troubleshooting.md)。
+
+## 9. 本地调试可执行文件的构建
+
+```bash
+go build -o dist/riven.exe ./cmd/riven
+```
+
+注意 `dist/` 不入版本控制。构建产物约 28 MB（含调试符号）；容器内的构建加了 `-trimpath -ldflags="-s -w"`，体积更小。

@@ -1,399 +1,325 @@
-# folo-pro
+# riven
 
-Folo（[RSSNext/Folo](https://github.com/RSSNext/Folo)，AGPL-3.0）自建改造现场。目标：让桌面端把付费面（Pro 计划、BYOK、AI 摘要/翻译、图片代理、无限 AI 任务）全部解锁，并且在没有可用官方 API 的网络里也能跑起来。
+自托管的 RSS 阅读器后端，单 Go 二进制加 SQLite，网页访问，自带抓取引擎。
 
-上游版本：`292d15d`（2026-11-19），桌面端 `1.18.0`，Electron 44.4.3。
+![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg?style=flat-square)
 
----
+riven 把 RSS 订阅的抓取、解析、去重、入库全部放在自己的进程里完成。浏览器只提交订阅地址，服务端负责把内容取回来并整理成时间线。一个进程、一个数据库文件、一个容器，不需要外部账号，也不需要额外的抓取服务。
 
-## 0. 先读这一段：解锁边界
+它同时提供两套界面与两套接口：
 
-Folo 是**客户端 + 服务端**的架构。付费内容分成两半，只改客户端只能拿到一半：
+| 界面 | 位置 | 接口面 | 默认 |
+| --- | --- | --- | --- |
+| 自建前端 | `webapp/`，React 19 + Vite 6 | `/api/v1/*`，本项目定义的稳定契约 | 镜像默认启用 |
+| 兼容前端 | `web/`，第三方渲染层构建产物 | 根级路径，由该渲染层的既有契约决定 | 回退路径 |
 
-| 层 | 归属 | 这次做了什么 |
-|---|---|---|
-| 界面门禁（按钮禁用、计划页、Pro 徽章、设置项可编辑性） | 客户端 | **已全部解除**：客户端把账号角色固定成 `pro`，付费设置不再被降级 |
-| 额度上限的**展示**（列表数、收件箱数、AI 任务数、BYOK 是否属于当前计划） | 客户端 | **已解除**：一律按 Pro 计划的上限显示 |
-| 额度上限的**执行**（服务端拒绝第 101 个列表、拒绝第 N 次 AI 请求） | 服务端 | 改不到。本地构建连的是官方 API 时，服务端仍按真实账号判定 |
-| AI 生成（摘要、翻译、对话、语音） | 服务端 | 用 `scripts/local-ai-relay.mjs` 换成自己的模型密钥，见第 3 节 |
-| 订阅源抓取、去重、RSSHub 解析 | 服务端 | 不改。要么用官方 API，要么自己起一套服务端（不在本次范围） |
+两套界面共用同一批数据表，切换只改一个环境变量，不需要重新构建镜像。
 
-一句话：**客户端能解锁的已经全解锁；服务端不给你额度的部分，用本地中继 + 自己的模型密钥绕开 AI 那一块，其余的仍受官方账号额度约束。**
+## 目录
 
----
+- [背景](#背景)
+- [安装](#安装)
+- [用法](#用法)
+- [API](#api)
+- [如何贡献](#如何贡献)
+- [使用许可](#使用许可)
 
-## 1. 目录
+## 背景
 
-```
-folo-pro/                 仓库根，同时就是服务端的部署单位
-├── cmd/riven/            入口：首启建管理员、-health 探针、子命令
-├── internal/             配置、库、鉴权、抓取、正文提取、HTTP 处理器
-├── theme/                主题层（见第 8 节），构建后由服务注入到渲染层
-├── webapp/               自建前端（React 19 + Vite），默认不启用
-├── web/                  Folo 渲染层构建产物（由 scripts/update-web.mjs 生成）
-├── scripts/              构建、验证、主题注入脚本
-├── Dockerfile            部署用镜像
-├── docker-compose.yml
-├── go.mod
-├── README.riven.md       服务端部署文档
-├── repo/                 Folo 源码（独立 git 仓库，分支 local-unlock，不入版本控制）
-├── electron-runtime/     Electron 44.7.0（不入版本控制）
-├── docs/
-│   ├── PLAN-cloud-client.md   云化改造设计文档
-│   └── design/                当前外观截图
-├── .gitignore
-└── README.md
-```
+RSS 阅读器的核心工作量不在界面，而在服务端的四件事：按间隔抓取订阅源、解析多种feed格式、按条目标识去重、把结果组织成可翻页的时间线。这些工作与界面无关，却决定了阅读器能不能长期稳定运行。
 
-`repo/` 是一个嵌套的 git 仓库，已由 `.gitignore` 排除：它的历史独立于本项目，而主题补丁全部放在
-`theme/`，不写入 `repo/`。桌面端源码里的改动（解锁付费面）仍然发生在 `repo/` 内，记录在那
-个仓库自己的提交里。
+riven 把这四件事拆成独立的模块：抓取调度器按退避策略轮询，解析器在标准库上实现，去重靠数据库唯一索引，时间线查询由订阅关系联表得到。界面层因此可以换，服务端不必跟着改——这也是它能同时支撑两套前端的原因。
 
-### 服务端的组成
+设计上有三个刻意的减法，都写在代码注释里：
 
-| 路径 | 作用 |
-|---|---|
-| `internal/handlers/api_v1.go` | `/api/v1/*`：为自建前端设计的稳定接口，字段名不迁就 Folo |
-| `internal/handlers/dto.go` | Folo 渲染层期望的响应形状（`{code,data}` 包装、数字 `view` 枚举） |
-| `internal/handlers/router.go` | 全部路由；两套接口共用同一批数据表 |
-| `internal/fetch/` | 抓取：条件请求、退避、去重、雪花 ID 生成 |
-| `internal/readability/` | 正文提取（go-readability） |
-| `theme/` | 主题层六个模块 + 三份样式，见第 8 节 |
+| 减法 | 做法 | 收益 |
+| --- | --- | --- |
+| 不做增量同步 | `/sync/*` 返回 404，客户端自行退回全量刷新 | 省掉变更日志、游标与冲突合并三层复杂度 |
+| 不做公开注册 | 账号由管理员创建，初始凭据是一次性令牌 | 无需邮件服务，也没有注册攻击面 |
+| 不自建桌面外壳 | 渲染层作为静态资源由同一进程提供 | 部署单位收缩为一个容器 |
 
-### repo/ 里属于本项目的改动
+代价同样明确：全量刷新在订阅量很大时会拉取较多数据；没有邮件意味着找回凭据要联系管理员；单进程单数据库意味着规模上限在 SQLite 的写入能力上。
 
-| 文件 | 作用 |
-|---|---|
-| `packages/internal/constants/src/enums.ts` | 新增开关 `LOCAL_UNLOCK_PAID_FEATURES`；`isFreeRole()` 恒返回 false |
-| `packages/internal/store/src/modules/user/store.ts` | 会话返回后把 `role` 固定成 `pro` |
-| `packages/internal/atoms/src/helper/setting.ts` | 付费设置项不再被降级为默认值 |
-| `apps/desktop/layer/renderer/src/lib/img-proxy.ts` | 图片代理不再按计划限制 |
-| `apps/desktop/layer/renderer/src/modules/ai-task/query.ts` | AI 任务上限按 Pro |
-| `apps/desktop/layer/renderer/src/modules/settings/tabs/ai/byok/ByokSection.tsx` | BYOK 视为当前计划包含 |
-| `apps/desktop/layer/renderer/src/styles/boardui-theme.css` | 渲染层主题变量（`--fo-*`），由 `theme/` 接管 |
+## 安装
 
----
+前置条件：
 
-## 2. 从零跑起来
+| 项目 | 要求 |
+| --- | --- |
+| Docker | 支持 BuildKit，能读取 `# syntax=docker/dockerfile:1` |
+| Docker Compose | v2 |
+| 网络 | 构建期能访问 Docker Hub、gcr.io 与 Go 模块代理 |
+| 端口 | 默认 8080，可改 |
 
-### 2.1 依赖
+仓库根目录就是完整部署单元，前端产物已在其中。
 
-```pwsh
-cd C:\opt\workstations\project\script\folo-pro\repo
-$env:npm_config_manage_package_manager_versions = "false"   # 上游把 pnpm 钉在 12.5.1，该版本不存在
-pnpm install --ignore-scripts
+```sh
+docker compose up -d --build
+docker compose logs riven | grep token
 ```
 
-`--ignore-scripts` 是必需的：上游 `postinstall` 会跑 `link-cf-build-tools.mjs` 和全量包构建，而 `wa-sqlite` 的 git 依赖在国内直连会断（见坑 3）。
+首次启动自动创建管理员账号 `admin@example.com`，**没有默认密码**。唯一入口是日志里的一次性令牌，默认 24 小时有效、只能用一次。
 
-Electron 二进制不会随 `--ignore-scripts` 下载，用 `electron-runtime/` 里已经备好的 44.7.0，或者：
+浏览器打开 `http://<服务器地址>:8080/setup`，粘贴令牌，改邮箱、设密码。
 
-```pwsh
-$env:ELECTRON_MIRROR = "https://npmmirror.com/mirrors/electron/"
-node node_modules\electron\install.js
+### 依赖
+
+不用 Docker 时需要本机具备：
+
+| 项目 | 版本 | 验证命令 |
+| --- | --- | --- |
+| Go | 1.26 或以上 | `go version` |
+| Node.js | 22 或以上（仅改自建前端时） | `node -v` |
+
+SQLite 驱动是纯 Go 实现，不需要 CGO，也不需要本地 C 编译器。
+
+## 用法
+
+### 部署与首次初始化
+
+```sh
+scp -r riven/ user@server:~/    # 仓库根即完整部署单元
+cd ~/riven
+docker compose up -d --build
+docker compose logs riven | grep token
 ```
 
-### 2.2 构建
+打开 `/setup` 完成初始化。初始化完成前，所有数据接口返回 403 并带 `setupRequired: true`。
 
-```pwsh
-cd apps\desktop
-$env:VITE_API_URL = "http://127.0.0.1:3120"   # 指向本地中继；不设则连官方 https://api.folo.is
-pnpm exec electron-vite build
+### 账号管理
+
+没有公开注册，账号由管理员在 `/admin/users` 创建，同样只发一次性令牌不放密码。
+
+| 操作 | 位置 |
+| --- | --- |
+| 创建普通用户 | `/admin/users` 创建，得到一次性令牌 |
+| 停用或启用 | `/admin/users` 行尾按钮 |
+| 重发令牌 | `/admin/users` 的 Issue token |
+| 改自己的邮箱密码 | `/setup/profile` |
+| 查看抓取状态 | `/admin/feeds`，30 秒自动刷新 |
+
+### 本地编译运行
+
+```sh
+go build -o dist/riven.exe ./cmd/riven
+
+RIVEN_ADDR=":8099" RIVEN_DATA_DIR="./.testdata/a" \
+RIVEN_APP_DIR="./webapp/dist" RIVEN_WEB_DIR="./web" RIVEN_THEME_DIR="./theme" \
+./dist/riven.exe
 ```
 
-产物：`apps/desktop/dist/{main,preload,renderer}`。API 地址是**编译期**写进包里的（`import.meta.env.VITE_API_URL`），换地址必须重新构建。
+自建前端产物需要先构建：
 
-### 2.3 启动
-
-```pwsh
-# 推荐：用备好的 44.7.0 运行时
-& "C:\opt\workstations\project\script\folo-pro\electron-runtime\electron.exe" `
-  --no-sandbox --disable-gpu --user-data-dir="C:\opt\workstations\project\script\folo-pro\ud" `
-  "C:\opt\workstations\project\script\folo-pro\repo\apps\desktop"
+```sh
+cd webapp
+npm install
+npm run build
 ```
 
-或者用脚本：
+### CLI
 
-```pwsh
-node scripts\build-local.mjs --api http://127.0.0.1:3120 --run
+二进制带三个维护子命令与一个容器探针：
+
+```sh
+./riven -health                        # 自探活，退出码 0 表示健康，不触碰数据库
+./riven stats                          # 各表行数与数据健康告警
+./riven backfill-text --dry-run        # 摘要里残留 HTML 标签时的修复
+./riven backfill-ids --dry-run         # 打开文章报 not found 时的 ID 修复，执行前必须停服务
 ```
 
----
+容器内调用：
 
-## 3. 本地 AI 中继
-
-`scripts/local-ai-relay.mjs` 是一个进程干两件事：把 `/ai/*` 换成你自己的模型，其余请求原样转发给上游 API。
-
-```pwsh
-cd C:\opt\workstations\project\script\folo-pro\repo
-
-$env:AI_API_KEY  = "sk-..."                    # 必填，否则 /ai/chat 直接报 500
-$env:AI_BASE_URL = "https://api.openai.com/v1"  # 任何 OpenAI 兼容网关
-$env:AI_MODEL    = "gpt-4o-mini"
-$env:PORT        = "3120"
-$env:UPSTREAM_API = "https://api.folo.is"       # 官方 API 不可达时用代理，见下
-$env:PROXY_URL   = "http://127.0.0.1:17891"     # 可选，中继自己的出站代理
-
-node scripts\local-ai-relay.mjs
+```sh
+docker compose exec riven /riven stats
+docker compose stop riven
+docker compose run --rm riven /riven backfill-ids --dry-run
+docker compose restart riven
 ```
 
-路由：
+参数与输出说明见 [docs/reference/cli.md](docs/reference/cli.md)。
 
-| 路径 | 行为 |
-|---|---|
-| `POST /ai/chat` | AI SDK v7 的 UI message stream，`text-start/delta/end` + `finish` 元数据 |
-| `GET /ai/chat/config` | 报告 Pro 计划形状的配置，`freeQuota.shouldCheckDailyLimit = false`，前端不再显示额度 |
-| `POST /ai/summary-title` | 用第一条用户消息生成会话标题 |
-| `GET /ai/summary?id=&language=&target=` | 从上游取正文，生成摘要 |
-| `POST /ai/translation/batch` | NDJSON，一行一条 `{id, data:{title, description, content}}` |
-| `POST /ai/tts` | 返回 501，音频需要语音模型，本中继不含 |
-| 其他一切 | 原样反代到 `UPSTREAM_API`，透传 Cookie |
+### 验证
 
-回归：
-
-```pwsh
-node scripts\local-ai-relay.test.mjs   # 16 项，全绿
+```sh
+go vet ./...
+go test ./...
+node scripts/verify.mjs
 ```
 
----
+`verify.mjs` 起真实进程与本地假源，用 HTTP 驱动整个产品，不访问外网。通过判据是输出 `verified — 82 checks passed`。
 
-## 4. 验证
+### 开发模式
 
-### 4.1 单元与回归
+前后端分开跑，前端热更新：
 
-```pwsh
-cd repo
-pnpm --filter @follow/constants typecheck
-pnpm --filter @follow/store typecheck
-pnpm --filter @follow/atoms typecheck
-pnpm --filter @follow/web typecheck
-pnpm --filter @follow/store exec vitest run src/modules/user/store.test.ts   # 23 passed
-node scripts\local-ai-relay.test.mjs                                          # 16 checks
+终端一，后端固定 8080：
+
+```sh
+RIVEN_ADDR=":8080" RIVEN_DATA_DIR="./.demo" ./dist/riven.exe
 ```
 
-### 4.2 端到端解锁验证
+终端二，前端开发服务器默认 5273：
 
-```pwsh
-cd repo
-node scripts\verify-unlock.mjs
+```sh
+cd webapp && npm run dev
 ```
 
-它会：起一个假上游（`/better-auth/get-session` 返回 `role: "free"`）→ 起中继 → 用一次性 profile 启动桌面端 → 通过 CDP 读界面。断言：
+开发服务器的代理目标写死在 `webapp/vite.config.ts`，指向 `127.0.0.1:8080`。
+
+### 实现概要
 
 ```
-ok   the app renders past the boot screen
-ok   plan page lists the paid tiers
-ok   a plan card is marked current
-ok   the current plan is Pro
-ok   AI settings show the BYOK section
-ok   paid setting switches are not all disabled
-ok   the Pro badge surfaces in the UI
-unlock verified
+浏览器
+  │
+  ├─► /api/v1/*        自建前端接口（本项目定义）
+  ├─► /subscriptions   兼容接口（渲染层既有契约）
+  ├─► /theme/*         主题包静态资源
+  └─► 其余路径          前端外壳，按目录优先级选择
+        │
+        ▼
+   Gin 路由 ──► 中间件（缓存控制、会话解析、登录门禁、管理员门禁）
+        │
+        ├─► handlers    请求解析、响应编码
+        ├─► middleware  会话与权限
+        ├─► auth        密码哈希、令牌
+        ├─► store       数据访问
+        ├─► fetch       抓取调度、条件请求、退避
+        │     ├─► feed         RSS / Atom / JSON Feed 解析
+        │     └─► readability  全文提取
+        └─► models ──► database  GORM + SQLite（WAL）
 ```
 
-关键点：服务端明确说 `free`，界面显示 `Pro`，这就是解锁生效的判据。
+依赖单向，下层不认识上层。抓取独立于 HTTP 层运行：每分钟扫描一次到期订阅源，默认 8 个并发 worker，失败后按 5、15、30、60、120、240、480 分钟退避，到达最后一档后不再增长。
 
----
+数据分两类：`feeds` 与 `entries` 跨用户共享，抓取只遍历源表；订阅、已读、收藏、分组按用户隔离。10 个人订阅同一个源，抓取压力与 1 个人相同。
 
-## 5. 官方 API 的连通性（2026-11-26 实测）
+模块职责与扩展落点见 [docs/architecture/modules.md](docs/architecture/modules.md)，数据表与索引见 [docs/architecture/data-model.md](docs/architecture/data-model.md)，两套前端的并存规则见 [docs/architecture/frontends.md](docs/architecture/frontends.md)。
 
-`api.folo.is` 解析到 Facebook 的 IP（`157.240.x.x` / `31.13.x.x`），本机直连与 DNS 都指向那里，TLS 握手被 RST。三条路实测：
+### 配置
 
-| 方式 | 结果 |
-|---|---|
-| 直连 | 超时 / RST |
-| 系统 DNS 解析（阿里、腾讯 DoH 一致） | 都给出 Facebook IP，连不通 |
-| 用 mihomo + 免费节点代理 | 400 个节点里 9 个能到 `api.folo.is`，代理成功后 `/status/configs` 返回 200 |
+全部通过环境变量，共 15 个。常用项：
 
-也就是说：**只要有一条能出境的代理，中继的 `PROXY_URL` 一填，官方 API 的其余部分就正常可用**。中继自身也支持 `PROXY_URL`，实测 `GET /status/configs` 经中继 1.2 秒返回。
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `RIVEN_ADDR` | `:8080` | 监听地址 |
+| `RIVEN_DATA_DIR` | `/data` | 数据库目录，备份单位 |
+| `RIVEN_APP_DIR` | `/app` | 自建前端产物，置空则回退到 `RIVEN_WEB_DIR` |
+| `RIVEN_WEB_DIR` | `/web` | 兼容前端产物 |
+| `RIVEN_THEME_DIR` | `/theme` | 主题包，置空则不注入 |
+| `RIVEN_SECURE_COOKIES` | `false` | 走 HTTPS 后设为 `true` |
+| `RIVEN_TRUSTED_PROXIES` | 空 | 反向代理地址，逗号分隔，用于取回真实客户端 IP |
+| `RIVEN_FETCH_INTERVAL_MINUTES` | `120` | 新建订阅的默认抓取间隔 |
+| `RIVEN_FETCH_CONCURRENCY` | `8` | 抓取并发，取值 1 至 64 |
 
----
+完整清单、取值约束与校验失败时的报错原文见 [docs/operations/configuration.md](docs/operations/configuration.md)。
 
-## 6. 坑
+### 数据与备份
 
-| 坑 | 现象 | 处置 |
-|---|---|---|
-| 上游把 pnpm 钉在 `12.5.1` | `ERR_PNPM_NO_MATCHING_VERSION: @pnpm/win-x64@12.5.1`，npm 上最高 11.29.0 | `$env:npm_config_manage_package_manager_versions="false"` 用本机 pnpm 10.11.0 |
-| 上游 `pnpm-lock.yaml` 是两份 YAML 文档拼接 | `Ignoring broken lockfile ... found more`，随后重新解析全部依赖并从 GitHub 拉 `wa-sqlite` 失败 | 已删掉第二份（`_bak-20261126/pnpm-lock.yaml.upstream-broken` 留原件） |
-| `wa-sqlite` 是 git 依赖 | 直连 GitHub `git ls-remote` 被 RST | `git config --global url."https://ghproxy.net/https://github.com/".insteadOf "https://github.com/"`，或直接 `--ignore-scripts` + `--filter Folo...` 只装桌面端树 |
-| Electron 44.4.3 在本机启动即崩 | `0xc0000005`，偏移 `0x7d1315b`，应用错误日志里能看到；换 `--no-sandbox`、`--disable-gpu`、`--single-process` 都无效 | 换 44.7.0（`electron-runtime/`），同样的最小用例能正常起窗口 |
-| 旧 Electron 进程残留且杀不掉 | `Get-Process electron` 有 23 个，`Stop-Process` 报「拒绝访问」 | 这些是历次崩溃留下的僵尸；用 `taskkill /F /PID` 逐个也不行时，忽略即可，不影响新实例（新实例用独立 `--user-data-dir`） |
-| `C:\Users\bing\AppData\Roaming\Folo\logs` 权限 | `EPERM: operation not permitted`，主进程日志写不进去 | 用 `--user-data-dir` 指到工作区里，日志跟 profile 一起走 |
-| 假上游返回 `{data: null}` 给 `/reads` | 界面白屏 + `Cannot convert undefined or null to object` | 假上游要给 `{code:0, data:{}, lastSyncId:0}`；`/settings` 要给 `{settings:{...}, updated:{}}` |
-| `VITE_API_URL` 是编译期常量 | 改了 `.env` 不重新构建，界面还是连旧地址 | 每次换 API 地址都重跑 `electron-vite build` |
-| 中继的 `/ai/summary` 拿不到正文 | 上游 `/entries?id=` 返回的是 `{data:{feeds, entries}}` 不是裸 entry | 中继里已按 `payload.data.entries ?? payload.data` 取值 |
+全部持久状态在 `RIVEN_DATA_DIR` 一个目录里：`riven.db` 及其 WAL、SHM 文件。备份单位就是整个目录。
 
----
-
-## 7. 回滚
-
-```pwsh
-cd repo
-git checkout -- .          # 丢掉全部改动
-git checkout main          # 或上游分支名
+```sh
+docker compose stop riven
+docker cp riven:/data ./backup-$(date +%Y%m%d-%H%M%S)
+docker compose start riven
 ```
 
-`LOCAL_UNLOCK_PAID_FEATURES = false` 也能单独关掉解锁，代码结构保留。
+只拷贝 `riven.db` 会丢掉 WAL 里尚未合并的最近写入。在线备份不做一致性保证，写入频率低时多数时间点可用，但不构成承诺。
 
----
+恢复、换主机迁移与保留策略见 [docs/operations/backup-restore.md](docs/operations/backup-restore.md)。
 
-## 8. 主题层
+## API
 
-外观改造全部落在 `theme/`，不改 Folo 组件。分四层，每层只做一件事。
+两套接口共用同一批数据表，字段风格不同是刻意的：`/api/v1/*` 由本项目定义，字段拼写完整、时间用 RFC 3339；兼容接口的形状由既有前端决定，不能改名。
 
-### 8.1 文件与职责
+### `GET /api/v1/feeds`
 
-```
-theme/
-├── contracts.js    DOM 契约：所有选择器集中声明，带自检 Riven.check()
-├── layout.js       列识别（只读契约）：三栏 -> 卡片
-├── nav.js          选中行标记、品牌标记
-├── session.js      登录表单默认态、登出后清理本地库
-├── content.js      产品名替换、发现页裁剪
-├── theme.js        统一调度：一个 MutationObserver 驱动全部模块
-├── tokens.css      MD3 色彩 + Fluent 2 阴影 + 布局尺寸
-├── layout.css      结构：画布、卡片、分割线、阅读区
-└── components.css  组件：按钮、输入、导航、列表卡片、对话框
-```
+返回当前用户的全部订阅，含各自的未读数。一次请求给出侧边栏渲染所需的全部数据。
 
-注入顺序由 `internal/handlers/router.go` 决定：先样式后脚本，脚本按依赖顺序（`contracts` →
-各模块 → `theme`）。
-
-### 8.2 四层设计系统
-
-| 层 | 来源 | 实现 |
-|---|---|---|
-| 色彩 | Material Design 3 | 完整 tonal palette：primary 13 档、neutral 16 档、neutral-variant 5 档；surface tint 按层级 4%–14% 叠加 |
-| 布局 | Apple HIG / Liquid Glass | 列头 `backdrop-filter: blur(20px)` + 镜面高光；弹窗 `blur(24px)`；胶囊控件 |
-| 阴影 | Fluent 2 | 四级 elevation，双层柔和投影 alpha ≤ 10%，配 inset 顶部高光 |
-| 卡片 | 卡片式布局 | 每条文章独立卡片，由 `a::before` 伪元素绘制，避开虚拟列表的行高测量 |
-
-### 8.3 强调色跟随设置
-
-Folo 把用户选的强调色写到 `document.documentElement` 的 `--fo-a`（HSL 三元组）。主题层的
-`--rv-primary` 直接绑定它：
-
-```css
---rv-primary: hsl(var(--fo-a, 250 100% 32%));
+```json
+{
+  "items": [
+    {
+      "id": "3f2a8c1d0b7e4a6f",
+      "title": "Example Feed",
+      "url": "https://example.com/rss",
+      "siteUrl": "https://example.com",
+      "image": "",
+      "unread": 12,
+      "category": "技术",
+      "view": 0,
+      "isPrivate": false,
+      "hideFromTimeline": false,
+      "error": "",
+      "lastFetchedAt": "2026-12-03T02:15:00Z"
+    }
+  ]
+}
 ```
 
-改强调色时，`--rv-accent`、surface tint、选中态一起变，不需要额外同步。
+`view` 是数字枚举：0 文章、1 社交、2 图片、3 视频、4 播客。无订阅时返回 `{"items": []}`，不返回 `null`。
 
-### 8.4 契约自检
+### `GET /api/v1/entries`
 
-`contracts.js` 把每一处 DOM 依赖写成一条契约，附用途与回退。Folo 升级后变了结构，不必猜为什么
-样式失效：
+参数：`feedId`、`feedIds`（逗号分隔）、`view`、`unread`、`starred`、`limit`（1 至 100，默认 30）、`before`（上一页返回的 `nextCursor`）、`withContent`。
 
-```js
-Riven.check()   // 控制台执行，逐条报告是否解析成功
+```json
+{
+  "items": [
+    {
+      "id": "7d1c9f0a2e",
+      "feedId": "3f2a8c1d0b7e4a6f",
+      "feedTitle": "Example Feed",
+      "feedImage": "",
+      "title": "Example article",
+      "url": "https://example.com/post",
+      "summary": "First paragraphs as plain text.",
+      "author": "",
+      "publishedAt": "2026-12-03T02:00:00Z",
+      "read": false,
+      "starred": false,
+      "image": "https://example.com/lead.jpg"
+    }
+  ],
+  "nextCursor": "2026-12-03T02:00:00Z"
+}
 ```
 
-### 8.5 与渲染层变量的衔接
+### 错误结构
 
-渲染层用自己的变量画背景（`--fo-item-active`、`--fo-background`、`--fo-sidebar` 等），其中
-`!bg-theme-item-active` 展开成 `background-color: var(--fo-item-active) !important`。主题层把这些
-变量重新绑定到 MD3 角色，而不是去和那条 `!important` 竞争 —— 见 `components.css` 末尾。
+所有失败响应只有一种形状：
 
-### 8.6 验证
-
-```bash
-node scripts/verify.mjs        # 77 项结构检查
+```json
+{
+  "error": {
+    "code": "not_found",
+    "message": "Entry not found"
+  }
+}
 ```
 
-浏览器里另有两项手工确认：列宽（1680px 下 256/450/940）、契约自检全绿。
+| 状态码 | `code` | 触发条件 |
+| --- | --- | --- |
+| 400 | `bad_request` | 参数格式不合法 |
+| 401 | `unauthorized` | 无会话 cookie 或会话已过期 |
+| 404 | `not_found` | 目标不存在或不属于当前用户 |
+| 500 | `db_error` | 数据库查询失败 |
 
----
+完整端点清单、字段表与调用示例见 [docs/api/v1.md](docs/api/v1.md)；兼容接口的形状与兼容性约束见 [docs/api/compat.md](docs/api/compat.md)；全部 73 条已注册路由见 [docs/reference/routes.md](docs/reference/routes.md)。
 
-## 9. 关于换掉 Electron
+## 如何贡献
 
-结论：**技术上可行，但这不是一次「换个依赖」的操作，而是一次重写外壳。** 下面给三条路的真实工作量，以及本次会话实测到的边界。
+欢迎提交 Issue 与 PR。开始之前请读 [CONTRIBUTING.md](CONTRIBUTING.md)，其中列明了哪些改动需要事先确认、提交前必须通过的检查，以及提交信息与代码规范。
 
-### 9.1 先看耦合有多深
+本地验证的最小闭环：
 
-| 面 | 现状 | 换壳要处理 |
-|---|---|---|
-| 主进程 | 34 个文件 `import from "electron"`，约 1.1 万行 | 全部要映射到新外壳 API |
-| 用到的 Electron API | `app` 80 处、`webContents` 52、`session` 44、`Menu` 35、`net` 26、`dialog` 25、`autoUpdater` 18、`shell` 16、`protocol` 5、`BrowserWindow` 4、`screen` 3、`nativeTheme` 3、`Tray` 2、`clipboard` 1 | Tauri/Wails 没有 1:1 对应 |
-| 渲染层 | 148 处 `IN_ELECTRON` 分支，只有 4 个平台 shim 文件（`.web.*` / `.electron.*`） | 分支要重判，shim 要补 |
-| IPC | 10 个服务类，渲染层 10 处调用点 + 11 处 `window.electron` | 要重写传输层 |
-| 更新器 | `electron-updater` + 自研 `follow-update-provider` + 热更新，共约 900 行 | Tauri 的 updater 语义不同，要重做 |
-| 原生模块 | **零**（数据库是 `sqlocal` + `wa-sqlite`，纯 WASM） | 这条反而是好消息：没有 ABI 重编译负担 |
-
-### 9.2 三条路
-
-**A. 升级 Electron（推荐先做）**
-
-上游钉 `44.4.3`。实测 45.5.0 能直接跑起这个应用：
-
-```
-Electron 45.5.0 + 现有 dist/ → CDP 正常，主进程日志正常，页面加载 app://folo.is/... 正常
+```sh
+go build -o dist/riven.exe ./cmd/riven && go vet ./... && go test ./... && node scripts/verify.mjs
 ```
 
-代价只有两处，且都不是代码问题：
+文档的目录约定与写作规范见 [docs/governance/doc-conventions.md](docs/governance/doc-conventions.md)，文档入口见 [docs/README.md](docs/README.md)。
 
-1. `pnpm-lock.yaml` 里 `electron@44.4.3` 有 11 处（两个 importer + 4 个 peer 后缀 + 包条目）。手改版本号，`pnpm install` 会把它重写回去；正确做法是改两个 `package.json` 后跑一次 `pnpm install --filter Folo --filter @follow/electron-main`，**但**这会顺带把 `vite` 从 7.3.6 拉到 8.3.0（因为 `apps/landing` 钉了 `vite: 8.3.0`，workspace 内 `vite-tsconfig-paths` 等包的 peer 被重解析）。
-2. `vite` 升到 8 之后，`apps/desktop/layer/renderer/vitest.config.ts` 会报 `Plugin<any>` 类型不兼容（rollup vs rolldown 的 `PluginContextMeta`），`tsc --noEmit` 失败。`pnpm-workspace.yaml` 加 `overrides: vite: 7.3.6` 实测压不住——`apps/landing` 的直接依赖优先。
+遇到运行故障时，先对照 [docs/operations/troubleshooting.md](docs/operations/troubleshooting.md) 的错误信息速查表。
 
-所以升级 Electron 的正确顺序是：**先把 `apps/landing` 的 `vite` 也降到 7.3.6**（或把 renderer 的 vitest 配置改成不依赖 vite 8 的类型），再升 Electron。这一步我没替你改，因为动 `apps/landing` 属于跨应用变更。
+## 使用许可
 
-**B. 换成 Tauri 2**
-
-Tauri 2 的 WebView 直接跑现有渲染层（纯 Web 构建已经实测可跑，见 9.3），但外壳要重写：
-
-- `app`/`BrowserWindow`/`webContents`/`session`/`protocol` → Tauri 的 `App`/`WebviewWindow`/`Webview`，其中 `session`（cookie 管理、`net.fetch`）在 Tauri 里是 `tauri-plugin-http` + 自建 cookie jar，**没有等价物**，`auth.ts` 那 300 行要重写。
-- `electron-updater` 的增量热更新 → Tauri updater 只支持整包，热更新那套（`hot-updater.ts` 353 行）要弃掉或另做。
-- `Menu`/`Tray`/`dialog`/`shell` 有官方插件，但要逐个改调用点。
-- 原生模块为零，所以没有 Rust 侧 ABI 问题。
-
-工作量估计：外壳 1.1 万行里大约 60% 是 Electron 专属逻辑，重写 + 联调 3～5 个工作日，且会丢掉热更新、部分集成（Notion/Obsidian 的本地文件访问）需要重新验证。
-
-**C. 换成 Wails 3 / 其他**
-
-比 Tauri 更少现成插件，`session` 与更新器同样要自建，不建议。
-
-### 9.3 已经实测过的、对换壳有用的事实
-
-| 事实 | 怎么测的 |
-|---|---|
-| 渲染层本身就是**纯 Web 应用**，不依赖 Electron 也能跑 | `WEB_BUILD=1 vite build` 出 `apps/desktop/out/web`，Edge 直开，界面完整、token 正确、零 console error |
-| 唯一的跨域障碍是 API 的 CORS | 纯 Web 构建直连 relay 时被 CORS 拦；给 `scripts/local-ai-relay.mjs` 加上 CORS 回显后，preflight 204、`access-control-allow-origin` 正确，页面完全正常 |
-| Electron 44.4.3 在本机能跑（与早先结论相反） | 用 `node` 的 `spawn`（清掉 `ELECTRON_RUN_AS_NODE`）启动，`--no-sandbox --disable-gpu --user-data-dir=...`，连续三次 CDP 都正常。早先的 `0xc0000005` 是 shell 直接启动 + 共享 profile 的组合问题 |
-| Electron 45.5.0 也能跑 | 同一套启动方式，`45.5.0` 版本号、页面、日志均正常 |
-
-### 9.4 建议顺序
-
-1. **先做 A 的前置**：把 `apps/landing` 的 `vite` 降到 7.3.6，再升 Electron 到 45.5.0。这是零风险、纯收益的一步。
-2. **再决定要不要 B**：如果目标是减体积/减内存，先量一下现状——Electron 44.4.3 空载约 5 个进程、`dist` 31 MB + 运行时 368 MB；Tauri 的 WebView2 在 Windows 上是系统自带，安装包能压到 ~10 MB，但外壳重写成本远大于收益。
-3. **别为了「换底层」而换**：这个应用的重逻辑（同步引擎、数据库、渲染）都在 Web 层，外壳换掉只影响窗口、菜单、更新、文件访问这四块。
-
----
-
-## 10. 云化改造（riven）
-
-需求从「桌面端解锁」转向「可 Docker 部署、网页访问、功能全免费的 RSS 客户端」。
-
-**架构决定**：Folo 仓库没有服务端（`apps/ssr` 只是分享页，自身也调官方 API），客户端完全不做 RSS 解析。所以这件事的本质是**给 Folo 的 Web 界面写一个自托管后端**。
-
-| 项 | 结论 |
-|---|---|
-| 后端 | Go 单二进制 + SQLite（WAL），distroless 镜像 |
-| 前端 | 复用 Folo 的 `WEB_BUILD` 产物（27 MB 静态） |
-| 用户模型 | TTRSS 式：管理员 + 普通用户，无公开注册 |
-| 共享抓取 | `feeds`/`entries` 跨用户共享，抓取只遍历 feeds |
-| 认证 | 首次启动自动建 `admin@example.com`，只给一次性令牌，无默认密码 |
-| 主题 | `theme/` 独立目录，服务端注入，不改渲染层源码 |
-| 数据库 | SQLite，一个文件，拷 `data/` 即备份 |
-
-**三个「减法」让工作量从 2 个月降到 25 天**（全部有源码证据）：
-
-1. 不实现增量同步 —— `sync-engine.ts:806` 在 `/sync/*` 返回 404 时自动降级为全量刷新
-2. 不实现完整认证 —— `/better-auth/get-session` 只要返回正确结构，客户端不校验来源
-3. 不写外壳 —— 渲染层 `WEB_BUILD=1 vite build` 产出纯静态，浏览器直开
-
-**命名**：项目定名 `riven`，模块路径 `github.com/riven/riven`，环境变量 `RIVEN_*`，数据库 `riven.db`，主题前缀 `--rv-*`。
-
-**进度**：M1～M4 完成（约 6300 行 Go，77 项端到端验收全绿 + 15 组单元测试）。已实现：认证、多用户、RSS/Atom/JSON Feed 抓取、条件请求、GUID 去重、指数退避、订阅 CRUD、已读/收藏、分组/列表、OPML 导入导出、全文提取、抓取状态页、独立主题包。
-
-**部署**：仓库根是完整部署单元（前端产物已在内），`scp -r` 到服务器后 `docker compose up -d --build` 即可。
-
-细节见 `docs/PLAN-cloud-client.md`（751 行方案）与 `README.riven.md`。
+本仓库未指定开源许可证，未授予任何许可。详见 [LICENSE](LICENSE)。

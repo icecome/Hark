@@ -1,0 +1,127 @@
+# 不用 Docker 的编译与运行
+
+直接编译 Go 二进制并在本机运行，适合开发、调试与不需要容器的部署。
+
+## 覆盖范围与读者
+
+- 覆盖：编译前置条件、构建命令、运行方式、前端构建、开发模式、验收判据。
+- 读者：本机开发或需要脱离容器调试的人。
+- 容器部署见 [docs/operations/deploy-docker.md](deploy-docker.md)。
+
+## 1. 前置条件
+
+| 项目 | 版本要求 | 验证命令 |
+| --- | --- | --- |
+| Go | 1.26 或以上 | `go version` |
+| Node.js | 22 或以上（只在需要改自建前端时） | `node -v` |
+| 已构建的前端 | `webapp/dist` 或 `web/` 至少一个存在 | `ls webapp/dist/index.html web/index.html` |
+
+SQLite 驱动是纯 Go 实现，因此不需要 CGO、不需要本地 C 编译器。
+
+## 2. 编译
+
+```bash
+go build -o dist/riven.exe ./cmd/riven
+```
+
+| 项目 | 说明 |
+| --- | --- |
+| 产物 | `dist/riven.exe`，约 28 MB |
+| 版本控制 | `dist/` 已在 `.gitignore` 中排除 |
+| 交叉编译 | `GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o riven ./cmd/riven` |
+
+`-trimpath -ldflags="-s -w"` 去掉构建路径与调试符号，容器镜像使用这一组参数。
+
+## 3. 运行
+
+最小可运行命令：
+
+```bash
+RIVEN_ADDR=":8099" \
+RIVEN_DATA_DIR="./.testdata/a" \
+RIVEN_APP_DIR="./webapp/dist" \
+RIVEN_WEB_DIR="./web" \
+RIVEN_THEME_DIR="./theme" \
+./dist/riven.exe
+```
+
+| 变量 | 作用 |
+| --- | --- |
+| `RIVEN_ADDR` | 监听端口，避免与已有服务冲突 |
+| `RIVEN_DATA_DIR` | 数据目录；指向工作区内便于删除重建 |
+| `RIVEN_APP_DIR` | 自建前端产物；不存在时自动回退 |
+| `RIVEN_WEB_DIR` | 兼容前端产物 |
+| `RIVEN_THEME_DIR` | 主题包 |
+
+首次启动会打印初始化令牌，浏览器打开 `http://127.0.0.1:8099/setup` 完成初始化。
+
+## 4. 前端构建
+
+### 4.1 自建前端
+
+```bash
+cd webapp
+npm install
+npm run build
+```
+
+`build` 先执行 `tsc -b`（类型检查，失败即中断），再执行 `vite build`，产物在 `webapp/dist`。
+
+### 4.2 兼容前端
+
+`web/` 已是构建产物，日常不需要重建。需要重建时磁盘上必须有该渲染层仓库的检出（`repo/`）：
+
+```bash
+node scripts/update-web.mjs --build
+```
+
+细节见 [docs/reference/scripts.md](../reference/scripts.md)。
+
+## 5. 开发模式
+
+前后端分开跑，前端热更新：
+
+```bash
+# 终端 1：后端，固定 8080
+RIVEN_ADDR=":8080" RIVEN_DATA_DIR="./.demo" ./dist/riven.exe
+
+# 终端 2：前端开发服务器
+cd webapp && npm run dev
+```
+
+访问 `http://127.0.0.1:5273`。开发服务器的代理目标写死在 `webapp/vite.config.ts` 里，指向 `http://127.0.0.1:8080`；改了后端端口需要同步改代理。
+
+代理覆盖的路径前缀：`/api`、`/better-auth`、`/account`、`/subscriptions`、`/entries`、`/reads`、`/lists`、`/categories`、`/feeds`、`/setup`。新增根级接口路径时同步加入该列表，否则开发模式下请求会 404。
+
+## 6. 验收判据
+
+| 检查项 | 命令 | 通过判据 |
+| --- | --- | --- |
+| 编译 | `go build -o dist/riven.exe ./cmd/riven` | 退出码 0 |
+| 静态检查 | `go vet ./...` | 无输出 |
+| 单元测试 | `go test ./...` | 全部 `ok` |
+| 端到端验收 | `node scripts/verify.mjs` | 输出 `verified — 82 checks passed` |
+| 服务可达 | `curl -sI http://127.0.0.1:8099/health` | 200 |
+| 探针 | `RIVEN_ADDR=":8099" ./dist/riven.exe -health` | 退出码 0 |
+
+`verify.mjs` 会自己起进程与假源，不需要手工启动服务，也不访问外网。
+
+## 7. 停止与清理
+
+| 目标 | 操作 |
+| --- | --- |
+| 正常停止 | Ctrl+C，进程优雅关闭 |
+| 清空数据重来 | 停止后删除 `RIVEN_DATA_DIR` 目录 |
+| 只切回旧界面 | `RIVEN_APP_DIR=""` 重启 |
+
+删除数据目录前确认绝对路径是本机工作区内的目录，不要对生产数据执行。
+
+## 8. 常见失败
+
+| 现象 | 原因 | 处置 |
+| --- | --- | --- |
+| 编译报 `go.mod requires go >= 1.26` | Go 版本过低 | 升级 Go |
+| 启动报 `migrate: ...` | 数据库结构与代码不匹配 | 备份后查看错误详情，参见 [docs/operations/troubleshooting.md](troubleshooting.md) |
+| 访问首页 503 | 两套前端目录都不存在 | 先构建 `webapp`，或确认 `web/` 存在 |
+| 前端页面能开但接口 404 | 开发服务器代理未覆盖该路径 | 补充 `webapp/vite.config.ts` 的代理配置 |
+| `npm run build` 报类型错误 | TypeScript 严格模式未通过 | 修类型，不要放宽 `tsconfig.json` |

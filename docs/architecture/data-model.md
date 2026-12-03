@@ -1,0 +1,134 @@
+# 数据模型与存储
+
+本文列出 riven 的全部数据表、关键索引、字段语义与迁移方式。
+
+## 覆盖范围与读者
+
+- 覆盖：12 张表的字段与索引、数据隔离策略、迁移流程、备份单元。
+- 读者：要改表结构或排查数据问题的开发者。
+- 定义位置：`internal/models/models.go`；打开与迁移：`internal/database/db.go`。
+
+## 1. 数据库配置
+
+| 项目 | 取值 | 位置 |
+| --- | --- | --- |
+| 数据库文件 | `<RIVEN_DATA_DIR>/riven.db` | `internal/database/db.go` |
+| 隔离级别与并发 | `journal_mode=WAL`、`busy_timeout=5000`、`foreign_keys=1`、`synchronous=NORMAL` | DSN 参数 |
+| 连接池 | 最大 1 个连接（SQLite 单写者） | `SetMaxOpenConns(1)` |
+| 时间戳 | 一律 UTC，`NowFunc` 强制 | gorm 配置 |
+| 迁移 | 启动时 `AutoMigrate(models.AllModels()...)` | `internal/database/db.go` |
+| 默认事务 | 关闭（`SkipDefaultTransaction`），由服务自行分组 | gorm 配置 |
+
+连接池压到 1 是刻意的：SQLite 无论多少连接都只有一个写者，放大池只会把锁竞争从排队变成 `database is locked` 错误。
+
+## 2. 表清单
+
+`AllModels()` 的返回顺序即依赖顺序，新增表时按依赖插入，不要追加到末尾之外的位置。
+
+| 表 | 结构体 | 主键 | 作用 |
+| --- | --- | --- | --- |
+| `users` | `User` | `id` | 账号、角色、停用标记 |
+| `auth_tokens` | `AuthToken` | `token_hash` | 一次性令牌（初始化、重发） |
+| `sessions` | `Session` | `token_hash` | 登录会话，cookie 里只放原始令牌 |
+| `feeds` | `Feed` | `id` | 抓取目标，全局共享 |
+| `subscriptions` | `Subscription` | `id` | 用户与源的关联及呈现选项 |
+| `entries` | `Entry` | `id` | 文章，按源共享 |
+| `entry_reads` | `EntryRead` | (`user_id`,`entry_id`) | 已读状态，按用户隔离 |
+| `collections` | `Collection` | (`user_id`,`entry_id`) | 收藏（星标） |
+| `lists` | `List` | `id` | 用户自建的分组 |
+| `list_feeds` | `ListFeed` | (`list_id`,`feed_id`) | 分组内的源 |
+| `categories` | `Category` | `id` | 每个视图下的文件夹 |
+| `settings` | `Setting` | (`user_id`,`tab`) | 设置页数据，按 tab 存 JSON |
+
+## 3. 关键字段与索引
+
+### 3.1 users
+
+| 字段 | 类型约束 | 说明 |
+| --- | --- | --- |
+| `id` | 主键，`size:32` | 雪花 ID 字符串 |
+| `email` | 唯一索引，`size:255` | 登录名 |
+| `email_verified_at` | 可空，索引 | 预留字段，M8 才使用 |
+| `password_hash` | `size:255` | 空表示账号尚未完成初始化 |
+| `handle` | 唯一索引，`size:60` | 渲染层展示用 |
+| `role` | `size:16`，默认 `user`，索引 | `admin` 或 `user` |
+| `disabled` | 默认 `false`，索引 | 停用后不能登录 |
+
+### 3.2 feeds
+
+| 字段 | 类型约束 | 说明 |
+| --- | --- | --- |
+| `url` | 唯一索引，`size:2048` | 源地址，全局唯一决定共享 |
+| `etag` | `column:etag` | 显式列名，避免 GORM 派生为 `e_tag` |
+| `last_modified` | `column:last_modified` | 同上 |
+| `fail_count` | 默认 0 | 连续失败次数，驱动退避 |
+| `next_retry_at` | 可空，索引 | 调度器据此跳过 |
+| `last_fetched_at` / `last_success_at` / `error_at` / `error_message` | — | 抓取状态页的数据来源 |
+
+`etag` 与 `last_modified` 必须显式写 `column:`，因为带大量查询用这两个名字，而 SQLite 不支持改列名。
+
+### 3.3 entries
+
+| 索引名 | 组成 | 用途 |
+| --- | --- | --- |
+| `idx_entry_feed_guid` | 唯一索引 (`feed_id`,`guid`) | 去重：同一源内同一 GUID 只存一行 |
+| `idx_entry_feed_pub` | (`feed_id`,`published_at`) | 按源按时间取文章 |
+| `inserted_at` | 索引 | 按入库时间排序 |
+
+`feed_id` 同时属于去重索引与时间线索引：同一个 GUID 出现在两个源里保留两行，避免站点全量源与分类源互相吞并。
+
+### 3.4 subscriptions
+
+唯一索引 `idx_sub_user_feed` 由 (`user_id`,`feed_id`) 组成，一个用户对一个源只能有一条订阅。
+
+`view` 的取值沿用兼容前端的数字枚举：0 文章、1 社交、2 图片、3 视频、4 播客。
+
+### 3.5 sessions 与 auth_tokens
+
+两张表都以 `token_hash` 为主键，只存哈希不存原文。原始令牌只在生成时返回一次：
+
+- `sessions.token_hash`：登录后写入，cookie `riven_session` 里放原文。
+- `auth_tokens.purpose`：区分令牌用途；`expires_at` 控制有效期。
+
+## 4. 数据隔离与共享
+
+| 数据 | 隔离维度 | 依据 |
+| --- | --- | --- |
+| `feeds`、`entries` | 全局共享 | 抓取只遍历 `feeds`，用户数不影响抓取压力 |
+| `subscriptions` | 按 `user_id` | 订阅与呈现选项属于个人 |
+| `entry_reads`、`collections` | 按 `user_id` | 同一篇文章对不同用户可有不同状态 |
+| `lists`、`list_feeds`、`categories` | 按 `user_id` | 用户自建结构 |
+| `settings` | 按 `user_id` 与 `tab` | 每个设置页一份 JSON |
+
+10 个用户订阅同一个源时，抓取压力与 1 个用户相同。
+
+## 5. 迁移方式
+
+增量迁移由 `AutoMigrate` 完成，规则如下：
+
+1. 新增字段：在结构体加字段并重启，GORM 自动加列。新列必须有可空类型或有默认值，否则对已有数据的库会失败。
+2. 新增表：加入 `AllModels()`，位置按依赖顺序插入。
+3. 删除字段或改类型：SQLite 不支持列改名与类型收窄，必须写一次性的迁移脚本，放在子命令里执行。
+4. 新增索引：写在 tag 上并重启；大表上建索引会占用写锁，建议在维护窗口执行。
+
+迁移失败时进程不启动，错误信息形如 `migrate: ...`，排查见 [docs/operations/troubleshooting.md](../operations/troubleshooting.md)。
+
+## 6. 备份单元
+
+备份单位是 `RIVEN_DATA_DIR` 整个目录。SQLite 在 WAL 模式下把新写入放在 `riven.db-wal`，只拷 `riven.db` 会丢最近的数据。完整流程见 [docs/operations/backup-restore.md](../operations/backup-restore.md)。
+
+## 7. 容量与观察
+
+`stats` 子命令输出各表的行数，用于判断是否需要清理或引入索引：
+
+```
+docker compose exec riven /riven stats --data-dir /data
+```
+
+参数说明见 [docs/reference/cli.md](../reference/cli.md)。
+
+| 观察项 | 阈值参考 | 处置 |
+| --- | --- | --- |
+| `entries` 行数 | 超过百万级 | 考虑按时间清理与归档 |
+| `riven.db-wal` 体积 | 持续大于数据库本体 | 检查是否有长事务；`stats` 前后对比 |
+| `feeds.next_retry_at` 集中堆积 | 大量源同时进入退避 | 排查出站网络与目标站点可用性 |
