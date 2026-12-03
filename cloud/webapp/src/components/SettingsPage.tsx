@@ -17,13 +17,13 @@ import {
   signOut,
   subscribe,
   unsubscribe,
-  updateAccount,
   updateList,
   updateSubscription,
 } from "../api"
 import type { Appearance, ReadingFont, ReadingSize, ThemeMode } from "../hooks/useAppearance"
 import { displayName, hostOf, initialOf } from "../lib/format"
 import { VIEWS } from "../lib/views"
+import { AccountsSection } from "./AccountsSection"
 import { ScrollArea } from "./ScrollArea"
 import { useToast } from "./Toast"
 import {
@@ -33,7 +33,6 @@ import {
   IconKeyboard,
   IconLayers,
   IconLock,
-  IconLogout,
   IconMonitor,
   IconMoon,
   IconPen,
@@ -107,7 +106,7 @@ const SECTION_COPY: Record<SettingsSection, { title: string; desc: string }> = {
   },
   account: {
     title: "账号",
-    desc: "修改显示名称、邮箱与密码，或退出当前登录。",
+    desc: "这个浏览器保存了多个登录。可以在它们之间切换，也可以停用暂时不用的账号。",
   },
   about: {
     title: "关于",
@@ -227,7 +226,9 @@ export function SettingsPage({
               )}
               {section === "opml" && <OpmlPane onChanged={onChanged} />}
               {section === "shortcuts" && <ShortcutsPane />}
-              {section === "account" && <AccountPane user={user} onSignedOut={onSignedOut} />}
+              {section === "account" && (
+                <AccountsSection user={user} onSignedOut={onSignedOut} onChanged={onChanged} />
+              )}
               {section === "about" && <AboutPane />}
             </div>
           </ScrollArea>
@@ -1140,123 +1141,6 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
             }}
           />
         </label>
-      </div>
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------- account
-
-function AccountPane({
-  user,
-  onSignedOut,
-}: {
-  user: SessionUser
-  onSignedOut: () => void
-}) {
-  const toast = useToast()
-  const [name, setName] = useState(user.name)
-  const [email, setEmail] = useState(user.email)
-  const [currentPassword, setCurrentPassword] = useState("")
-  const [newPassword, setNewPassword] = useState("")
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-
-  const dirty = name !== user.name || email !== user.email || newPassword.length > 0
-
-  async function save() {
-    setError("")
-    setBusy(true)
-    try {
-      await updateAccount({
-        name: name.trim() || undefined,
-        email: email.trim() || undefined,
-        currentPassword: currentPassword || undefined,
-        newPassword: newPassword || undefined,
-      })
-      setCurrentPassword("")
-      setNewPassword("")
-      toast.notify("账号已更新")
-    } catch (err) {
-      setError(err instanceof ApiError ? friendlyError(err) : "保存失败")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function leave() {
-    try {
-      await signOut()
-    } catch {
-      // A failed sign-out still clears the client; the cookie will expire on its own.
-    }
-    onSignedOut()
-  }
-
-  return (
-    <div className="card" style={{ padding: 16, display: "grid", gap: 12 }}>
-      <div className="row-between" style={{ padding: 0 }}>
-        <div className="row-main">
-          <div className="row-title">{displayName(user.name, user.email)}</div>
-          <div className="row-sub">{user.email}</div>
-        </div>
-      </div>
-
-      <div className="field">
-        <label htmlFor="account-name">显示名称</label>
-        <input
-          id="account-name"
-          className="input"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="account-email">邮箱</label>
-        <input
-          id="account-email"
-          className="input"
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="account-current">当前密码</label>
-        <input
-          id="account-current"
-          className="input"
-          type="password"
-          autoComplete="current-password"
-          value={currentPassword}
-          onChange={(event) => setCurrentPassword(event.target.value)}
-          placeholder="仅修改密码时需要填写"
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="account-new">新密码</label>
-        <input
-          id="account-new"
-          className="input"
-          type="password"
-          autoComplete="new-password"
-          value={newPassword}
-          onChange={(event) => setNewPassword(event.target.value)}
-          placeholder="留空表示不修改"
-        />
-      </div>
-
-      {error && <p className="error-text">{error}</p>}
-
-      <div style={{ display: "flex", gap: 8 }}>
-        <button className="btn btn-primary" onClick={() => void save()} disabled={busy || !dirty}>
-          <IconCheck size={14} />
-          {busy ? "保存中…" : "保存修改"}
-        </button>
-        <button className="btn btn-quiet" onClick={() => void leave()}>
-          <IconLogout size={14} />
-          退出登录
-        </button>
       </div>
     </div>
   )
