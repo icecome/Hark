@@ -1,0 +1,821 @@
+/* Components: how a button, a row and an input read inside a card.
+ *
+ * This is the layer that changes what the product looks like. The renderer ships thirteen radii,
+ * seventy-five translucent blurs and eighteen hand-written shadows; re-pointing a variable cannot
+ * reach those, so the properties are overridden by prefix match on the utility class names.
+ *
+ * That is a deliberate trade. It couples this file to the renderer's class naming, which is why the
+ * selectors use prefixes rather than exact names — a build that renames `rounded-lg` to
+ * `rounded-[8px]` still matches `[class*="rounded"]`.
+ *
+ * Order matters: a later rule of equal specificity wins. Two bugs in this project came from a reset
+ * placed after the rule that was supposed to survive it, so every reset sits at the top of its
+ * section and every intended winner sits below it.
+ */
+
+/* ---------------------------------------------------------------- radii
+ *
+ * Thirteen values collapse onto four, and each maps to a job rather than to a size.
+ */
+[class*="rounded-sm"]:not([class*="rounded-smx"]) {
+  border-radius: var(--rv-radius-xs) !important;
+}
+[class*="rounded-md"] {
+  border-radius: var(--rv-radius-sm) !important;
+}
+[class*="rounded-lg"] {
+  border-radius: var(--rv-radius-md) !important;
+}
+[class*="rounded-xl"]:not([class*="rounded-2xl"]) {
+  border-radius: var(--rv-radius-lg) !important;
+}
+[class*="rounded-2xl"],
+[class*="rounded-3xl"] {
+  border-radius: var(--rv-radius-xl) !important;
+}
+[class*="rounded-\[28px\]"],
+[class*="rounded-\[1px\]"],
+[class*="rounded-\[4px\]"],
+[class*="rounded-\[5px\]"],
+[class*="rounded-\[6px\]"] {
+  border-radius: var(--rv-radius-xs) !important;
+}
+
+/* ---------------------------------------------------------------- materials
+ *
+ * The renderer fakes depth with translucent fills and blurs. The identity here is paper, not glass:
+ * a card is raised by its shadow and its warm tone, not by transparency. Blur is removed everywhere
+ * except the two places where content genuinely scrolls underneath — the window header and a modal
+ * overlay — and there it is given a real, if subtle, material.
+ */
+[class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-rv-col="list"] > header [class*="backdrop-blur"],
+[data-rv-col="content"] > header [class*="backdrop-blur"],
+[role="dialog"] [class*="backdrop-blur"] {
+  backdrop-filter: blur(18px) saturate(1.6) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.6) !important;
+}
+
+/* The renderer's opaque material steps become MD3 surface roles. The exclusions matter: a list row
+ * anchor and a column header carry `bg-material`/`bg-fill` in their class lists, and forcing a flat
+ * colour on them erased the tint that makes the card layout read as depth. */
+/* Only a modal-type surface: a plain button also carries `bg-fill`, and tinting it turned every
+ * toolbar control into a blue chip. */
+[class*="bg-material"]:not(a):not(header):not([class*="cursor-button"]):not(button):not([role="button"]) {
+  background-color: var(--rv-surface) !important;
+}
+
+/* ---------------------------------------------------------------- shadows
+ *
+ * Eighteen hand-written shadows map onto the four-step ramp. A menu floats, a modal floats higher,
+ * and a drawer slides.
+ */
+.shadow-context-menu,
+.shadow-dropdown {
+  box-shadow: var(--rv-elev-3) !important;
+}
+.shadow-modal,
+.shadow-ai-chat-floating-panel {
+  box-shadow: var(--rv-elev-4) !important;
+}
+.shadow-drawer-to-left,
+.shadow-drawer-to-right {
+  box-shadow: var(--rv-elev-3) !important;
+}
+.shadow-perfect {
+  box-shadow: var(--rv-elev-1) !important;
+}
+
+/* Tailwind's own utilities are re-declared inside the same layer so a card and a menu use the ramp
+ * rather than the default scale. */
+@layer utilities {
+  .shadow-xs {
+    --tw-shadow: var(--rv-elev-1);
+  }
+  .shadow-sm,
+  .shadow {
+    --tw-shadow: var(--rv-elev-1);
+  }
+  .shadow-md {
+    --tw-shadow: var(--rv-elev-2);
+  }
+  .shadow-lg {
+    --tw-shadow: var(--rv-elev-3);
+  }
+  .shadow-xl,
+  .shadow-2xl {
+    --tw-shadow: var(--rv-elev-4);
+  }
+}
+
+/* ---------------------------------------------------------------- type
+ *
+ * The renderer declares --fo-font-family for the app face. The display face is applied separately,
+ * only where it belongs.
+ */
+:root,
+#shadow-html {
+  --fo-font-family: var(--rv-font);
+}
+
+body {
+  font-family: var(--rv-font);
+  letter-spacing: var(--rv-tracking-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* All-caps labels — the small category headings the renderer draws — get tracking and weight
+ * instead of being shrunk. */
+[class*="uppercase"] {
+  letter-spacing: var(--rv-tracking-caps);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- chrome */
+
+html,
+body {
+  background-color: var(--rv-canvas);
+}
+
+/* ---------------------------------------------------------------- navigation
+ *
+ * One rule for every selected row.
+ *
+ * The renderer highlights a feed with `aria-current` and a built-in row such as 收藏 with
+ * `data-active`, and paints them differently: a filled pill for one, a pale wash for the other. Two
+ * widgets in one list. The wash is kept — the accent is already carrying links, buttons and the
+ * focus ring, and a second filled pill competes with them.
+ *
+ * The selection is marked by a warm accent tint rather than a grey, so "selected" reads as
+ * "belonging to the accent family" without shouting.
+ */
+/* A selected row is marked by a wash, not by a filled block. The renderer already draws its own
+ * selection; this only makes the two kinds (aria-current and data-active) agree on one colour.
+ *
+ * The tint is deliberately 100 (the palest primary step) rather than the container tone: a sidebar
+ * where every entry is a blue block stops reading as a list. */
+[data-rv-nav-active] {
+  background-color: var(--rv-accent-100) !important;
+  color: var(--rv-on-primary-container) !important;
+  border-radius: var(--rv-radius-md) !important;
+}
+
+/* A built-in view row (文章 / 收藏) keeps the plain hover wash — it is a filter, not a place. */
+[data-rv-col="sidebar"] [data-active="true"][data-rv-nav-active] {
+  background-color: var(--rv-surface-highest) !important;
+  color: var(--rv-text) !important;
+}
+
+[data-rv-nav-active] *,
+[data-rv-nav-active] svg {
+  color: inherit !important;
+  opacity: 1 !important;
+}
+
+[data-rv-col="sidebar"] [data-active="true"][data-rv-nav-active] * {
+  color: var(--rv-text) !important;
+}
+
+/* Counts stay secondary even on a selected row. */
+[data-rv-nav-active] [class*="text-text-tertiary"],
+[data-rv-nav-active] [class*="text-text-secondary"] {
+  color: inherit !important;
+  opacity: 0.7;
+}
+
+/* Every nav row gets the same radius and a hover that is a step below the selection, so the pill
+ * does not jump shape between states. */
+[data-rv-col="sidebar"] [class*="cursor-menu"] {
+  border-radius: var(--rv-radius-md) !important;
+  transition:
+    background-color var(--rv-dur-1) var(--rv-ease-out),
+    color var(--rv-dur-1) var(--rv-ease-out);
+}
+
+[data-rv-col="sidebar"] [class*="cursor-menu"]:hover {
+  background-color: var(--rv-accent-50);
+}
+
+/* ---------------------------------------------------------------- buttons
+ *
+ * The renderer mixes five radii and three heights. One radius, one height, and a state model that
+ * moves: a button rises on hover and settles on press.
+ */
+button,
+[role="button"] {
+  border-radius: var(--rv-radius-md);
+  transition:
+    background-color var(--rv-dur-1) var(--rv-ease-out),
+    border-color var(--rv-dur-1) var(--rv-ease-out),
+    transform var(--rv-dur-1) var(--rv-ease-out),
+    box-shadow var(--rv-dur-2) var(--rv-ease-out);
+}
+
+/* A button that is already painted with an accent fill is the primary action. */
+button[class*="bg-accent"],
+button[class*="bg-folo"],
+[role="button"][class*="bg-accent"] {
+  border-radius: var(--rv-radius-md) !important;
+  font-weight: 550;
+  box-shadow: var(--rv-elev-1);
+}
+
+button[class*="bg-accent"]:hover,
+button[class*="bg-folo"]:hover {
+  box-shadow: var(--rv-elev-2);
+}
+
+button:active:not(:disabled),
+[role="button"]:active {
+  transform: translateY(0.5px);
+  box-shadow: none;
+}
+
+/* Icon buttons in the header toolbar: no fill at rest, a tinted wash on hover. */
+[data-rv-col="list"] > header button,
+[data-rv-col="content"] > header button {
+  transition: background-color var(--rv-dur-1) var(--rv-ease-out);
+}
+
+[data-rv-col="list"] > header button:hover,
+[data-rv-col="content"] > header button:hover {
+  background-color: var(--rv-accent-50);
+}
+
+/* ---------------------------------------------------------------- inputs
+ *
+ * A filled field, not an outlined one: the well is the sunken surface, and focus is a ring on the
+ * accent. The renderer's fields are outline-only, which on a paper ground looks like a box drawn on
+ * a page.
+ */
+input,
+textarea,
+select {
+  border-radius: var(--rv-radius-sm);
+  transition:
+    border-color var(--rv-dur-1) var(--rv-ease-out),
+    box-shadow var(--rv-dur-2) var(--rv-ease-out);
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+textarea {
+  background-color: var(--rv-surface-sunken) !important;
+  border-color: transparent !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):hover,
+textarea:hover {
+  background-color: var(--rv-surface-3) !important;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[contenteditable="true"]:focus-visible {
+  outline: 2px solid var(--rv-accent);
+  outline-offset: 1px;
+  background-color: var(--rv-surface) !important;
+}
+
+::placeholder {
+  color: var(--rv-text-4);
+}
+
+/* ---------------------------------------------------------------- focus
+ *
+ * A visible ring on the accent, but only on controls that a keyboard user actually cycles through.
+ *
+ * A bare `:focus-visible` also matches a container: opening the settings dialog focuses its root
+ * element, and the rule then drew a 2px ring around the whole panel. The colour came out yellow
+ * because the UA default `outline-color` applies wherever the shorthand is overridden elsewhere.
+ */
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="menuitem"]:focus-visible,
+[role="option"]:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 2px solid var(--rv-accent);
+  outline-offset: 2px;
+}
+
+/* A focusable container — a dialog, a scroll region, a menu root — gets no ring of its own: the
+ * browser needs it to be focusable for keyboard scrolling, not to be announced as a control. */
+[role="dialog"]:focus-visible,
+[role="dialog"] *[tabindex]:not(button):not(a):not(input):not(select):not(textarea):focus-visible,
+[class*="scroll"]:focus-visible,
+main:focus-visible,
+[tabindex="-1"]:focus-visible {
+  outline: none !important;
+}
+
+/* ---------------------------------------------------------------- entry rows
+ *
+ * The list column's rows are the densest surface in the product: a source line, a headline, a
+ * summary and often a thumbnail. They get a hover wash and a selected state that is a tint rather
+ * than a fill, so the headline stays the strongest element on the row.
+ */
+[data-rv-col="list"] [class*="cursor-menu"] {
+  border-radius: var(--rv-radius-md) !important;
+  margin-inline: var(--rv-space-1);
+  transition: background-color var(--rv-dur-1) var(--rv-ease-out);
+}
+
+/* An unread row is marked by the renderer with a dot pseudo-element; it is re-coloured to the accent
+ * so the list reads as "these are the ones you have not seen". */
+[data-rv-col="list"] [class*="before:bg-accent"]::before {
+  background-color: var(--rv-accent) !important;
+}
+
+/* ---------------------------------------------------------------- reading pane body
+ *
+ * The article body is HTML the publisher wrote, so the theme can only set the frame around it:
+ * measure, rhythm, and the colour of links.
+ */
+[data-rv-col="content"] article {
+  color: var(--rv-text);
+  line-height: 1.72;
+  font-size: 15.5px;
+}
+
+[data-rv-col="content"] article p {
+  margin-block: 0.85em;
+}
+
+[data-rv-col="content"] article a {
+  color: var(--rv-accent);
+  text-decoration-color: var(--rv-accent-200);
+  text-underline-offset: 2px;
+}
+
+[data-rv-col="content"] article a:hover {
+  text-decoration-color: var(--rv-accent);
+}
+
+[data-rv-col="content"] article img,
+[data-rv-col="content"] article video {
+  border-radius: var(--rv-radius-md);
+  max-width: 100%;
+  height: auto;
+}
+
+[data-rv-col="content"] article blockquote {
+  border-inline-start: 3px solid var(--rv-accent-200);
+  margin-inline: 0;
+  padding-inline-start: var(--rv-space-4);
+  color: var(--rv-text-2);
+}
+
+[data-rv-col="content"] article code {
+  font-family: var(--rv-font-mono);
+  font-size: 0.92em;
+  background-color: var(--rv-surface-2);
+  border-radius: var(--rv-radius-xs);
+  padding: 0.12em 0.36em;
+}
+
+[data-rv-col="content"] article pre {
+  background-color: var(--rv-surface-sunken);
+  border-radius: var(--rv-radius-md);
+  padding: var(--rv-space-4);
+  overflow-x: auto;
+}
+
+/* ---------------------------------------------------------------- brand mark
+ *
+ * The sidebar's logo is two inline SVGs compiled into the bundle: a 24px app icon and a 32px
+ * wordmark whose single path spells the upstream product name. Both are hidden; a tile with the
+ * initial and the name as text takes their place. The letter is drawn by CSS ::after so it never
+ * joins the header's text content.
+ */
+[data-rv-brand-original] {
+  display: none !important;
+}
+
+[data-rv-brand-block] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rv-space-2);
+  min-width: 0;
+}
+
+[data-rv-brand-tile] {
+  position: relative;
+  display: inline-block;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: var(--rv-radius-md);
+  background-color: var(--rv-accent);
+  /* The tile is the one place the accent is used as a fill, so it carries the elev-1 highlight and
+   * a shadow in the standard neutral, not a tinted one. */
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    0 1px 2px rgb(0 0 0 / 0.16);
+}
+
+[data-rv-brand-tile]::after {
+  content: "R";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rv-on-accent);
+  font-family: var(--rv-font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+[data-rv-brand-name] {
+  font-family: var(--rv-font-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--rv-text);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- login providers
+ *
+ * The sign-in modal renders one button per provider, and better-auth's client contributes two
+ * placeholder entries of its own (`login-provider-code` and `login-provider-data`). They carry no
+ * name, so they read "continue with " — a button that does nothing and cannot be explained. The
+ * server cannot remove them: the placeholders are added client-side regardless of what
+ * /better-auth/get-providers answers.
+ */
+[data-testid="login-provider-code"],
+[data-testid="login-provider-data"] {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------------- scrollbars
+ *
+ * Thin and tinted with the paper rather than the OS grey.
+ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rv-border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--rv-border-strong);
+  border: 3px solid transparent;
+  border-radius: var(--rv-radius-pill);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--rv-text-4);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------------------------------------------------------------- card layout: entry rows
+ *
+ * The renderer draws the timeline as a continuous list: each row is full-bleed, separated by a
+ * hairline, with a hover wash. The composition here is cards instead — each article is its own
+ * surface with its own radius, floating on the column's ground with a gap between neighbours.
+ *
+ * This is the change that moves the product away from "a list in a panel" and toward the card layout
+ * the brief asked for, and it is done with three properties on the existing anchor element rather
+ * than by rewriting the row.
+ *
+ * Structure (measured):
+ *
+ *   DIV[data-rv-col="list"]
+ *     DIV  (virtualiser viewport)
+ *       DIV  (absolute row positioner)
+ *         A  .cursor-button   <- the anchor; this becomes the card
+ *           DIV .group.flex.cursor-menu.py-3.5   <- the row content
+ */
+/* A card is drawn by a pseudo-element, not by the row's own box.
+ *
+ * The timeline is a virtualiser: every row sits in an absolutely positioned wrapper whose offset is
+ * computed from the row's measured height. A margin or padding on the row therefore shifts the card
+ * but not its slot, and the rows overlap. The previous attempt put the gap in a transparent border,
+ * which the measurement included — the cards ended up touching, which is exactly what the screenshot
+ * showed.
+ *
+ * `::before` sits behind the content and is inset by the gap on three sides, so the visible card is
+ * smaller than its slot while the slot keeps the size the virtualiser expects.
+ */
+[data-rv-col="list"] a[class*="cursor-button"] {
+  position: relative;
+  display: block;
+  padding-inline: var(--rv-space-2);
+  /* The renderer paints the active fill on the anchor itself; the pseudo-element replaces it. */
+  background: transparent !important;
+  box-shadow: none !important;
+  transition: none;
+}
+
+[data-rv-col="list"] a[class*="cursor-button"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--rv-space-1) var(--rv-space-2) var(--rv-space-1);
+  border-radius: var(--rv-radius-lg);
+  background: var(--rv-tint-0);
+  box-shadow: var(--rv-elev-1);
+  transition:
+    box-shadow var(--rv-dur-2) var(--rv-ease-out),
+    background-color var(--rv-dur-1) var(--rv-ease-out);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* The row content is lifted above the painted card. */
+[data-rv-col="list"] a[class*="cursor-button"] > * {
+  position: relative;
+  z-index: 1;
+}
+
+[data-rv-col="list"] a[class*="cursor-button"]:hover::before {
+  box-shadow: var(--rv-elev-2);
+}
+
+/* The selected article: the card keeps its surface and gains an accent bar on the leading edge. A
+ * full tinted fill reads as a warning band and competes with the headline; a 3px bar says "you are
+ * here" without touching the text's contrast. */
+[data-rv-col="list"] a[class*="cursor-button"][aria-current="page"]::before,
+[data-rv-col="list"] a[class*="cursor-button"]:has([aria-current="page"])::before {
+  background: var(--rv-tint-0);
+  box-shadow: var(--rv-elev-2);
+}
+
+[data-rv-col="list"] a[class*="cursor-button"][aria-current="page"]::after,
+[data-rv-col="list"] a[class*="cursor-button"]:has([aria-current="page"])::after {
+  content: "";
+  position: absolute;
+  inset-block: 10px;
+  inset-inline-start: var(--rv-space-1);
+  width: 3px;
+  border-radius: var(--rv-radius-pill);
+  background: var(--rv-accent);
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- card layout: sidebar rows
+ *
+ * A nav row is a control, not a card: it gets the same radius as a card's inner element and a
+ * selected state on the primary container tone, but no shadow. Floating every sidebar entry would
+ * fight the column itself.
+ */
+[data-rv-col="sidebar"] [class*="cursor-menu"] {
+  border-radius: var(--rv-radius-md) !important;
+  margin-block: 1px;
+}
+
+/* ---------------------------------------------------------------- liquid glass: floating chrome
+ *
+ * The column headers are the one place translucency earns its keep: content scrolls underneath them,
+ * which is exactly the condition the Apple material language is for. Everywhere else the theme is
+ * opaque, because a translucent card on an opaque ground reads as a rendering mistake.
+ */
+[data-rv-col="list"] > header,
+[data-rv-col="content"] > header {
+  background-color: var(--rv-surface-glass) !important;
+  backdrop-filter: blur(20px) saturate(1.8) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.8) !important;
+  border-block-end: 1px solid var(--rv-border-hairline);
+  box-shadow: var(--rv-glass-edge);
+}
+
+/* A modal is the other legitimate layer: it genuinely sits above the page. */
+[role="dialog"] > div,
+[class*="shadow-modal"] {
+  background-color: var(--rv-surface-glass-strong) !important;
+  backdrop-filter: blur(24px) saturate(1.8) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.8) !important;
+  border: 1px solid var(--rv-border);
+  box-shadow: var(--rv-elev-4), var(--rv-glass-edge);
+  border-radius: var(--rv-radius-xl) !important;
+}
+
+/* ---------------------------------------------------------------- MD3 filled button
+ *
+ * A primary action is a filled button with a pill radius, which is MD3's shape for the highest
+ * emphasis a control can have.
+ */
+button[class*="bg-accent"],
+button[class*="bg-folo"] {
+  border-radius: var(--rv-radius-md) !important;
+  box-shadow: var(--rv-elev-1);
+  font-weight: 550;
+}
+
+button[class*="bg-accent"]:hover,
+button[class*="bg-folo"]:hover {
+  box-shadow: var(--rv-elev-2);
+}
+
+/* ---------------------------------------------------------------- renderer theme variables
+ *
+ * The rows do not take their background from a utility class alone: `!bg-theme-item-active` expands
+ * to `background-color: var(--fo-item-active) !important`, and that variable is defined in the
+ * renderer's own theme stylesheet. Overriding the class loses to the variable, which is why every
+ * card stayed grey while the rules that targeted them were matching.
+ *
+ * These are the renderer's real theme tokens. Binding them to MD3 roles fixes the card background at
+ * the source instead of fighting a declaration marked `!important` further down the cascade.
+ *
+ *   --fo-item-active        the selected/active row fill
+ *   --fo-item-hover         the hover wash
+ *   --fo-background         the app background
+ *   --fo-sidebar            the sidebar fill
+ *   --fo-border             the default border
+ *   --fo-text-primary       primary text
+ *   --fo-inactive/disabled  the two quiet text levels
+ */
+:root,
+html[data-theme="light"] {
+  --fo-background: var(--rv-canvas);
+  --fo-item-active: var(--rv-primary-container);
+  --fo-item-hover: var(--rv-surface-high);
+  --fo-sidebar: var(--rv-surface-low);
+  --fo-sidebar-active: var(--rv-surface-highest);
+  --fo-border: 220 226 233;
+  --fo-text-primary: 26 28 30;
+  --fo-inactive: 115 119 127;
+  --fo-disabled: 141 145 153;
+
+  /* The renderer's token triples are space-separated RGB channels, used as `rgb(var(--color-x))`.
+   * They are bound to the same roles so a surface cannot drift between the two systems. */
+  --color-theme-background: 254 251 255;
+  --color-theme-item-active: 207 229 255;
+  --color-theme-item-hover: 244 243 246;
+  --color-sidebar: 250 249 252;
+  --color-headerView: 254 251 255;
+  --color-underWindowBackground: 238 237 239;
+  --color-selectionFocused: 0 97 164;
+  --color-selectionFocusedFill: 0 97 164;
+  --color-selectionUnfocused: 223 226 233;
+  --color-selectionUnfocusedFill: 223 226 233;
+}
+
+[data-theme="dark"],
+html[data-theme="dark"] {
+  --fo-background: var(--rv-canvas);
+  --fo-item-active: var(--rv-primary-container);
+  --fo-item-hover: var(--rv-surface-high);
+  --fo-sidebar: var(--rv-surface-low);
+  --fo-sidebar-active: var(--rv-surface-highest);
+  --fo-border: 53 54 56;
+  --fo-text-primary: 230 225 229;
+  --fo-inactive: 147 143 153;
+  --fo-disabled: 141 145 153;
+
+  --color-theme-background: 30 32 34;
+  --color-theme-item-active: 0 50 88;
+  --color-theme-item-hover: 40 42 44;
+  --color-sidebar: 26 28 30;
+  --color-headerView: 30 32 34;
+  --color-underWindowBackground: 15 15 17;
+  --color-selectionFocused: 159 202 255;
+  --color-selectionFocusedFill: 159 202 255;
+  --color-selectionUnfocused: 67 71 78;
+  --color-selectionUnfocusedFill: 67 71 78;
+}
+
+/* The active-row class is `!important` in the renderer's bundle, so it has to be restated. It is
+ * scoped to the timeline: the same class is also applied to sidebar entries and toolbar buttons, and
+ * a document-wide rule turned all of them blue. */
+[data-rv-col="list"] a[class*="cursor-button"][aria-current="page"],
+[data-rv-col="list"] a[class*="cursor-button"]:has([aria-current="page"]) {
+  background: var(--rv-primary-container) !important;
+}
+
+[class*="bg-theme-item-hover"]:hover {
+  background-color: var(--rv-surface-high) !important;
+}
+
+/* A card must not pick up the active fill just because it carries the class: the renderer applies it
+ * to every row and relies on `data-active` to decide. The card's own surface wins. */
+a[class*="cursor-button"][class*="bg-theme-item-active"]:not([aria-current="page"]) {
+  background: var(--rv-tint-0) !important;
+}
+
+/* ---------------------------------------------------------------- dialog frame
+ *
+ * The settings dialog is a `rounded-xl` box with a 1px border and no colour of its own, so the border
+ * resolves to the UA default — pure yellow — and a yellow rectangle frames the whole panel.
+ *
+ * Nothing in the theme can inherit around it: the declaration sets a width, and a border with a width
+ * and no colour paints in `currentColor`, which the UA initialises to yellow when inherited from an
+ * unstyled root. Giving the frame the outline role is the fix.
+ */
+[role="dialog"] > [class*="rounded-xl"],
+[role="dialog"] > div > [class*="rounded-xl"],
+[class*="overflow-hidden"][class*="rounded-xl"][class*="rounded-br-non"] {
+  border-color: var(--rv-border) !important;
+}
+
+/* The same defect appears on any bordered box whose colour was left unset: a border-width with no
+ * colour anywhere in the chain. Scoping to the dialog keeps this from touching cards, which set their
+ * own hairline. */
+[role="dialog"] [class*="border"]:not([class*="border-0"]) {
+  border-color: var(--rv-border-hairline);
+}
+
+/* ---------------------------------------------------------------- reading measure
+ *
+ * The reading column stretches to whatever the window leaves. At 1680px that is 940px of text, or
+ * roughly 60 Chinese characters per line — twice the comfortable measure. A reader is not a
+ * spreadsheet: the body is capped and centred, and the extra width becomes margin.
+ *
+ * 720px is the value browsers have converged on for a 16px body (65–75 Latin characters, 35–40 CJK).
+ */
+[data-rv-col="content"] article,
+[data-rv-col="content"] > div > article,
+[data-rv-col="content"] [class*="prose"] {
+  max-width: 720px;
+  margin-inline: auto;
+  padding-inline: var(--rv-space-6);
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--rv-text);
+  letter-spacing: 0;
+}
+
+/* The article header carries the same measure, so the byline lines up with the first paragraph. */
+[data-rv-col="content"] article > header,
+[data-rv-col="content"] article h1,
+[data-rv-col="content"] article h2,
+[data-rv-col="content"] article h3 {
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+[data-rv-col="content"] article p {
+  margin-block: 0 1.1em;
+}
+
+[data-rv-col="content"] article h1,
+[data-rv-col="content"] article h2,
+[data-rv-col="content"] article h3 {
+  margin-block: 1.6em 0.6em;
+  line-height: 1.3;
+}
+
+[data-rv-col="content"] article h1 {
+  margin-block-start: 0;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+[data-rv-col="content"] article h2 {
+  font-size: 22px;
+  font-weight: 650;
+}
+
+[data-rv-col="content"] article h3 {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+/* ---------------------------------------------------------------- display face
+ *
+ * The renderer's article title is a plain heading with no hook of its own, so the face is applied to
+ * the largest heading in the reading column. A serif is what separates "an article" from "a row with
+ * a bigger font", and every reading product that feels considered uses one for the title.
+ *
+ * Charter and Iowan ship with macOS, Cambria and Constantia with Windows; Georgia is the last resort
+ * and is on both.
+ */
+[data-rv-col="content"] article h1,
+[data-rv-col="content"] h1[class*="text-3xl"],
+[data-rv-col="content"] h1[class*="text-2xl"],
+[data-rv-content] h1 {
+  font-family: var(--rv-font-display);
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  line-height: 1.22;
+}
+
+/* The list column's own page title, and the reader's. */
+[data-rv-col="list"] > header h1,
+[data-rv-col="list"] > header > div:first-child,
+[data-rv-col="content"] > header h1 {
+  font-family: var(--rv-font-display);
+  letter-spacing: -0.015em;
+}

@@ -1,0 +1,1308 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+
+import {
+  ApiError,
+  type Category,
+  DEFAULT_PREFERENCES,
+  type Entry,
+  type EntryQuery,
+  type EntryDetail,
+  type Feed,
+  type Preferences,
+  type ReadingList,
+  type SessionUser,
+  createList,
+  deleteCategory,
+  deleteList,
+  fetchFullText,
+  friendlyError,
+  getEntry,
+  getPreferences,
+  getSession,
+  listCategories,
+  listEntries,
+  listFeeds,
+  listLists,
+  markFeedRead,
+  markRead,
+  refreshFeed,
+  renameCategory,
+  search,
+  setRead,
+  setStar,
+  unsubscribe,
+  updateList,
+  updatePreferences,
+  updateSubscription,
+} from "./api"
+import { AddFeedSheet } from "./components/AddFeedSheet"
+import { ColumnDivider } from "./components/ColumnDivider"
+import { ContextMenu, type MenuEntry } from "./components/ContextMenu"
+import { EntryList } from "./components/EntryList"
+import { PromptDialog, type PromptState } from "./components/PromptDialog"
+import { Rail } from "./components/Rail"
+import { Reader } from "./components/Reader"
+import { SettingsPage, normalizeSection } from "./components/SettingsPage"
+import { ToastProvider, useToast } from "./components/Toast"
+import {
+  IconCopy,
+  IconDoneAll,
+  IconEyeOff,
+  IconFolder,
+  IconFolderOff,
+  IconLink,
+  IconLayers,
+  IconLock,
+  IconMarkRead,
+  IconMarkUnread,
+  IconMoveFile,
+  IconOpenInBrowser,
+  IconPen,
+  IconPlaylistAdd,
+  IconRefresh,
+  IconStar,
+  IconTrash,
+  IconUnsubscribe,
+} from "./components/icons"
+import { useAppearance } from "./hooks/useAppearance"
+import { useColumnWidths } from "./hooks/useColumnWidths"
+import { useContextMenu } from "./hooks/useContextMenu"
+import { useRoute } from "./hooks/useRoute"
+import type { Selection } from "./lib/selection"
+import { selectionKey } from "./lib/selection"
+import { ALL_VIEWS, VIEWS } from "./lib/views"
+import { SignIn } from "./screens/SignIn"
+
+/** How many articles one page holds. The server caps it at 100. */
+const PAGE_SIZE = 30
+
+export default function App() {
+  return (
+    <ToastProvider>
+      <Root />
+    </ToastProvider>
+  )
+}
+
+function Root() {
+  const [user, setUser] = useState<SessionUser | null>(null)
+  const [booting, setBooting] = useState(true)
+
+  useEffect(() => {
+    getSession()
+      .then(setUser)
+      .catch(() => setUser(null))
+      .finally(() => setBooting(false))
+  }, [])
+
+  if (booting) {
+    return (
+      <div className="signin">
+        <div className="signin-card" style={{ display: "grid", gap: 10 }}>
+          <div className="skeleton" style={{ width: 120, height: 14 }} />
+          <div className="skeleton" style={{ width: 200, height: 22 }} />
+          <div className="skeleton" style={{ width: "100%", height: 34 }} />
+          <div className="skeleton" style={{ width: "100%", height: 34 }} />
+        </div>
+      </div>
+    )
+  }
+
+  if (!user) return <SignIn onSignedIn={setUser} />
+
+  return <ReaderShell user={user} onSignedOut={() => setUser(null)} />
+}
+
+// ---------------------------------------------------------------- reader shell
+
+function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: () => void }) {
+  const toast = useToast()
+  const [appearance, setAppearance] = useAppearance()
+
+  const [feeds, setFeeds] = useState<Feed[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [lists, setLists] = useState<ReadingList[]>([])
+  const [sidebarError, setSidebarError] = useState("")
+
+  const [selection, setSelection] = useState<Selection>({ kind: "all" })
+  const [entries, setEntries] = useState<Entry[]>([])
+  const [cursor, setCursor] = useState("")
+  const [loadingEntries, setLoadingEntries] = useState(false)
+  const [listError, setListError] = useState("")
+
+  const [query, setQuery] = useState("")
+  const [searchResults, setSearchResults] = useState<Entry[] | null>(null)
+  const [searching, setSearching] = useState(false)
+
+  const [unreadOnly, setUnreadOnly] = useState(false)
+  /** The view tab for the aggregate timelines; -1 shows every view. */
+  const [activeView, setActiveView] = useState(ALL_VIEWS)
+
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [detail, setDetail] = useState<EntryDetail | null>(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [extracting, setExtracting] = useState(false)
+  const [extractError, setExtractError] = useState("")
+
+  const [showAddFeed, setShowAddFeed] = useState(false)
+
+  const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES)
+
+  const [railOpen, setRailOpen] = useState(false)
+  const [mobileView, setMobileView] = useState<"list" | "reader">("list")
+
+  // Settings is a route, not a modal: the address bar keeps the open pane, the back button closes
+  // it, and a refresh lands back in the same place. The reader stays mounted underneath.
+  const { route, navigate, canGoBackToReader } = useRoute()
+  const settingsSection = route.kind === "settings" ? route.section : null
+
+  const openSettings = useCallback(() => navigate("/settings"), [navigate])
+  const closeSettings = useCallback(() => {
+    // Back when this app pushed the entry, so the browser history stays symmetric. A reload on
+    // /settings has no such entry, so replacing is the only way to stay inside the app.
+    if (canGoBackToReader()) window.history.back()
+    else navigate("/", { replace: true })
+  }, [canGoBackToReader, navigate])
+
+  // ---------------------------------------------------------------- sidebar
+
+  const refreshSidebar = useCallback(async () => {
+    try {
+      const [nextFeeds, nextCategories, nextLists] = await Promise.all([
+        listFeeds(),
+        listCategories(),
+        listLists(),
+      ])
+      setFeeds(nextFeeds)
+      setCategories(nextCategories)
+      setLists(nextLists)
+      setSidebarError("")
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        // The account is still on the first-boot placeholder; the server will not serve data.
+        window.location.assign("/setup/profile")
+        return
+      }
+      setSidebarError(friendlyError(err))
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshSidebar()
+  }, [refreshSidebar])
+
+  // Preferences live on the server so they follow the account; a failure here is not worth a
+  // banner, because every field has a working default.
+  useEffect(() => {
+    getPreferences()
+      .then(setPreferences)
+      .catch(() => setPreferences(DEFAULT_PREFERENCES))
+  }, [])
+
+  const changePreferences = useCallback(
+    (next: Partial<Preferences>) => {
+      // Apply locally first: a switch that waits for a round trip feels broken.
+      setPreferences((current) => ({ ...current, ...next }))
+      updatePreferences(next)
+        .then(setPreferences)
+        .catch((err) => {
+          toast.fail(friendlyError(err))
+          void getPreferences().then(setPreferences).catch(() => undefined)
+        })
+    },
+    [toast],
+  )
+
+  // ---------------------------------------------------------------- list
+
+  /**
+   * The query the list sends for the current selection.
+   *
+   * The object identity is pinned to its content rather than to `feeds`, because `feeds` changes
+   * whenever an unread count changes — marking one article read must not refetch the list and close
+   * the article that was just opened. Sorting the ids does the same job for a folder or a list: the
+   * membership is what matters, not the order the server happened to return.
+   */
+  const scope: EntryQuery = useMemo(() => {
+    // The view tab applies to the aggregate timelines, not to one feed: a feed is already a single
+    // choice, and filtering its own list by view would show an empty screen for a mismatch.
+    const aggregate = selection.kind === "all" || selection.kind === "unread"
+    const view = aggregate && activeView !== ALL_VIEWS ? { view: activeView } : {}
+
+    switch (selection.kind) {
+      case "feed":
+        return { feedId: selection.feedId }
+      case "category":
+        return {
+          ...view,
+          feedIds: feeds
+            .filter((feed) => feed.category === selection.name)
+            .map((feed) => feed.id)
+            .sort(),
+        }
+      case "list": {
+        const list = lists.find((item) => item.id === selection.listId)
+        return { ...view, feedIds: [...(list?.feedIds ?? [])].sort() }
+      }
+      case "unread":
+        return { ...view, unread: true, excludePrivate: preferences.hidePrivate }
+      case "starred":
+        return { starred: true }
+      case "all":
+        return { ...view, excludePrivate: preferences.hidePrivate }
+    }
+  }, [selection, feeds, lists, preferences.hidePrivate, activeView])
+
+  const scopeKey = JSON.stringify(scope)
+  // Identity follows content: two renders with the same scope must not restart the list effect.
+  const baseQuery = useMemo(() => scope, [scopeKey])
+
+  // An empty feed set would ask the server for "no feeds", which reads as "everything" because the
+  // parameter is omitted. A folder with no feeds genuinely has nothing to show.
+  const emptySelection =
+    "feedIds" in baseQuery && (baseQuery.feedIds?.length ?? 0) === 0
+
+  const key = selectionKey(selection)
+  const selectionRef = useRef(key)
+  selectionRef.current = key
+
+  const loadPage = useCallback(
+    async (before?: string) => {
+      if (emptySelection) {
+        setEntries([])
+        setCursor("")
+        setListError("")
+        return
+      }
+
+      setLoadingEntries(true)
+      if (!before) setListError("")
+
+      try {
+        const page = await listEntries({
+          ...baseQuery,
+          unread: unreadOnly ? true : baseQuery.unread,
+          limit: PAGE_SIZE,
+          before,
+        })
+        // A slow answer for a selection the reader already left must not overwrite the new one.
+        if (selectionRef.current !== key) return
+        setEntries((current) => (before ? [...current, ...page.items] : page.items))
+        setCursor(page.nextCursor)
+      } catch (err) {
+        if (selectionRef.current !== key) return
+        if (err instanceof ApiError && err.status === 403) {
+          window.location.assign("/setup/profile")
+          return
+        }
+        setListError(friendlyError(err))
+      } finally {
+        setLoadingEntries(false)
+      }
+    },
+    [baseQuery, emptySelection, key, unreadOnly],
+  )
+
+  // Switching what the column shows resets everything tied to the old selection: the open article,
+  // the search box, the page cursor. Kept separate from the load below so that toggling 仅未读
+  // refetches the list without also throwing away the article the reader is in the middle of.
+  useEffect(() => {
+    setEntries([])
+    setCursor("")
+    setOpenId(null)
+    setDetail(null)
+    setExtractError("")
+    setQuery("")
+    setSearchResults(null)
+  }, [key])
+
+  // loadPage changes identity when the selection or the unread filter changes, which is exactly
+  // when the list must be refetched.
+  useEffect(() => {
+    void loadPage()
+  }, [loadPage])
+
+  // ---------------------------------------------------------------- search
+
+  useEffect(() => {
+    const term = query.trim()
+    if (term.length < 2) {
+      setSearchResults(null)
+      setSearching(false)
+      return
+    }
+
+    setSearching(true)
+    const timer = window.setTimeout(() => {
+      search(term)
+        .then((page) => setSearchResults(page.items))
+        .catch(() => setSearchResults([]))
+        .finally(() => setSearching(false))
+    }, 260)
+
+    return () => {
+      window.clearTimeout(timer)
+      setSearching(false)
+    }
+  }, [query])
+
+  // ---------------------------------------------------------------- open
+
+  const openEntry = useCallback(
+    async (entry: Entry) => {
+      setOpenId(entry.id)
+      setDetail(null)
+      setDetailLoading(true)
+      setExtractError("")
+      setMobileView("reader")
+
+      try {
+        setDetail(await getEntry(entry.id))
+      } catch (err) {
+        setExtractError(friendlyError(err))
+      } finally {
+        setDetailLoading(false)
+      }
+
+      if (!entry.read) {
+        // Fire and forget: the reading pane should not wait on a read mark, and a failure is
+        // repaired by the next load.
+        void setRead(entry.id, true)
+          .then(() => {
+            setEntries((current) =>
+              current.map((item) => (item.id === entry.id ? { ...item, read: true } : item)),
+            )
+            setSearchResults((current) =>
+              current?.map((item) => (item.id === entry.id ? { ...item, read: true } : item)) ?? null,
+            )
+            void refreshSidebar()
+          })
+          .catch(() => undefined)
+      }
+    },
+    [refreshSidebar],
+  )
+
+  const toggleStar = useCallback(
+    async (entry: Entry) => {
+      const next = !entry.starred
+      try {
+        await setStar(entry.id, next)
+        setEntries((current) =>
+          current.map((item) => (item.id === entry.id ? { ...item, starred: next } : item)),
+        )
+        setSearchResults((current) =>
+          current?.map((item) => (item.id === entry.id ? { ...item, starred: next } : item)) ?? null,
+        )
+        setDetail((current) =>
+          current && current.entry.id === entry.id
+            ? { ...current, entry: { ...current.entry, starred: next } }
+            : current,
+        )
+        toast.notify(next ? "已收藏" : "已取消收藏")
+      } catch (err) {
+        toast.fail(friendlyError(err))
+      }
+    },
+    [toast],
+  )
+
+  /** Flips one article's read mark, for the `r` shortcut and the row's own control. */
+  const toggleRead = useCallback(
+    async (entry: Entry) => {
+      const next = !entry.read
+      try {
+        await setRead(entry.id, next)
+        const patch = (list: Entry[]) =>
+          list.map((item) => (item.id === entry.id ? { ...item, read: next } : item))
+        setEntries(patch)
+        setSearchResults((current) => (current ? patch(current) : null))
+        setDetail((current) =>
+          current && current.entry.id === entry.id
+            ? { ...current, entry: { ...current.entry, read: next } }
+            : current,
+        )
+        void refreshSidebar()
+      } catch (err) {
+        toast.fail(friendlyError(err))
+      }
+    },
+    [refreshSidebar, toast],
+  )
+
+  const extract = useCallback(async () => {
+    if (!detail) return
+    setExtracting(true)
+    setExtractError("")
+    try {
+      const content = await fetchFullText(detail.entry.id)
+      setDetail((current) => (current ? { ...current, fullText: content } : current))
+      toast.notify("已抓取全文")
+    } catch (err) {
+      setExtractError(friendlyError(err))
+    } finally {
+      setExtracting(false)
+    }
+  }, [detail, toast])
+
+  // ---------------------------------------------------------------- bulk read
+
+  // What the middle column is showing: the search hits when a search is active, the loaded page
+  // otherwise. Declared before the bulk actions because they operate on exactly this list.
+  const shown = searchResults ?? entries
+
+  const markVisibleRead = useCallback(async () => {
+    const unread = shown.filter((entry) => !entry.read)
+    if (unread.length === 0) {
+      toast.notify("当前列表没有未读文章")
+      return
+    }
+    try {
+      // One request for the whole page rather than one per article.
+      await markRead(unread.map((entry) => entry.id))
+      const patch = (list: Entry[]) =>
+        list.map((entry) => (unread.some((item) => item.id === entry.id) ? { ...entry, read: true } : entry))
+      setEntries(patch)
+      setSearchResults((current) => (current ? patch(current) : null))
+      void refreshSidebar()
+      toast.notify(`已标记 ${unread.length} 篇为已读`)
+    } catch (err) {
+      toast.fail(friendlyError(err))
+    }
+  }, [shown, refreshSidebar, toast])
+
+  // A feed selection has a cheaper path: the server expands the feed-wide mark itself.
+  const markAllRead = useCallback(async () => {
+    if (selection.kind === "feed") {
+      try {
+        await markFeedRead(selection.feedId, true)
+        const patch = (list: Entry[]) =>
+          list.map((entry) => (entry.feedId === selection.feedId ? { ...entry, read: true } : entry))
+        setEntries(patch)
+        setSearchResults((current) => (current ? patch(current) : null))
+        void refreshSidebar()
+        toast.notify("该订阅已全部标为已读")
+      } catch (err) {
+        toast.fail(friendlyError(err))
+      }
+      return
+    }
+    await markVisibleRead()
+  }, [markVisibleRead, refreshSidebar, selection, toast])
+
+  // ---------------------------------------------------------------- context menus
+
+  // One array identity for the whole render. Building it inline handed the settings window a new
+  // prop every time, so its grouped-feed list recomputed on every keystroke elsewhere.
+  const categoryNames = useMemo(
+    () => Array.from(new Set(categories.map((category) => category.name))),
+    [categories],
+  )
+
+  const contextMenu = useContextMenu()
+  const [prompt, setPrompt] = useState<PromptState | null>(null)
+
+  /** Applies a read state to a set of rows in every list that could be showing them. */
+  const patchRead = useCallback(
+    async (rows: Entry[], read: boolean) => {
+      const ids = new Set(rows.map((entry) => entry.id))
+      try {
+        await markRead([...ids], read)
+        const patch = (list: Entry[]) =>
+          list.map((entry) => (ids.has(entry.id) ? { ...entry, read } : entry))
+        setEntries(patch)
+        setSearchResults((current) => (current ? patch(current) : null))
+        setDetail((current) =>
+          current && ids.has(current.entry.id)
+            ? { ...current, entry: { ...current.entry, read } }
+            : current,
+        )
+        void refreshSidebar()
+        toast.notify(read ? `已标记 ${ids.size} 篇为已读` : `已标记 ${ids.size} 篇为未读`)
+      } catch (err) {
+        toast.fail(friendlyError(err))
+      }
+    },
+    [refreshSidebar, toast],
+  )
+
+  const copyToClipboard = useCallback(
+    async (text: string, what: string) => {
+      try {
+        await navigator.clipboard.writeText(text)
+        toast.notify(`已复制${what}`)
+      } catch {
+        toast.fail("复制失败，浏览器拒绝了剪贴板访问")
+      }
+    },
+    [toast],
+  )
+
+  /** Runs a subscription mutation from a menu, reporting both outcomes. */
+  const changeFeed = useCallback(
+    async (input: Parameters<typeof updateSubscription>[0], message: string) => {
+      try {
+        await updateSubscription(input)
+        toast.notify(message)
+        void refreshSidebar()
+      } catch (err) {
+        toast.fail(friendlyError(err))
+      }
+    },
+    [refreshSidebar, toast],
+  )
+
+  /**
+   * The menu for one article.
+   *
+   * The order follows Folo: the state change first, then opening, then the read marks, then the
+   * separators that group the copying actions. Items that cannot apply are omitted rather than
+   * shown disabled — a menu of greyed rows makes the reader hunt for the one that works.
+   */
+  const entryMenu = useCallback(
+    (entry: Entry): MenuEntry[] => {
+      const index = shown.findIndex((item) => item.id === entry.id)
+      const above = index > 0 ? shown.slice(0, index) : []
+      const below = index >= 0 ? shown.slice(index + 1) : []
+
+      return [
+        {
+          kind: "item",
+          id: "star",
+          label: entry.starred ? "取消收藏" : "收藏",
+          icon: <IconStar size={16} filled={entry.starred} />,
+          shortcut: "S",
+          onSelect: () => void toggleStar(entry),
+        },
+        {
+          kind: "item",
+          id: "open-tab",
+          label: "在新标签页打开",
+          icon: <IconOpenInBrowser size={16} />,
+          shortcut: "B",
+          onSelect: () => window.open(entry.url, "_blank", "noopener,noreferrer"),
+        },
+        {
+          kind: "item",
+          id: "read",
+          label: entry.read ? "标记为未读" : "标记为已读",
+          icon: entry.read ? <IconMarkUnread size={16} /> : <IconMarkRead size={16} />,
+          shortcut: "R",
+          onSelect: () => void toggleRead(entry),
+        },
+        { kind: "separator" },
+        {
+          kind: "item",
+          id: "above",
+          label: "将以上标记为已读",
+          icon: <IconDoneAll size={16} />,
+          disabled: above.every((item) => item.read),
+          onSelect: () => void patchRead(above, true),
+        },
+        {
+          kind: "item",
+          id: "below",
+          label: "将以下标记为已读",
+          icon: <IconDoneAll size={16} />,
+          disabled: below.every((item) => item.read),
+          onSelect: () => void patchRead(below, true),
+        },
+        { kind: "separator" },
+        {
+          kind: "item",
+          id: "copy-link",
+          label: "复制文章链接",
+          icon: <IconLink size={16} />,
+          onSelect: () => void copyToClipboard(entry.url, "链接"),
+        },
+        {
+          kind: "item",
+          id: "copy-id",
+          label: "复制条目 ID",
+          icon: <IconCopy size={16} />,
+          onSelect: () => void copyToClipboard(entry.id, "条目 ID"),
+        },
+      ]
+    },
+    [copyToClipboard, patchRead, shown, toggleRead, toggleStar],
+  )
+
+  /** The submenu that files a subscription into a folder, with the current one ticked. */
+  const folderSubmenu = useCallback(
+    (feed: Feed): MenuEntry[] => [
+      {
+        kind: "item",
+        id: "folder-none",
+        label: "不归入文件夹",
+        checked: !feed.category,
+        onSelect: () => void changeFeed({ feedId: feed.id, category: "" }, "已移出文件夹"),
+      },
+      ...categoryNames.map((name) => ({
+        kind: "item" as const,
+        id: `folder-${name}`,
+        label: name,
+        checked: feed.category === name,
+        onSelect: () => void changeFeed({ feedId: feed.id, category: name }, `已归档到「${name}」`),
+      })),
+      { kind: "separator" as const },
+      {
+        kind: "item",
+        id: "folder-new",
+        label: "新建分类…",
+        icon: <IconFolder size={16} />,
+        onSelect: () =>
+          setPrompt({
+            title: "新建分类",
+            description: `把「${feed.title}」放进一个新分类。`,
+            label: "分类名称",
+            placeholder: "例如：设计、技术、稍后读",
+            confirmLabel: "创建",
+            onSubmit: async (value) => {
+              if (categoryNames.includes(value)) return "这个分类已经存在"
+              await updateSubscription({ feedId: feed.id, category: value })
+              toast.notify(`已归档到「${value}」`)
+              void refreshSidebar()
+            },
+          }),
+      },
+    ],
+    [categoryNames, changeFeed, refreshSidebar, toast],
+  )
+
+  /** The submenu that moves a feed between the view tabs. */
+  const viewSubmenu = useCallback(
+    (feed: Feed): MenuEntry[] =>
+      VIEWS.map((item) => ({
+        kind: "item" as const,
+        id: `view-${item.value}`,
+        label: item.label,
+        checked: feed.view === item.value,
+        onSelect: () => void changeFeed({ feedId: feed.id, view: item.value }, `已改为「${item.label}」视图`),
+      })),
+    [changeFeed],
+  )
+
+  /** The submenu that adds a feed to a saved list. Lists are few, so a flat panel is enough. */
+  const listSubmenu = useCallback(
+    (feed: Feed): MenuEntry[] => {
+      const rows: MenuEntry[] = lists.map((list) => {
+        const member = list.feedIds.includes(feed.id)
+        return {
+          kind: "item" as const,
+          id: `list-${list.id}`,
+          label: list.title,
+          checked: member,
+          onSelect: () => {
+            const feedIds = member
+              ? list.feedIds.filter((id) => id !== feed.id)
+              : [...list.feedIds, feed.id]
+            void updateList({ id: list.id, feedIds })
+              .then(() => {
+                toast.notify(member ? `已从「${list.title}」移除` : `已加入「${list.title}」`)
+                void refreshSidebar()
+              })
+              .catch((err) => toast.fail(friendlyError(err)))
+          },
+        }
+      })
+
+      // The empty state is an instruction, not a dead row: it opens the same prompt a populated
+      // submenu ends with, so a first-time reader is not left with nowhere to go.
+      if (rows.length === 0) {
+        rows.push({ kind: "item", id: "no-list", label: "还没有列表", disabled: true })
+      }
+
+      return [
+        ...rows,
+        { kind: "separator" },
+        {
+          kind: "item",
+          id: "new-list",
+          label: "新建列表…",
+          icon: <IconPlaylistAdd size={16} />,
+          onSelect: () =>
+            setPrompt({
+              title: "新建列表",
+              description: `创建一个包含「${feed.title}」的列表。`,
+              label: "列表名称",
+              placeholder: "例如：每周精读",
+              confirmLabel: "创建",
+              onSubmit: async (value) => {
+                await createList({ name: value, feedIds: [feed.id] })
+                toast.notify(`已创建「${value}」`)
+                void refreshSidebar()
+              },
+            }),
+        },
+      ]
+    },
+    [lists, refreshSidebar, toast],
+  )
+
+  const feedMenu = useCallback(
+    (feed: Feed): MenuEntry[] => [
+      {
+        kind: "item",
+        id: "mark-read",
+        label: "标记为已读",
+        icon: <IconMarkRead size={16} />,
+        onSelect: () => {
+          void markFeedRead(feed.id, true)
+            .then(() => {
+              const patch = (list: Entry[]) =>
+                list.map((entry) => (entry.feedId === feed.id ? { ...entry, read: true } : entry))
+              setEntries(patch)
+              setSearchResults((current) => (current ? patch(current) : null))
+              void refreshSidebar()
+              toast.notify("该订阅已全部标为已读")
+            })
+            .catch((err) => toast.fail(friendlyError(err)))
+        },
+      },
+      {
+        kind: "item",
+        id: "refresh",
+        label: "刷新订阅",
+        icon: <IconRefresh size={16} />,
+        onSelect: () => {
+          void refreshFeed(feed.id)
+            .then((added) => {
+              toast.notify(added > 0 ? `已抓取，新增 ${added} 篇` : "已抓取，没有新文章")
+              void refreshSidebar()
+              void loadPage()
+            })
+            .catch((err) => toast.fail(friendlyError(err)))
+        },
+      },
+      {
+        kind: "item",
+        id: "rename",
+        label: "重命名订阅",
+        icon: <IconPen size={16} />,
+        onSelect: () =>
+          setPrompt({
+            title: "重命名订阅",
+            label: "显示名称",
+            initial: feed.title,
+            confirmLabel: "保存",
+            onSubmit: async (value) => {
+              if (value === feed.title) return
+              await updateSubscription({ feedId: feed.id, title: value })
+              toast.notify("已重命名")
+              void refreshSidebar()
+            },
+          }),
+      },
+      { kind: "separator" },
+      {
+        kind: "item",
+        id: "to-list",
+        label: "添加订阅源到列表",
+        icon: <IconPlaylistAdd size={16} />,
+        submenu: listSubmenu(feed),
+      },
+      {
+        kind: "item",
+        id: "to-folder",
+        label: "移动至分类",
+        icon: <IconMoveFile size={16} />,
+        submenu: folderSubmenu(feed),
+      },
+      {
+        kind: "item",
+        id: "to-view",
+        label: "更改为其他视图",
+        icon: <IconLayers size={16} />,
+        submenu: viewSubmenu(feed),
+      },
+      { kind: "separator" },
+      {
+        kind: "item",
+        id: "private",
+        label: feed.isPrivate ? "取消私密" : "设为私密",
+        icon: <IconLock size={16} />,
+        onSelect: () =>
+          void changeFeed(
+            { feedId: feed.id, isPrivate: !feed.isPrivate },
+            feed.isPrivate ? "已取消私密" : "已设为私密",
+          ),
+      },
+      {
+        kind: "item",
+        id: "hide",
+        label: feed.hideFromTimeline ? "恢复到时间线" : "从时间线隐藏",
+        icon: <IconEyeOff size={16} />,
+        onSelect: () =>
+          void changeFeed(
+            { feedId: feed.id, hideFromTimeline: !feed.hideFromTimeline },
+            feed.hideFromTimeline ? "已恢复到时间线" : "已从时间线隐藏",
+          ),
+      },
+      { kind: "separator" },
+      {
+        kind: "item",
+        id: "unsubscribe",
+        label: "取消订阅",
+        icon: <IconUnsubscribe size={16} />,
+        danger: true,
+        onSelect: () =>
+          setPrompt({
+            title: "取消订阅",
+            description: `取消订阅「${feed.title}」？已经下载的文章会保留，重新订阅后仍然可见。`,
+            confirmLabel: "取消订阅",
+            danger: true,
+            onSubmit: async () => {
+              await unsubscribe(feed.id)
+              toast.notify("已取消订阅")
+              void refreshSidebar()
+            },
+          }),
+      },
+    ],
+    [changeFeed, folderSubmenu, listSubmenu, loadPage, refreshSidebar, toast, viewSubmenu],
+  )
+
+  const categoryMenu = useCallback(
+    (name: string): MenuEntry[] => {
+      const members = feeds.filter((feed) => feed.category === name)
+      return [
+        {
+          kind: "item",
+          id: "mark-read",
+          label: "标记为已读",
+          icon: <IconMarkRead size={16} />,
+          onSelect: () => {
+            const ids = members.map((feed) => feed.id)
+            void Promise.all(ids.map((id) => markFeedRead(id, true)))
+              .then(() => {
+                const patch = (list: Entry[]) =>
+                  list.map((entry) => (ids.includes(entry.feedId) ? { ...entry, read: true } : entry))
+                setEntries(patch)
+                setSearchResults((current) => (current ? patch(current) : null))
+                void refreshSidebar()
+                toast.notify("该分类已全部标为已读")
+              })
+              .catch((err) => toast.fail(friendlyError(err)))
+          },
+        },
+        { kind: "separator" },
+        {
+          kind: "item",
+          id: "rename",
+          label: "重命名分类",
+          icon: <IconPen size={16} />,
+          onSelect: () =>
+            setPrompt({
+              title: "重命名分类",
+              label: "分类名称",
+              initial: name,
+              confirmLabel: "保存",
+              onSubmit: async (value) => {
+                if (value === name) return
+                await renameCategory(name, value)
+                toast.notify("分类已重命名")
+                void refreshSidebar()
+              },
+            }),
+        },
+        {
+          kind: "item",
+          id: "ungroup",
+          label: "取消分类分组",
+          icon: <IconFolderOff size={16} />,
+          onSelect: () =>
+            setPrompt({
+              title: "取消分类分组",
+              description: `删除分类「${name}」？里面的 ${members.length} 个订阅不会被取消，只是不再归入该分类。`,
+              confirmLabel: "取消分组",
+              danger: true,
+              onSubmit: async () => {
+                await deleteCategory(name)
+                toast.notify("分类已删除")
+                void refreshSidebar()
+              },
+            }),
+        },
+      ]
+    },
+    [feeds, refreshSidebar, toast],
+  )
+
+  const listMenu = useCallback(    (list: ReadingList): MenuEntry[] => [
+      {
+        kind: "item",
+        id: "mark-read",
+        label: "标记为已读",
+        icon: <IconMarkRead size={16} />,
+        onSelect: () => {
+          const ids = list.feedIds
+          void Promise.all(ids.map((id) => markFeedRead(id, true)))
+            .then(() => {
+              const patch = (rows: Entry[]) =>
+                rows.map((entry) => (ids.includes(entry.feedId) ? { ...entry, read: true } : entry))
+              setEntries(patch)
+              setSearchResults((current) => (current ? patch(current) : null))
+              void refreshSidebar()
+              toast.notify("该列表已全部标为已读")
+            })
+            .catch((err) => toast.fail(friendlyError(err)))
+        },
+      },
+      { kind: "separator" },
+      {
+        kind: "item",
+        id: "rename",
+        label: "重命名列表",
+        icon: <IconPen size={16} />,
+        onSelect: () =>
+          setPrompt({
+            title: "重命名列表",
+            label: "列表名称",
+            initial: list.title,
+            confirmLabel: "保存",
+            onSubmit: async (value) => {
+              if (value === list.title) return
+              await updateList({ id: list.id, name: value })
+              toast.notify("列表已重命名")
+              void refreshSidebar()
+            },
+          }),
+      },
+      {
+        kind: "item",
+        id: "delete",
+        label: "删除列表",
+        icon: <IconTrash size={16} />,
+        danger: true,
+        onSelect: () =>
+          setPrompt({
+            title: "删除列表",
+            description: `删除列表「${list.title}」？里面的订阅不会被取消。`,
+            confirmLabel: "删除",
+            danger: true,
+            onSubmit: async () => {
+              await deleteList(list.id)
+              toast.notify("列表已删除")
+              void refreshSidebar()
+            },
+          }),
+      },
+    ],
+    [refreshSidebar, toast],
+  )
+
+  /**
+   * The menu for the empty space in the list column.
+   *
+   * It carries the two list-wide actions a reader reaches for when they are looking at the column
+   * rather than at one row, plus the unread filter that lives in the header — so the same two
+   * actions are reachable without aiming at a 16px icon.
+   */
+  const areaMenu = useCallback(
+    (): MenuEntry[] => [
+      {
+        kind: "item",
+        id: "refresh",
+        label: "刷新列表",
+        icon: <IconRefresh size={16} />,
+        onSelect: () => {
+          void refreshSidebar()
+          void loadPage()
+        },
+      },
+      {
+        kind: "item",
+        id: "mark-all",
+        label: "把当前列表标为已读",
+        icon: <IconDoneAll size={16} />,
+        onSelect: () => void markAllRead(),
+      },
+      { kind: "separator" },
+      {
+        kind: "item",
+        id: "unread-filter",
+        label: "只看未读",
+        checked: unreadOnly,
+        onSelect: () => setUnreadOnly((current) => !current),
+      },
+    ],
+    [loadPage, markAllRead, refreshSidebar, unreadOnly],
+  )
+
+  // ---------------------------------------------------------------- derived
+
+  const title = useMemo(() => {
+    if (searchResults) return "搜索结果"
+    switch (selection.kind) {
+      case "all":
+        return "全部文章"
+      case "unread":
+        return "未读"
+      case "starred":
+        return "收藏"
+      case "feed":
+        return feeds.find((feed) => feed.id === selection.feedId)?.title ?? "订阅源"
+      case "category":
+        return selection.name
+      case "list":
+        return lists.find((list) => list.id === selection.listId)?.title ?? "列表"
+    }
+  }, [feeds, lists, searchResults, selection])
+
+  const subtitle = searchResults
+    ? `${searchResults.length} 条`
+    : entries.length > 0
+      ? `${shown.filter((entry) => !entry.read).length} 未读`
+      : ""
+
+  const openEntryItem = detail?.entry ?? shown.find((entry) => entry.id === openId) ?? null
+
+  // Stable callbacks for the three columns. Without them `memo` on Rail and EntryList would never
+  // hit: a new arrow per render makes every prop change, and opening a modal would re-render the
+  // whole reading screen behind it.
+  const selectSidebar = useCallback((next: Selection) => {
+    setSelection(next)
+    // The view filter only applies to the aggregate timelines, so a feed or folder would show
+    // everything while the rail still highlighted a view. Clearing it keeps the highlight honest.
+    if (next.kind !== "all" && next.kind !== "unread") setActiveView(ALL_VIEWS)
+    setRailOpen(false)
+    setMobileView("list")
+  }, [])
+  const openAddFeed = useCallback(() => setShowAddFeed(true), [])
+  const openRail = useCallback(() => setRailOpen(true), [])
+  const toggleUnreadOnly = useCallback(() => setUnreadOnly((current) => !current), [])
+  // A view is a filter on the aggregate timelines. Choosing one from a feed or a folder has to move
+  // the reader to that timeline first, or the click would appear to do nothing.
+  const changeView = useCallback((next: number) => {
+    setActiveView(next)
+    setSelection((current) =>
+      current.kind === "all" || current.kind === "unread" ? current : { kind: "all" },
+    )
+  }, [])
+  const openRow = useCallback((entry: Entry) => void openEntry(entry), [openEntry])
+  const markAll = useCallback(() => void markAllRead(), [markAllRead])
+  const loadMore = useCallback(() => void loadPage(cursor), [cursor, loadPage])
+  // Refresh pulls the sidebar counts and the first page again, which is what the button promises.
+  const refreshList = useCallback(() => {
+    void refreshSidebar()
+    void loadPage()
+  }, [loadPage, refreshSidebar])
+  const starOpen = useCallback(() => {
+    if (openEntryItem) void toggleStar(openEntryItem)
+  }, [openEntryItem, toggleStar])
+  const extractFullText = useCallback(() => void extract(), [extract])
+  const backToList = useCallback(() => setMobileView("list"), [])
+  const changeSection = useCallback(
+    (next: string) => navigate(`/settings/${next}`, { replace: true }),
+    [navigate],
+  )
+  const closeAddFeed = useCallback(() => setShowAddFeed(false), [])
+  const refreshSidebarLater = useCallback(() => void refreshSidebar(), [refreshSidebar])
+
+  // Column widths are a layout concern, so they live beside the shell rather than in settings: the
+  // dividers are the only control, and the choice follows the device.
+  const columns = useColumnWidths()
+
+  return (
+    <div
+      className="app"
+      data-view={mobileView}
+      data-rail={railOpen ? "open" : "closed"}
+      ref={columns.containerRef}
+    >
+      {railOpen && <div className="rail-scrim" onClick={() => setRailOpen(false)} />}
+
+      <aside className="rail">
+        <Rail
+          feeds={feeds}
+          categories={categories}
+          lists={lists}
+          selection={selection}
+          userName={user.name}
+          userEmail={user.email}
+          unreadOnly={unreadOnly}
+          hideReadFeeds={preferences.hideReadFeeds}
+          groupFeedsBySite={preferences.groupFeedsBySite}
+          view={activeView}
+          query={query}
+          onViewChange={changeView}
+          onQueryChange={setQuery}
+          onSelect={selectSidebar}
+          onAddFeed={openAddFeed}
+          onOpenSettings={openSettings}
+          onFeedMenu={(event, feed) => contextMenu.open(event, feedMenu(feed))}
+          onCategoryMenu={(event, name) => contextMenu.open(event, categoryMenu(name))}
+          onListMenu={(event, list) => contextMenu.open(event, listMenu(list))}
+        />
+      </aside>
+
+      <ColumnDivider
+        label="调整侧边栏宽度"
+        column="sidebar"
+        onDrag={columns.startDrag}
+        onNudge={columns.nudge}
+        onReset={columns.reset}
+      />
+
+      <section className="pane">
+        {sidebarError && (
+          <p className="error-text" style={{ padding: "8px 16px 0" }}>
+            {sidebarError}
+          </p>
+        )}
+
+        <EntryList
+          title={title}
+          subtitle={searching ? "搜索中…" : subtitle}
+          entries={shown}
+          loading={loadingEntries || searching}
+          error={listError}
+          hasMore={!searchResults && Boolean(cursor)}
+          unreadOnly={unreadOnly}
+          openId={openId}
+          onToggleUnreadOnly={toggleUnreadOnly}
+          onRefresh={refreshList}
+          onOpen={openRow}
+          onMarkAllRead={markAll}
+          onLoadMore={loadMore}
+          onOpenRail={openRail}
+          onEntryMenu={(event, entry) => contextMenu.open(event, entryMenu(entry))}
+          onAreaMenu={(event) => contextMenu.open(event, areaMenu())}
+        />
+      </section>
+
+      <ColumnDivider
+        label="调整文章列表宽度"
+        column="list"
+        onDrag={columns.startDrag}
+        onNudge={columns.nudge}
+        onReset={columns.reset}
+      />
+
+      <Reader
+        detail={detail}
+        loading={detailLoading}
+        font={appearance.font}
+        size={appearance.size}
+        extracting={extracting}
+        extractError={extractError}
+        onStar={starOpen}
+        onExtract={extractFullText}
+        onBack={backToList}
+      />
+
+      {settingsSection && (
+        <SettingsPage
+          section={normalizeSection(settingsSection)}
+          user={user}
+          feeds={feeds}
+          categories={categoryNames}
+          lists={lists}
+          appearance={appearance}
+          preferences={preferences}
+          onSection={changeSection}
+          onAppearance={setAppearance}
+          onPreferences={changePreferences}
+          onClose={closeSettings}
+          onSignedOut={onSignedOut}
+          onChanged={refreshSidebarLater}
+        />
+      )}
+
+      {showAddFeed && (
+        <AddFeedSheet
+          categories={categoryNames}
+          onClose={closeAddFeed}
+          onAdded={refreshSidebarLater}
+        />
+      )}
+
+      {contextMenu.menu && (
+        <ContextMenu
+          x={contextMenu.menu.x}
+          y={contextMenu.menu.y}
+          entries={contextMenu.menu.entries}
+          onClose={contextMenu.close}
+        />
+      )}
+
+      {prompt && <PromptDialog state={prompt} onClose={() => setPrompt(null)} />}
+
+      {/* Keyboard shortcuts a reader expects: j/k move, s stars, r toggles read. */}
+      <Shortcuts
+        entries={shown}
+        openId={openId}
+        onOpen={(entry) => void openEntry(entry)}
+        onStar={(entry) => void toggleStar(entry)}
+        onRead={(entry) => void toggleRead(entry)}
+        enabled={!settingsSection && !showAddFeed && !query}
+      />
+    </div>
+  )
+}
+
+/**
+ * Keyboard navigation over the visible list.
+ *
+ * Deliberately a separate component with no state: it only translates a key into the same callback
+ * a click would call, so there is one code path per action.
+ */
+function Shortcuts({
+  entries,
+  openId,
+  onOpen,
+  onStar,
+  onRead,
+  enabled,
+}: {
+  entries: Entry[]
+  openId: string | null
+  onOpen: (entry: Entry) => void
+  onStar: (entry: Entry) => void
+  onRead: (entry: Entry) => void
+  enabled: boolean
+}) {
+  useEffect(() => {
+    if (!enabled) return
+
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null
+      // Never steal a key from a field the reader is typing in.
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+
+      const index = entries.findIndex((entry) => entry.id === openId)
+      const current = index >= 0 ? entries[index] : undefined
+
+      switch (event.key) {
+        case "j": {
+          const next = entries[Math.min(index + 1, entries.length - 1)] ?? entries[0]
+          if (next) onOpen(next)
+          break
+        }
+        case "k": {
+          const prev = entries[Math.max(index - 1, 0)]
+          if (prev) onOpen(prev)
+          break
+        }
+        case "s":
+          if (current) onStar(current)
+          break
+        case "r":
+          if (current) onRead(current)
+          break
+        case "b":
+          if (current) window.open(current.url, "_blank", "noopener,noreferrer")
+          break
+        default:
+          return
+      }
+      event.preventDefault()
+    }
+
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [enabled, entries, openId, onOpen, onRead, onStar])
+
+  return null
+}

@@ -1,0 +1,487 @@
+import { memo, useMemo, useState } from "react"
+
+import type { Category, Feed, ReadingList } from "../api"
+import { displayName, hostOf, initialOf } from "../lib/format"
+import type { Selection } from "../lib/selection"
+import { ALL_VIEWS, VIEWS } from "../lib/views"
+import { ScrollArea } from "./ScrollArea"
+import {
+  IconChevronRight,
+  IconEyeOff,
+  IconImage,
+  IconLayers,
+  IconLock,
+  IconMic,
+  IconPlus,
+  IconRss,
+  IconSearch,
+  IconSettings,
+  IconSocial,
+  IconStar,
+  IconText,
+  IconVideo,
+  IconX,
+} from "./icons"
+
+interface RailProps {
+  feeds: Feed[]
+  categories: Category[]
+  lists: ReadingList[]
+  selection: Selection
+  userName: string
+  userEmail: string
+  /** True while the list is filtered to unread; drives the "hide read feeds" preference. */
+  unreadOnly: boolean
+  /** When true and `unreadOnly` is on, a feed with nothing unread is dropped from the tree. */
+  hideReadFeeds: boolean
+  /** When true, subscriptions that share a site fold into one expandable row. */
+  groupFeedsBySite: boolean
+  /** The timeline's view filter, or -1 for every view. */
+  view: number
+  query: string
+  onViewChange: (view: number) => void
+  onQueryChange: (value: string) => void
+  onSelect: (next: Selection) => void
+  onAddFeed: () => void
+  onOpenSettings: () => void
+  onFeedMenu: (event: React.MouseEvent, feed: Feed) => void
+  onCategoryMenu: (event: React.MouseEvent, name: string) => void
+  onListMenu: (event: React.MouseEvent, list: ReadingList) => void
+}
+
+/** The icon for each view, matching the labels in lib/views.
+ *
+ * These have to be recognisable at a glance: "social" is a conversation, not a dot, and "podcast"
+ * is a microphone rather than a generic feed glyph. A circle is ambiguous next to the unread dot in
+ * the list, which is exactly the confusion this set avoids. */
+const VIEW_ICONS: Record<number, React.ReactNode> = {
+  0: <IconText size={20} />,
+  1: <IconSocial size={20} />,
+  2: <IconImage size={20} />,
+  3: <IconVideo size={20} />,
+  4: <IconMic size={20} />,
+}
+
+/**
+ * One row in the subscription tree.
+ *
+ * A site row exists because the same publisher often ships several feeds — a main feed, a tag feed,
+ * a comments feed — and listing all of them flat makes the sidebar unreadable. Folding them behind
+ * one host is what the "group by site" preference turns on.
+ */
+type TreeRow =
+  | { kind: "feed"; feed: Feed }
+  | { kind: "site"; host: string; feeds: Feed[] }
+
+/** Folds feeds that share a host, keeping the order in which each host first appeared. */
+function buildRows(feeds: Feed[], enabled: boolean): TreeRow[] {
+  if (!enabled) return feeds.map((feed) => ({ kind: "feed" as const, feed }))
+
+  const byHost = new Map<string, Feed[]>()
+  const order: string[] = []
+  for (const feed of feeds) {
+    const host = hostOf(feed.siteUrl || feed.url) || feed.title
+    const bucket = byHost.get(host)
+    if (bucket) {
+      bucket.push(feed)
+    } else {
+      byHost.set(host, [feed])
+      order.push(host)
+    }
+  }
+
+  return order.map((host) => {
+    const group = byHost.get(host) ?? []
+    // A host with one feed is not a group; folding it would add a click for no gain.
+    return group.length > 1
+      ? ({ kind: "site", host, feeds: group } as TreeRow)
+      : ({ kind: "feed", feed: group[0] } as TreeRow)
+  })
+}
+
+/**
+ * The left column.
+ *
+ * The order follows Folo: search, then the view row, then the subscriptions, then the star. The
+ * view row is a set of large icons rather than a text list because it is a filter on the whole
+ * reading session, not a place to navigate to — the eye should find it before it reads it.
+ */
+export const Rail = memo(function Rail({
+  feeds,
+  categories,
+  lists,
+  selection,
+  userName,
+  userEmail,
+  unreadOnly,
+  hideReadFeeds,
+  groupFeedsBySite,
+  view,
+  query,
+  onViewChange,
+  onQueryChange,
+  onSelect,
+  onAddFeed,
+  onOpenSettings,
+  onFeedMenu,
+  onCategoryMenu,
+  onListMenu,
+}: RailProps) {
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  const [collapsedSites, setCollapsedSites] = useState<Record<string, boolean>>({})
+
+  // The preference only applies while the reader is looking at unread: hiding a feed that still
+  // has articles would make the sidebar disagree with the list beside it.
+  const visibleFeeds = useMemo(
+    () => (unreadOnly && hideReadFeeds ? feeds.filter((feed) => feed.unread > 0) : feeds),
+    [feeds, unreadOnly, hideReadFeeds],
+  )
+
+  const { grouped, loose } = useMemo(() => {
+    const byCategory = new Map<string, Feed[]>()
+    const orphans: Feed[] = []
+    for (const feed of visibleFeeds) {
+      if (!feed.category) {
+        orphans.push(feed)
+        continue
+      }
+      const bucket = byCategory.get(feed.category)
+      if (bucket) bucket.push(feed)
+      else byCategory.set(feed.category, [feed])
+    }
+    return { grouped: byCategory, loose: orphans }
+  }, [visibleFeeds])
+
+  // A folder that holds nothing is still worth showing when the category list knows about it; the
+  // union keeps both sources honest.
+  const folderNames = useMemo(() => {
+    const names = new Set(grouped.keys())
+    for (const category of categories) names.add(category.name)
+    return Array.from(names).sort((a, b) => a.localeCompare(b, "zh-CN"))
+  }, [grouped, categories])
+
+  const unreadByCategory = (name: string) =>
+    (grouped.get(name) ?? []).reduce((sum, feed) => sum + feed.unread, 0)
+
+  return (
+    <>
+      <div className="rail-head">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden>
+            <IconRss size={15} />
+          </span>
+          <span className="brand-name">Riven</span>
+        </div>
+        <button className="icon-btn" onClick={onAddFeed} title="添加订阅" aria-label="添加订阅">
+          <IconPlus size={17} />
+        </button>
+      </div>
+
+      {/* Search sits above the view row: it filters everything below it, so it reads as the top of
+       * the column rather than as one more control in the list header. */}
+      <div className="rail-search">
+        <span className="rail-search-icon">
+          <IconSearch size={14} />
+        </span>
+        <input
+          value={query}
+          onChange={(event) => onQueryChange(event.target.value)}
+          placeholder="搜索文章"
+          aria-label="搜索全部订阅的文章"
+        />
+        {query && (
+          <button className="rail-search-clear" onClick={() => onQueryChange("")} aria-label="清除搜索">
+            <IconX size={12} />
+          </button>
+        )}
+      </div>
+
+      <ScrollArea className="rail-body">
+        {/* The view row is the timeline switcher, and it is the only one: five glyphs sit flat on
+         * the sidebar with no pill or tray behind them, so the rail reads as navigation rather than
+         * as a toolbar. Selection is carried by colour and weight, not by a background plate. */}
+        <div className="view-row" role="tablist" aria-label="视图">
+          <button
+            className="view-btn"
+            role="tab"
+            aria-selected={view === ALL_VIEWS}
+            title="全部视图"
+            aria-label="全部视图"
+            onClick={() => onViewChange(ALL_VIEWS)}
+          >
+            <IconLayers size={20} />
+            <span className="view-btn-label">全部</span>
+          </button>
+          {VIEWS.map((item) => (
+            <button
+              key={item.value}
+              className="view-btn"
+              role="tab"
+              aria-selected={view === item.value}
+              title={item.label}
+              aria-label={item.label}
+              onClick={() => onViewChange(item.value)}
+            >
+              {VIEW_ICONS[item.value] ?? <IconText size={20} />}
+              <span className="view-btn-label">{item.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* The star takes the place the aggregate timeline used to occupy. It is the one saved view
+         * that is not a subscription, so it belongs above the tree rather than under it. */}
+        <div className="nav-group">
+          <NavItem
+            icon={<IconStar size={16} />}
+            label="收藏"
+            active={selection.kind === "starred"}
+            onClick={() => onSelect({ kind: "starred" })}
+          />
+        </div>
+
+        {lists.length > 0 && (
+          <div className="nav-group">
+            <div className="nav-label">列表</div>
+            {lists.map((list) => (
+              <NavItem
+                key={list.id}
+                icon={<IconLayers size={15} />}
+                label={list.title}
+                count={list.feedIds.reduce(
+                  (sum, id) => sum + (feeds.find((feed) => feed.id === id)?.unread ?? 0),
+                  0,
+                )}
+                active={selection.kind === "list" && selection.listId === list.id}
+                onClick={() => onSelect({ kind: "list", listId: list.id })}
+                onContextMenu={(event) => onListMenu(event, list)}
+              />
+            ))}
+          </div>
+        )}
+
+        <div className="nav-group">
+          <div className="nav-label">
+            订阅源
+            <button onClick={onAddFeed} title="添加订阅" aria-label="添加订阅">
+              <IconPlus size={13} />
+            </button>
+          </div>
+
+          {folderNames.map((name) => {
+            const children = grouped.get(name) ?? []
+            const open = collapsed[name] !== true
+            const active = selection.kind === "category" && selection.name === name
+            return (
+              <div key={name}>
+                {/* Two controls, not one nested inside the other: the caret folds the folder and
+                 * the label selects it, and a button cannot legally contain a button. */}
+                <div className="nav-row" aria-current={active ? "true" : undefined}>
+                  <button
+                    className="nav-caret-btn"
+                    data-open={open ? "true" : "false"}
+                    onClick={() => setCollapsed((current) => ({ ...current, [name]: open }))}
+                    aria-label={open ? `折叠 ${name}` : `展开 ${name}`}
+                  >
+                    <IconChevronRight size={12} />
+                  </button>
+                  <button
+                    className="nav-row-label"
+                    onClick={() => onSelect({ kind: "category", name })}
+                    onContextMenu={(event) => onCategoryMenu(event, name)}
+                    title={name}
+                  >
+                    <span className="nav-text">{name}</span>
+                    {unreadByCategory(name) > 0 && (
+                      <span className="nav-count">{unreadByCategory(name)}</span>
+                    )}
+                  </button>
+                </div>
+                {open && (
+                  <FeedRows
+                    rows={buildRows(children, groupFeedsBySite)}
+                    selection={selection}
+                    collapsedSites={collapsedSites}
+                    onToggleSite={(host) =>
+                      setCollapsedSites((current) => ({ ...current, [host]: current[host] !== true }))
+                    }
+                    onSelect={onSelect}
+                    onFeedMenu={onFeedMenu}
+                    child
+                  />
+                )}
+              </div>
+            )
+          })}
+
+          <FeedRows
+            rows={buildRows(loose, groupFeedsBySite)}
+            selection={selection}
+            collapsedSites={collapsedSites}
+            onToggleSite={(host) =>
+              setCollapsedSites((current) => ({ ...current, [host]: current[host] !== true }))
+            }
+            onSelect={onSelect}
+            onFeedMenu={onFeedMenu}
+          />
+
+          {feeds.length === 0 && (
+            <p className="hint" style={{ padding: "8px 8px 0" }}>
+              还没有订阅源。用右上角的加号添加，或在设置里导入 OPML。
+            </p>
+          )}
+        </div>
+      </ScrollArea>
+
+      <div className="rail-foot">
+        <button className="account" onClick={onOpenSettings}>
+          <span className="avatar">{initialOf(displayName(userName, userEmail))}</span>
+          <span className="account-name">{displayName(userName, userEmail)}</span>
+          <IconSettings size={15} />
+        </button>
+      </div>
+    </>
+  )
+})
+
+/** Renders a list of tree rows: a plain feed, or a site that folds its feeds behind a caret. */
+function FeedRows({
+  rows,
+  selection,
+  collapsedSites,
+  onToggleSite,
+  onSelect,
+  onFeedMenu,
+  child,
+}: {
+  rows: TreeRow[]
+  selection: Selection
+  collapsedSites: Record<string, boolean>
+  onToggleSite: (host: string) => void
+  onSelect: (next: Selection) => void
+  onFeedMenu: (event: React.MouseEvent, feed: Feed) => void
+  child?: boolean
+}) {
+  return (
+    <>
+      {rows.map((row) => {
+        if (row.kind === "feed") {
+          return (
+            <NavItem
+              key={row.feed.id}
+              className={child ? "is-child" : undefined}
+              icon={<FeedMark feed={row.feed} />}
+              label={row.feed.title}
+              count={row.feed.unread}
+              warn={Boolean(row.feed.error)}
+              isPrivate={row.feed.isPrivate}
+              isHidden={row.feed.hideFromTimeline}
+              active={selection.kind === "feed" && selection.feedId === row.feed.id}
+              onClick={() => onSelect({ kind: "feed", feedId: row.feed.id })}
+              onContextMenu={(event) => onFeedMenu(event, row.feed)}
+            />
+          )
+        }
+
+        const open = collapsedSites[row.host] !== true
+        const unread = row.feeds.reduce((sum, feed) => sum + feed.unread, 0)
+        return (
+          <div key={`site:${row.host}`}>
+            <div className={`nav-row${child ? " is-child" : ""}`}>
+              <button
+                className="nav-caret-btn"
+                data-open={open ? "true" : "false"}
+                onClick={() => onToggleSite(row.host)}
+                aria-label={open ? `折叠 ${row.host}` : `展开 ${row.host}`}
+              >
+                <IconChevronRight size={12} />
+              </button>
+              <span className="nav-row-label" title={row.host}>
+                <span className="nav-text">{row.host}</span>
+                {unread > 0 && <span className="nav-count">{unread}</span>}
+              </span>
+            </div>
+            {open &&
+              row.feeds.map((feed) => (
+                <NavItem
+                  key={feed.id}
+                  className="is-child"
+                  icon={<FeedMark feed={feed} />}
+                  label={feed.title}
+                  count={feed.unread}
+                  warn={Boolean(feed.error)}
+                  isPrivate={feed.isPrivate}
+                  isHidden={feed.hideFromTimeline}
+                  active={selection.kind === "feed" && selection.feedId === feed.id}
+                  onClick={() => onSelect({ kind: "feed", feedId: feed.id })}
+                  onContextMenu={(event) => onFeedMenu(event, feed)}
+                />
+              ))}
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
+/** A feed's own icon, with the title's initial as the fallback. */
+function FeedMark({ feed }: { feed: Feed }) {
+  if (feed.image) {
+    return <img className="feed-mark" src={feed.image} alt="" loading="lazy" />
+  }
+  return (
+    <span className="feed-mark feed-mark-text" aria-hidden>
+      {initialOf(feed.title)}
+    </span>
+  )
+}
+
+function NavItem({
+  icon,
+  label,
+  count,
+  active,
+  warn,
+  isPrivate,
+  isHidden,
+  className,
+  onClick,
+  onContextMenu,
+}: {
+  icon: React.ReactNode
+  label: string
+  count?: number
+  active: boolean
+  warn?: boolean
+  isPrivate?: boolean
+  isHidden?: boolean
+  className?: string
+  onClick: () => void
+  onContextMenu?: (event: React.MouseEvent) => void
+}) {
+  return (
+    <button
+      className={`nav-item${className ? ` ${className}` : ""}`}
+      aria-current={active ? "true" : undefined}
+      onClick={onClick}
+      onContextMenu={onContextMenu}
+      title={label}
+    >
+      <span className="nav-icon">{icon}</span>
+      <span className="nav-text">{label}</span>
+      {/* The two flags that change what a feed does elsewhere are marked here, at the row, because
+       * a menu that only says "取消私密" leaves the reader guessing which feeds are private. */}
+      {isPrivate && (
+        <span className="nav-flag" title="私密订阅">
+          <IconLock size={11} />
+        </span>
+      )}
+      {isHidden && (
+        <span className="nav-flag" title="已从时间线隐藏">
+          <IconEyeOff size={11} />
+        </span>
+      )}
+      {warn && <span className="nav-warn" title="最近的抓取失败了" />}
+      {typeof count === "number" && count > 0 && <span className="nav-count">{count}</span>}
+    </button>
+  )
+}

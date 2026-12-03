@@ -1,0 +1,209 @@
+import { memo } from "react"
+
+import type { Entry } from "../api"
+import { plainText, relativeTime } from "../lib/format"
+import { ScrollArea } from "./ScrollArea"
+import { IconCheck, IconCircle, IconDot, IconMenu, IconRefresh, IconRss } from "./icons"
+
+interface EntryListProps {
+  title: string
+  subtitle: string
+  entries: Entry[]
+  loading: boolean
+  error: string
+  hasMore: boolean
+  unreadOnly: boolean
+  openId: string | null
+  onToggleUnreadOnly: () => void
+  onRefresh: () => void
+  onOpen: (entry: Entry) => void
+  onMarkAllRead: () => void
+  onLoadMore: () => void
+  /** Opens the sidebar drawer. Only reachable below the two-column breakpoint. */
+  onOpenRail: () => void
+  /** The right-click menu for one row. */
+  onEntryMenu: (event: React.MouseEvent, entry: Entry) => void
+  /** The right-click menu for the empty space below the rows. */
+  onAreaMenu: (event: React.MouseEvent) => void
+}
+
+/**
+ * The middle column: a filtered, paginated list of articles.
+ *
+ * The header carries three actions and no segmented control. The unread filter is the first of
+ * them, drawn as a filled dot when only unread is showing and a hollow ring when everything is:
+ * a two-state icon says the same thing as a two-button control without spending a row on it.
+ */
+export const EntryList = memo(function EntryList({
+  title,
+  subtitle,
+  entries,
+  loading,
+  error,
+  hasMore,
+  unreadOnly,
+  openId,
+  onToggleUnreadOnly,
+  onRefresh,
+  onOpen,
+  onMarkAllRead,
+  onLoadMore,
+  onOpenRail,
+  onEntryMenu,
+  onAreaMenu,
+}: EntryListProps) {
+  return (
+    <>
+      <div className="pane-head">
+        <div className="pane-title-row">
+          <button className="icon-btn rail-toggle" onClick={onOpenRail} aria-label="打开订阅列表">
+            <IconMenu size={17} />
+          </button>
+          <h1 className="pane-title">{title}</h1>
+          {subtitle && <span className="pane-sub">{subtitle}</span>}
+
+          <button
+            className="icon-btn"
+            onClick={onRefresh}
+            title="刷新列表"
+            aria-label="刷新列表"
+            disabled={loading}
+          >
+            <IconRefresh size={16} />
+          </button>
+          <button
+            className="icon-btn"
+            data-on={unreadOnly ? "true" : "false"}
+            onClick={onToggleUnreadOnly}
+            title={unreadOnly ? "只看未读，点击显示全部" : "显示全部，点击只看未读"}
+            aria-label={unreadOnly ? "只看未读，点击显示全部" : "显示全部，点击只看未读"}
+            aria-pressed={unreadOnly}
+          >
+            {unreadOnly ? <IconDot size={15} /> : <IconCircle size={15} />}
+          </button>
+          <button
+            className="icon-btn"
+            onClick={onMarkAllRead}
+            title="把当前列表标为已读"
+            aria-label="把当前列表标为已读"
+          >
+            <IconCheck size={16} />
+          </button>
+        </div>
+      </div>
+
+      <ScrollArea className="entry-list" onContextMenu={onAreaMenu}>
+        {error && <p className="error-text" style={{ padding: "8px 12px" }}>{error}</p>}
+
+        {loading && entries.length === 0 && <ListSkeleton />}
+
+        {!loading && !error && entries.length === 0 && (
+          <div className="center-state" style={{ height: "auto", paddingTop: 64 }}>
+            <span className="state-mark">
+              <IconRss size={20} />
+            </span>
+            <span className="state-title">这里还没有文章</span>
+            <span className="state-body">
+              {unreadOnly ? "当前筛选下没有未读文章。" : "订阅一个源之后，它的文章会出现在这里。"}
+            </span>
+          </div>
+        )}
+
+        {entries.map((entry) => (
+          <EntryRow
+            key={entry.id}
+            entry={entry}
+            active={entry.id === openId}
+            onOpen={onOpen}
+            onContextMenu={onEntryMenu}
+          />
+        ))}
+
+        {hasMore && (
+          <div style={{ display: "flex", justifyContent: "center", padding: "12px 0 4px" }}>
+            <button className="btn btn-sm" onClick={onLoadMore} disabled={loading}>
+              {loading ? "加载中…" : "加载更多"}
+            </button>
+          </div>
+        )}
+      </ScrollArea>
+    </>
+  )
+})
+
+/**
+ * One row.
+ *
+ * The layout is Folo's: a lead dot in the gutter, the site mark in a column of its own, then a
+ * text column that starts at a fixed edge, with the article's own picture pinned to the right when
+ * it has one.
+ *
+ * The mark is a sibling of the text rather than an inline part of the source line, which is what
+ * keeps a three-line headline from wrapping back under the icon. That indentation is the whole
+ * point of the column: without it, long titles look like they belong to the mark below them.
+ */
+const EntryRow = memo(function EntryRow({
+  entry,
+  active,
+  onOpen,
+  onContextMenu,
+}: {
+  entry: Entry
+  active: boolean
+  onOpen: (entry: Entry) => void
+  onContextMenu: (event: React.MouseEvent, entry: Entry) => void
+}) {
+  const summary = plainText(entry.summary)
+
+  return (
+    <div
+      className="entry"
+      data-read={entry.read ? "true" : "false"}
+      data-active={active ? "true" : "false"}
+      onContextMenu={(event) => onContextMenu(event, entry)}
+    >
+      <button className="entry-open" aria-current={active ? "true" : undefined} onClick={() => onOpen(entry)}>
+        <span className="entry-dot" aria-hidden />
+
+        {entry.feedImage ? (
+          <img className="entry-mark" src={entry.feedImage} alt="" loading="lazy" />
+        ) : (
+          <span className="entry-mark entry-mark-text" aria-hidden>
+            {Array.from(entry.feedTitle)[0] ?? "?"}
+          </span>
+        )}
+
+        <span className="entry-main">
+          <span className="entry-meta">
+            <span className="entry-feed">{entry.feedTitle}</span>
+            <span className="entry-sep">·</span>
+            <span>{relativeTime(entry.publishedAt)}</span>
+          </span>
+          <span className="entry-title">{entry.title}</span>
+          {summary && <span className="entry-summary">{summary}</span>}
+        </span>
+
+        {/* Only articles that actually carry a picture get the box; an empty slot would read as a
+         * broken image on every text-only row. */}
+        {entry.image && (
+          <img className="entry-thumb" src={entry.image} alt="" loading="lazy" referrerPolicy="no-referrer" />
+        )}
+      </button>
+    </div>
+  )
+})
+
+/** Placeholder rows while the first page loads. Same shape as a real row, so nothing jumps. */
+function ListSkeleton() {
+  return (
+    <div style={{ padding: "8px 12px", display: "grid", gap: 16 }}>
+      {[0, 1, 2, 3, 4].map((index) => (
+        <div key={index} style={{ display: "grid", gap: 6 }}>
+          <div className="skeleton" style={{ width: "38%", height: 10 }} />
+          <div className="skeleton" style={{ width: "92%", height: 13 }} />
+          <div className="skeleton" style={{ width: "70%", height: 11 }} />
+        </div>
+      ))}
+    </div>
+  )
+}

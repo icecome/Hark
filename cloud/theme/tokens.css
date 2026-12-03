@@ -1,0 +1,433 @@
+/* Riven design tokens.
+ *
+ * Four systems, four jobs, no overlap:
+ *
+ *   Colour      Material Design 3  — the full tonal palette of one source hue. Every surface, ink
+ *                                    and accent value below is a named MD3 tone, so the palette is a
+ *                                    system rather than a set of picked greys.
+ *   Layout      Apple HIG / Liquid Glass — layered translucency, a lit top edge on every raised
+ *                                    surface, chrome that floats over content, capsule controls.
+ *   Elevation   Fluent 2           — soft two-layer shadows at very low alpha. Depth comes from the
+ *                                    tone step first and the shadow second, never from a hard drop.
+ *   Composition Card layout        — each unit of information is its own card, not a row in a
+ *                                    continuous list.
+ *
+ * The role names follow MD3 (`primary`, `on-primary`, `surface-container-high`, `outline`), because
+ * that is what makes the colour usable: a component asks for a role, not for a hex.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* ---------------------------------------------------------------- MD3 primary
+   *
+   * The tonal palette of the baseline blue source (#0061A4). `primary` is tone 40, the step MD3
+   * uses for a filled button at rest; tone 90 is its container, which is what a selected row uses.
+   */
+  --md-primary-0: #000000;
+  --md-primary-10: #001d36;
+  --md-primary-20: #003258;
+  --md-primary-30: #00497d;
+  --md-primary-40: #0061a4;
+  --md-primary-50: #0078c8;
+  --md-primary-60: #2196f3;
+  --md-primary-70: #6fc2ff;
+  --md-primary-80: #9fcaff;
+  --md-primary-90: #cfe5ff;
+  --md-primary-95: #e7f2ff;
+  --md-primary-99: #fcfcff;
+
+  /* ---------------------------------------------------------------- MD3 neutral
+   *
+   * The surface scale. MD3 separates surfaces by tone step rather than by shadow, which is why the
+   * five container levels below exist: a page, a card, a raised card, a menu and a modal each get
+   * their own tone.
+   */
+  --md-neutral-0: #000000;
+  --md-neutral-6: #0f0f11;
+  --md-neutral-10: #1a1c1e;
+  --md-neutral-12: #1e2022;
+  --md-neutral-17: #282a2c;
+  --md-neutral-20: #2f3033;
+  --md-neutral-22: #353638;
+  --md-neutral-24: #3b3c3f;
+  --md-neutral-87: #dcdddf;
+  --md-neutral-90: #e2e2e6;
+  --md-neutral-92: #e8e8ea;
+  --md-neutral-94: #eeedef;
+  --md-neutral-96: #f4f3f6;
+  --md-neutral-98: #faf9fc;
+  --md-neutral-99: #fefbff;
+  --md-neutral-100: #ffffff;
+
+  /* Neutral variant: the outline scale, for borders and secondary text on a surface. */
+  --md-nv-30: #43474e;
+  --md-nv-50: #73777f;
+  --md-nv-60: #8d9199;
+  --md-nv-80: #c3c7cf;
+  --md-nv-90: #dfe2e9;
+
+  /* ---------------------------------------------------------------- roles: light
+   *
+   * Components read these, never the tonal steps directly. Swapping the theme means rewriting this
+   * block and the dark one below; nothing downstream changes.
+   */
+  --rv-canvas: var(--md-neutral-94); /* the ground behind the cards */
+  --rv-surface: var(--md-neutral-100); /* a card */
+  --rv-surface-low: var(--md-neutral-98); /* the sidebar, one step back */
+  --rv-surface-high: var(--md-neutral-96); /* an input well, a hovered card */
+  --rv-surface-highest: var(--md-neutral-92); /* a pressed card, a chip */
+  --rv-surface-sunken: var(--md-neutral-92);
+
+  /* Liquid Glass: a translucent surface for chrome that content scrolls beneath. */
+  --rv-surface-glass: rgb(254 251 255 / 0.72);
+  --rv-surface-glass-strong: rgb(254 251 255 / 0.86);
+
+  --rv-text: var(--md-neutral-10); /* on-surface */
+  --rv-text-2: var(--md-nv-30); /* on-surface-variant */
+  --rv-text-3: var(--md-nv-50);
+  --rv-text-4: var(--md-nv-60);
+  --rv-text-inverse: var(--md-neutral-100);
+
+  /* The accent is the settings page's, not a fixed blue.
+   *
+   * The renderer writes the chosen accent to `--fo-a` on the document element as an HSL triple
+   * ("21.6 100% 50%"), and everything the renderer paints uses it. A theme that hard-codes its own
+   * primary ignores that choice: the accent swatches in Appearance changed the dialog and nothing
+   * else. Binding the MD3 role to `--fo-a` makes the whole tonal chain follow the setting.
+   *
+   * The fallback is the MD3 baseline blue, used when `--fo-a` has not been set yet (first paint, or
+   * a renderer build without the setting). */
+  --rv-primary: hsl(var(--fo-a, 250 100% 32%));
+  --rv-on-primary: var(--md-neutral-100);
+  --rv-primary-container: hsl(var(--fo-a, 250 100% 32%) / 0.14);
+  --rv-on-primary-container: hsl(var(--fo-a, 250 100% 32%));
+  --rv-primary-hover: hsl(var(--fo-a, 250 100% 32%) / 1);
+
+  /* The names the earlier layers used. They resolve to MD3 roles now, so no rule breaks. */
+  --rv-accent: var(--rv-primary);
+  --rv-accent-hover: var(--rv-primary-hover);
+  --rv-accent-50: hsl(var(--fo-a, 250 100% 32%) / 0.05);
+  --rv-accent-100: hsl(var(--fo-a, 250 100% 32%) / 0.1);
+  --rv-accent-200: hsl(var(--fo-a, 250 100% 32%) / 0.3);
+  --rv-accent-400: hsl(var(--fo-a, 250 100% 32%) / 0.6);
+  --rv-accent-soft: hsl(var(--fo-a, 250 100% 32%) / 0.12);
+  --rv-on-accent: var(--rv-on-primary);
+
+  /* Error and the two status colours, from MD3's error tone and the standard ramps. */
+  --rv-danger: #ba1a1a; /* MD3 error40 */
+  --rv-danger-soft: rgb(186 26 26 / 0.1);
+  --rv-success: #146c2e;
+  --rv-warning: #8b5000;
+  --rv-warning-soft: rgb(139 80 0 / 0.12);
+
+  /* MD3 outline: `outline` for a real border, `outline-variant` for a hairline. */
+  --rv-border: var(--md-nv-90);
+  --rv-border-strong: var(--md-nv-80);
+  --rv-border-hairline: var(--md-neutral-90);
+
+  /* ---------------------------------------------------------------- radii
+   *
+   * MD3's shape scale. Four values, each with one job; a fifth is how the renderer ended up with
+   * thirteen.
+   */
+  --rv-radius-xs: 4px; /* badges, chips */
+  --rv-radius-sm: 8px; /* inputs, small controls */
+  --rv-radius-md: 12px; /* rows, buttons */
+  --rv-radius-lg: 16px; /* cards */
+  --rv-radius-xl: 24px; /* window-level panels, per MD3's extra-large */
+  --rv-radius-pill: 999px;
+
+  /* ---------------------------------------------------------------- MD3 surface tint
+   *
+   * Material 3's most distinctive mechanism, and the one this theme was missing: a surface's colour
+   * is not fixed. As elevation rises, the surface is tinted with the primary hue by a fixed
+   * percentage, so a stack of layers reads as one family getting deeper rather than as grey boxes at
+   * different heights.
+   *
+   * The percentages are MD3's: level 1 is 5%, 2 is 8%, 3 is 11%, 4 is 12%, 5 is 14%. Applied as a
+   * linear-gradient over the base surface because CSS has no colour-mix on a background yet in every
+   * engine this app runs on.
+   */
+  --rv-tint-0: var(--md-neutral-100);
+  --rv-tint-1: linear-gradient(hsl(var(--fo-a, 250 100% 32%) / 0.04), hsl(var(--fo-a, 250 100% 32%) / 0.04)), var(--md-neutral-100);
+  --rv-tint-2: linear-gradient(hsl(var(--fo-a, 250 100% 32%) / 0.06), hsl(var(--fo-a, 250 100% 32%) / 0.06)), var(--md-neutral-100);
+  --rv-tint-3: linear-gradient(hsl(var(--fo-a, 250 100% 32%) / 0.09), hsl(var(--fo-a, 250 100% 32%) / 0.09)), var(--md-neutral-100);
+  --rv-tint-4: linear-gradient(hsl(var(--fo-a, 250 100% 32%) / 0.11), hsl(var(--fo-a, 250 100% 32%) / 0.11)), var(--md-neutral-100);
+  --rv-tint-5: linear-gradient(hsl(var(--fo-a, 250 100% 32%) / 0.13), hsl(var(--fo-a, 250 100% 32%) / 0.13)), var(--md-neutral-100);
+
+  /* MD3 state layers: a translucent overlay of the content colour, applied on interaction. 8% hover,
+   * 10% focus, 12% pressed. Without these a control has no feedback beyond a cursor change, which is
+   * the difference between "a web page" and "an interface".
+   */
+  --rv-state-hover: rgb(26 28 30 / 0.08);
+  --rv-state-focus: rgb(26 28 30 / 0.1);
+  --rv-state-press: rgb(26 28 30 / 0.12);
+
+  /* ---------------------------------------------------------------- elevation: Fluent 2
+   *
+   * Fluent 2 draws a shadow as two soft layers at very low alpha, plus a contact shadow. The inset
+   * top highlight is the Liquid Glass contribution: it is what makes a raised card read as a
+   * surface catching light rather than a rectangle with a drop shadow.
+   *
+   * The alpha stays under 10% everywhere; depth is carried by the tone step between surfaces, which
+   * is MD3's model, and the shadow only confirms it.
+   */
+  --rv-elev-0: none;
+  --rv-elev-1:
+    0 1px 2px rgb(0 0 0 / 0.04), 0 1px 3px rgb(0 0 0 / 0.05),
+    inset 0 1px 0 rgb(255 255 255 / 0.9);
+  --rv-elev-2:
+    0 2px 4px -1px rgb(0 0 0 / 0.05), 0 4px 10px -2px rgb(0 0 0 / 0.07),
+    inset 0 1px 0 rgb(255 255 255 / 0.9);
+  --rv-elev-3:
+    0 4px 8px -2px rgb(0 0 0 / 0.06), 0 12px 24px -6px rgb(0 0 0 / 0.09),
+    inset 0 1px 0 rgb(255 255 255 / 0.85);
+  --rv-elev-4:
+    0 8px 16px -4px rgb(0 0 0 / 0.07), 0 28px 48px -12px rgb(0 0 0 / 0.12),
+    inset 0 1px 0 rgb(255 255 255 / 0.8);
+
+  --rv-shadow-card: var(--rv-elev-1);
+  --rv-shadow-float: var(--rv-elev-3);
+  --rv-shadow-contact: 0 1px 0 rgb(0 0 0 / 0.04);
+
+  /* Aliases for the shadow host, which cannot read the properties above across the boundary. */
+  --rv-elev-1-doc: var(--rv-elev-1);
+  --rv-elev-2-doc: var(--rv-elev-2);
+  --rv-elev-3-doc: var(--rv-elev-3);
+  --rv-elev-4-doc: var(--rv-elev-4);
+
+  /* Liquid Glass: the specular edge of a floating panel. A one-pixel inner highlight on the top and
+   * a faint one on the left is enough to suggest a bevel without drawing a border. */
+  --rv-glass-edge:
+    inset 0 1px 0 rgb(255 255 255 / 0.7), inset 1px 0 0 rgb(255 255 255 / 0.35),
+    inset 0 -1px 0 rgb(0 0 0 / 0.03);
+
+  /* ---------------------------------------------------------------- type
+   *
+   * A display face for page titles and article headings, the standard UI sans for everything
+   * functional, a mono for counts and code.
+   *
+   * The display face is a serif because the product is a reader: it is what separates "an article"
+   * from "a row in a list". No web font is required — Charter and Iowan ship with macOS, Cambria and
+   * Constantia with Windows, Noto Serif CJK covers the Chinese fallback.
+   */
+  --rv-font-display: "Iowan Old Style", "Charter", "Cambria", "Constantia", "Source Han Serif SC",
+    "Songti SC", Georgia, serif;
+  --rv-font: -apple-system, "Segoe UI Variable Text", "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+  --rv-font-mono: "SF Mono", "Cascadia Mono", "JetBrains Mono", Consolas, ui-monospace, monospace;
+
+  /* The renderer reads this name for every element that inherits the app font. */
+  --fo-font-family: var(--rv-font);
+
+  --rv-text-xs: 11px;
+  --rv-text-tiny: 12px;
+  --rv-text-small: 13px;
+  --rv-text-stat: 30px;
+  --rv-text-body: 14px;
+  --rv-text-section: 17px;
+  --rv-text-page: 26px;
+  --rv-text-display: 34px;
+
+  --rv-tracking-display: -0.022em;
+  --rv-tracking-page: -0.018em;
+  --rv-tracking-section: -0.01em;
+  --rv-tracking-body: -0.005em;
+  --rv-tracking-caps: 0.06em;
+
+  /* ---------------------------------------------------------------- space
+   *
+   * The Fluent 2 grid: every step is a multiple of 4.
+   */
+  --rv-space-1: 4px;
+  --rv-space-2: 8px;
+  --rv-space-3: 12px;
+  --rv-space-4: 16px;
+  --rv-space-5: 20px;
+  --rv-space-6: 24px;
+  --rv-space-8: 32px;
+  --rv-space-10: 40px;
+
+  /* The gap between columns. Liquid Glass separates floating panes, so the gap is wider than a
+   * panel-to-panel seam would be. */
+  /* The seam between two panes. 8px reads as two surfaces on one ground; 12px read as two windows
+   * with a wall between them, which is what made the sidebar look detached from the timeline. */
+  --rv-shell-gap: 8px;
+  --rv-shell-padding: 8px;
+
+  /* ---------------------------------------------------------------- layout */
+  --rv-sidebar-width: 236px;
+  --rv-feed-column-width: 380px;
+
+  /* ---------------------------------------------------------------- motion
+   *
+   * Three durations with distinct jobs, two easings. A hover is instant; a panel opens with a slight
+   * overshoot; a layout change glides.
+   */
+  --rv-dur-1: 90ms;
+  --rv-dur-2: 160ms;
+  --rv-dur-3: 260ms;
+  --rv-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --rv-ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
+}
+
+/* ---------------------------------------------------------------- roles: dark
+ *
+ * Not an inversion. MD3's dark scheme uses neutral-6 to neutral-24 for surfaces and steps the
+ * primary from tone 40 to tone 80: 40 on a dark ground is too heavy to read. A shadow cannot show
+ * itself on a dark surface, so the specular highlight carries the elevation instead.
+ */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --rv-canvas: var(--md-neutral-6);
+    --rv-surface: var(--md-neutral-12);
+    --rv-surface-low: var(--md-neutral-10);
+    --rv-surface-high: var(--md-neutral-17);
+    --rv-surface-highest: var(--md-neutral-22);
+    --rv-surface-sunken: var(--md-neutral-10);
+
+    --rv-surface-glass: rgb(30 32 34 / 0.76);
+    --rv-surface-glass-strong: rgb(30 32 34 / 0.88);
+
+    --rv-text: #e6e1e5;
+    --rv-text-2: #cac4d0;
+    --rv-text-3: #938f99;
+    --rv-text-4: #8d9199;
+    --rv-text-inverse: var(--md-neutral-12);
+
+    --rv-primary: var(--md-primary-80);
+    --rv-on-primary: var(--md-primary-20);
+    --rv-primary-container: var(--md-primary-30);
+    --rv-on-primary-container: var(--md-primary-90);
+    --rv-primary-hover: var(--md-primary-70);
+
+    --rv-accent: var(--rv-primary);
+    --rv-accent-hover: var(--rv-primary-hover);
+    --rv-accent-50: rgb(159 202 255 / 0.08);
+    --rv-accent-100: var(--rv-primary-container);
+    --rv-accent-200: var(--md-primary-40);
+    --rv-accent-400: var(--md-primary-60);
+    --rv-accent-soft: rgb(159 202 255 / 0.16);
+    --rv-on-accent: var(--rv-on-primary);
+
+    --rv-danger: #ffb4ab; /* MD3 error80 */
+    --rv-danger-soft: rgb(255 180 171 / 0.14);
+    --rv-success: #6dd58c;
+    --rv-warning: #ffb95c;
+    --rv-warning-soft: rgb(255 185 92 / 0.14);
+
+    --rv-border: var(--md-neutral-22);
+    --rv-border-strong: var(--md-neutral-24);
+    --rv-border-hairline: var(--md-neutral-17);
+
+    /* On a dark ground the shadow is nearly invisible, so the highlight does the work. */
+    --rv-elev-1:
+      0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px rgb(0 0 0 / 0.36),
+      inset 0 1px 0 rgb(255 255 255 / 0.06);
+    --rv-elev-2:
+      0 2px 4px -1px rgb(0 0 0 / 0.34), 0 4px 10px -2px rgb(0 0 0 / 0.4),
+      inset 0 1px 0 rgb(255 255 255 / 0.07);
+    --rv-elev-3:
+      0 4px 8px -2px rgb(0 0 0 / 0.36), 0 12px 24px -6px rgb(0 0 0 / 0.44),
+      inset 0 1px 0 rgb(255 255 255 / 0.08);
+    --rv-elev-4:
+      0 8px 16px -4px rgb(0 0 0 / 0.38), 0 28px 48px -12px rgb(0 0 0 / 0.5),
+      inset 0 1px 0 rgb(255 255 255 / 0.09);
+
+    --rv-shadow-contact: 0 1px 0 rgb(0 0 0 / 0.35);
+
+    --rv-glass-edge:
+      inset 0 1px 0 rgb(255 255 255 / 0.1), inset 1px 0 0 rgb(255 255 255 / 0.05),
+      inset 0 -1px 0 rgb(0 0 0 / 0.2);
+  }
+}
+
+/* The renderer sets data-theme on <html>; it wins over the media query, as it should. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --rv-canvas: var(--md-neutral-6);
+  --rv-surface: var(--md-neutral-12);
+  --rv-surface-low: var(--md-neutral-10);
+  --rv-surface-high: var(--md-neutral-17);
+  --rv-surface-highest: var(--md-neutral-22);
+  --rv-surface-sunken: var(--md-neutral-10);
+
+  --rv-surface-glass: rgb(30 32 34 / 0.76);
+  --rv-surface-glass-strong: rgb(30 32 34 / 0.88);
+
+  --rv-text: #e6e1e5;
+  --rv-text-2: #cac4d0;
+  --rv-text-3: #938f99;
+  --rv-text-4: #8d9199;
+  --rv-text-inverse: var(--md-neutral-12);
+
+  --rv-primary: var(--md-primary-80);
+  --rv-on-primary: var(--md-primary-20);
+  --rv-primary-container: var(--md-primary-30);
+  --rv-on-primary-container: var(--md-primary-90);
+  --rv-primary-hover: var(--md-primary-70);
+
+  --rv-accent: var(--rv-primary);
+  --rv-accent-hover: var(--rv-primary-hover);
+  --rv-accent-50: rgb(159 202 255 / 0.08);
+  --rv-accent-100: var(--rv-primary-container);
+  --rv-accent-200: var(--md-primary-40);
+  --rv-accent-400: var(--md-primary-60);
+  --rv-accent-soft: rgb(159 202 255 / 0.16);
+  --rv-on-accent: var(--rv-on-primary);
+
+  --rv-danger: #ffb4ab;
+  --rv-danger-soft: rgb(255 180 171 / 0.14);
+  --rv-success: #6dd58c;
+  --rv-warning: #ffb95c;
+  --rv-warning-soft: rgb(255 185 92 / 0.14);
+
+  --rv-border: var(--md-neutral-22);
+  --rv-border-strong: var(--md-neutral-24);
+  --rv-border-hairline: var(--md-neutral-17);
+
+  --rv-tint-0: var(--md-neutral-12);
+  --rv-tint-1: linear-gradient(rgb(159 202 255 / 0.05), rgb(159 202 255 / 0.05)), var(--md-neutral-12);
+  --rv-tint-2: linear-gradient(rgb(159 202 255 / 0.08), rgb(159 202 255 / 0.08)), var(--md-neutral-12);
+  --rv-tint-3: linear-gradient(rgb(159 202 255 / 0.11), rgb(159 202 255 / 0.11)), var(--md-neutral-12);
+  --rv-tint-4: linear-gradient(rgb(159 202 255 / 0.12), rgb(159 202 255 / 0.12)), var(--md-neutral-12);
+  --rv-tint-5: linear-gradient(rgb(159 202 255 / 0.14), rgb(159 202 255 / 0.14)), var(--md-neutral-12);
+
+  --rv-state-hover: rgb(230 225 229 / 0.08);
+  --rv-state-focus: rgb(230 225 229 / 0.1);
+  --rv-state-press: rgb(230 225 229 / 0.12);
+
+  --rv-tint-0: var(--md-neutral-12);
+  --rv-tint-1: linear-gradient(rgb(159 202 255 / 0.05), rgb(159 202 255 / 0.05)), var(--md-neutral-12);
+  --rv-tint-2: linear-gradient(rgb(159 202 255 / 0.08), rgb(159 202 255 / 0.08)), var(--md-neutral-12);
+  --rv-tint-3: linear-gradient(rgb(159 202 255 / 0.11), rgb(159 202 255 / 0.11)), var(--md-neutral-12);
+  --rv-tint-4: linear-gradient(rgb(159 202 255 / 0.12), rgb(159 202 255 / 0.12)), var(--md-neutral-12);
+  --rv-tint-5: linear-gradient(rgb(159 202 255 / 0.14), rgb(159 202 255 / 0.14)), var(--md-neutral-12);
+
+  --rv-state-hover: rgb(230 225 229 / 0.08);
+  --rv-state-focus: rgb(230 225 229 / 0.1);
+  --rv-state-press: rgb(230 225 229 / 0.12);
+
+  --rv-elev-1:
+    0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px rgb(0 0 0 / 0.36),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --rv-elev-2:
+    0 2px 4px -1px rgb(0 0 0 / 0.34), 0 4px 10px -2px rgb(0 0 0 / 0.4),
+    inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --rv-elev-3:
+    0 4px 8px -2px rgb(0 0 0 / 0.36), 0 12px 24px -6px rgb(0 0 0 / 0.44),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --rv-elev-4:
+    0 8px 16px -4px rgb(0 0 0 / 0.38), 0 28px 48px -12px rgb(0 0 0 / 0.5),
+    inset 0 1px 0 rgb(255 255 255 / 0.09);
+
+  --rv-shadow-contact: 0 1px 0 rgb(0 0 0 / 0.35);
+
+  --rv-glass-edge:
+    inset 0 1px 0 rgb(255 255 255 / 0.1), inset 1px 0 0 rgb(255 255 255 / 0.05),
+    inset 0 -1px 0 rgb(0 0 0 / 0.2);
+}

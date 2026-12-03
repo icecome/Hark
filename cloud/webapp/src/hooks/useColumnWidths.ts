@@ -1,0 +1,164 @@
+import { useCallback, useEffect, useRef, useState } from "react"
+
+/** The two columns the reader can drag; the last column takes whatever is left. */
+export interface ColumnWidths {
+  sidebar: number
+  list: number
+}
+
+export const COLUMN_DEFAULTS: ColumnWidths = { sidebar: 248, list: 384 }
+
+/** Fixed bounds. A column narrower than its minimum stops being usable; wider stops leaving room
+ * for the article. */
+const SIDEBAR_MIN = 200
+const SIDEBAR_MAX = 360
+const LIST_MIN = 300
+const LIST_MAX = 560
+/** The reading column never gives up more than this, so dragging cannot squeeze it out of view. */
+const READER_MIN = 380
+
+const STORAGE_KEY = "riven.columns"
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max)
+}
+
+/** Fits both columns inside a container, shrinking the list first because the rail is the anchor. */
+export function fitColumns(widths: ColumnWidths, containerWidth: number): ColumnWidths {
+  const sidebar = clamp(widths.sidebar, SIDEBAR_MIN, SIDEBAR_MAX)
+  const budget = containerWidth - READER_MIN - sidebar
+  const list = clamp(widths.list, LIST_MIN, Math.min(LIST_MAX, Math.max(LIST_MIN, budget)))
+
+  // On a window too narrow for both minimums, the rail gives the last few pixels back: it is the
+  // column a reader can most easily do without, and the article keeps its floor.
+  const overflow = sidebar + list + READER_MIN - containerWidth
+  if (overflow <= 0) return { sidebar, list }
+  return { sidebar: clamp(sidebar - overflow, SIDEBAR_MIN, SIDEBAR_MAX), list }
+}
+
+/** Writes the widths into the CSS variables the grid reads, without going through React. */
+function paint(container: HTMLElement | null, next: ColumnWidths): void {
+  if (!container) return
+  container.style.setProperty("--rs-sidebar-w", `${next.sidebar}px`)
+  container.style.setProperty("--rs-list-w", `${next.list}px`)
+}
+
+function load(): ColumnWidths {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return COLUMN_DEFAULTS
+    const parsed = JSON.parse(raw) as Partial<ColumnWidths>
+    return {
+      sidebar: typeof parsed.sidebar === "number" ? parsed.sidebar : COLUMN_DEFAULTS.sidebar,
+      list: typeof parsed.list === "number" ? parsed.list : COLUMN_DEFAULTS.list,
+    }
+  } catch {
+    return COLUMN_DEFAULTS
+  }
+}
+
+/**
+ * Column widths, persisted per device.
+ *
+ * The drag writes straight to the DOM through the CSS variables the grid reads, and only the final
+ * value goes into React state: re-rendering the whole reader on every pointermove is what makes a
+ * split view feel heavy.
+ */
+export function useColumnWidths() {
+  const [widths, setWidths] = useState<ColumnWidths>(load)
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const liveRef = useRef<ColumnWidths>(widths)
+
+  // A window that shrinks must not leave the article squeezed below its floor.
+  useEffect(() => {
+    function refit() {
+      const container = containerRef.current
+      if (!container) return
+      const next = fitColumns(liveRef.current, container.clientWidth)
+      liveRef.current = next
+      paint(container, next)
+      setWidths(next)
+    }
+    refit()
+    window.addEventListener("resize", refit)
+    return () => window.removeEventListener("resize", refit)
+  }, [])
+
+  const commit = useCallback((next: ColumnWidths) => {
+    liveRef.current = next
+    paint(containerRef.current, next)
+    setWidths(next)
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      // Private mode can refuse writes; the width still holds for this session.
+    }
+  }, [])
+
+  /**
+   * Starts a drag on one of the two dividers.
+   *
+   * `column` says which side of the divider is being resized; the other keeps its width. The
+   * listener lives on the window so the pointer can leave the 5px handle without ending the drag,
+   * which is what makes a thin divider usable at all.
+   */
+  const startDrag = useCallback(
+    (column: keyof ColumnWidths, event: React.PointerEvent<HTMLElement>) => {
+      const container = containerRef.current
+      if (!container) return
+      event.preventDefault()
+
+      const containerWidth = container.getBoundingClientRect().width
+      const startX = event.clientX
+      const start = liveRef.current
+
+      const onMove = (move: PointerEvent) => {
+        const delta = move.clientX - startX
+        const next = fitColumns(
+          column === "sidebar"
+            ? { ...start, sidebar: start.sidebar + delta }
+            : { ...start, list: start.list + delta },
+          containerWidth,
+        )
+        liveRef.current = next
+        paint(container, next)
+      }
+
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove)
+        window.removeEventListener("pointerup", onUp)
+        document.body.classList.remove("is-resizing")
+        commit(liveRef.current)
+      }
+
+      document.body.classList.add("is-resizing")
+      window.addEventListener("pointermove", onMove)
+      window.addEventListener("pointerup", onUp)
+    },
+    [commit],
+  )
+
+  /** Arrow keys nudge the divider; double-click puts both columns back to their defaults. */
+  const nudge = useCallback(
+    (column: keyof ColumnWidths, delta: number) => {
+      const container = containerRef.current
+      if (!container) return
+      commit(
+        fitColumns(
+          { ...liveRef.current, [column]: liveRef.current[column] + delta },
+          container.clientWidth,
+        ),
+      )
+    },
+    [commit],
+  )
+
+  const reset = useCallback(() => {
+    const container = containerRef.current
+    commit(
+      container ? fitColumns(COLUMN_DEFAULTS, container.clientWidth) : COLUMN_DEFAULTS,
+    )
+  }, [commit])
+
+  return { widths, containerRef, startDrag, nudge, reset }
+}

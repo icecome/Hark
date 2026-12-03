@@ -1,0 +1,267 @@
+/*
+ * Riven design tokens — Apple HIG × Material Design 3.
+ *
+ * Division of labour:
+ *
+ *   Colour     MD3 roles. Every surface is a named tone of one neutral ramp, and the accent is a
+ *              single hue with container / on-container pairs. Components ask for a role
+ *              (`--rs-surface-2`, `--rs-on-accent`), never for a hex.
+ *   Structure  Apple HIG. Hairline separators instead of boxes, generous radii, a 4px grid, and
+ *              chrome that stays quiet so the article is the only loud thing on screen.
+ *   Type       Apple's optical scale for the interface, a serif for the reading column. The reader
+ *              is the product, so body copy gets its own family, measure and line-height.
+ *
+ * The namespace is `--rs-` (riven studio) rather than `--rv-`, so a stale theme file served from
+ * /theme cannot shadow these values.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* ---------------------------------------------------------------- accent
+   *
+   * Apple system blue. `#0071e3` is the shade that holds 4.5:1 against white for text; `#007aff`
+   * is the iOS fill and reads too light at small sizes on a white surface.
+   */
+  --rs-accent: #0071e3;
+  --rs-accent-hover: #0062c4;
+  --rs-accent-press: #0055a8;
+  --rs-on-accent: #ffffff;
+  /* MD3 container: the tonal fill behind a selected row or a soft badge. */
+  --rs-accent-container: #e3f0fd;
+  --rs-on-accent-container: #004b96;
+  --rs-accent-soft: rgb(0 113 227 / 0.1);
+  --rs-accent-ring: rgb(0 113 227 / 0.32);
+
+  /* ---------------------------------------------------------------- surfaces
+   *
+   * Apple's system greys, ordered by tone. `ground` is the window backdrop, `surface` is a column,
+   * and each step up is used for one level of nesting only.
+   */
+  --rs-ground: #f5f5f7;
+  --rs-surface: #ffffff;
+  --rs-surface-2: #f5f5f7;
+  --rs-surface-3: #ececf0;
+  --rs-surface-4: #e2e2e7;
+
+  /* Liquid Glass: the translucent chrome that content scrolls beneath. */
+  --rs-glass: rgb(255 255 255 / 0.72);
+  --rs-glass-strong: rgb(255 255 255 / 0.86);
+
+  /* ---------------------------------------------------------------- ink */
+  --rs-ink: #1d1d1f;
+  --rs-ink-2: #48484a;
+  --rs-ink-3: #6e6e73;
+  --rs-ink-4: #8e8e93;
+  --rs-ink-inverse: #ffffff;
+
+  /* ---------------------------------------------------------------- lines
+   *
+   * Apple uses one hairline, not a set of borders. `line` is the only real separator; `line-strong`
+   * exists for a control that needs to read as an outline.
+   */
+  --rs-line: #e3e3e8;
+  --rs-line-2: #d6d6dc;
+  --rs-line-strong: #c7c7cc;
+
+  /* ---------------------------------------------------------------- status */
+  --rs-danger: #d70015;
+  --rs-danger-container: #ffe8e8;
+  --rs-success: #1d7a3a;
+  --rs-success-container: #e6f5ea;
+  --rs-warning: #9a5b00;
+  --rs-warning-container: #fff2de;
+
+  /* ---------------------------------------------------------------- radii
+   *
+   * Apple's continuous-curvature scale, rounded to the nearest 2px. */
+  --rs-radius-xs: 6px;
+  --rs-radius-sm: 8px;
+  --rs-radius-md: 10px;
+  --rs-radius-lg: 14px;
+  --rs-radius-xl: 20px;
+  --rs-radius-2xl: 28px;
+  --rs-radius-pill: 999px;
+
+  /* ---------------------------------------------------------------- elevation
+   *
+   * Whisper-light. Depth is carried by the tone step between surfaces; a shadow only confirms it,
+   * and the inner top highlight is what makes a panel read as a lit surface.
+   */
+  --rs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 1px rgb(0 0 0 / 0.03);
+  --rs-shadow-2: 0 2px 6px -1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04);
+  --rs-shadow-3: 0 8px 24px -8px rgb(0 0 0 / 0.12), 0 2px 6px -2px rgb(0 0 0 / 0.06);
+  --rs-shadow-4: 0 24px 64px -16px rgb(0 0 0 / 0.18), 0 8px 20px -8px rgb(0 0 0 / 0.1);
+  --rs-highlight: inset 0 1px 0 rgb(255 255 255 / 0.9);
+
+  /* MD3 state layers: the interaction overlay for any control. */
+  --rs-state-hover: rgb(29 29 31 / 0.045);
+  --rs-state-press: rgb(29 29 31 / 0.09);
+
+  /* ---------------------------------------------------------------- type */
+  --rs-font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
+    "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Noto Sans CJK SC",
+    system-ui, sans-serif;
+  /* The reading column. A serif separates an article from a list row, which is the whole job. */
+  --rs-font-read: "New York", "Iowan Old Style", "Charter", "Cambria", "Source Han Serif SC",
+    "Songti SC", "Noto Serif CJK SC", Georgia, serif;
+  --rs-font-mono: "SF Mono", "Cascadia Mono", ui-monospace, "JetBrains Mono", Consolas, monospace;
+
+  --rs-text-11: 11px;
+  --rs-text-12: 12px;
+  --rs-text-13: 13px;
+  --rs-text-14: 14px;
+  --rs-text-15: 15px;
+  --rs-text-17: 17px;
+  --rs-text-20: 20px;
+  --rs-text-24: 24px;
+  --rs-text-28: 28px;
+  --rs-text-34: 34px;
+
+  --rs-leading-tight: 1.22;
+  --rs-leading-snug: 1.38;
+  --rs-leading-normal: 1.5;
+  --rs-leading-read: 1.75;
+
+  --rs-tracking-title: -0.021em;
+  --rs-tracking-heading: -0.014em;
+  --rs-tracking-body: -0.003em;
+  --rs-tracking-caps: 0.05em;
+
+  /* The height of one article row in the timeline.
+   *
+   * Fixed on purpose: with content-driven heights, a one-line headline sat next to a two-line one
+   * and the column read as a ragged stack. The bands are allocated rather than measured — a 10px
+   * pad, a 16px source line, a headline that takes what it needs up to two lines, then a summary
+   * that fills whatever is left — so the two cases land on the same total: a one-line headline
+   * leaves room for three lines of summary, a two-line headline for two. */
+  --rs-row-h: 116px;
+
+  /* ---------------------------------------------------------------- space (4px grid) */
+  --rs-space-1: 4px;
+  --rs-space-2: 8px;
+  --rs-space-3: 12px;
+  --rs-space-4: 16px;
+  --rs-space-5: 20px;
+  --rs-space-6: 24px;
+  --rs-space-8: 32px;
+  --rs-space-10: 40px;
+  --rs-space-12: 48px;
+
+  /* ---------------------------------------------------------------- layout */
+  --rs-sidebar-w: 248px;
+  --rs-list-w: 384px;
+  --rs-reader-max: 680px;
+  --rs-header-h: 52px;
+  --rs-control-h: 30px;
+
+  /* ---------------------------------------------------------------- motion */
+  --rs-dur-1: 100ms;
+  --rs-dur-2: 180ms;
+  --rs-dur-3: 280ms;
+  --rs-ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --rs-ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+/* ---------------------------------------------------------------- dark
+ *
+ * Not an inversion. MD3 dark steps the accent from tone 40 to tone 80 because 40 on black is
+ * unreadable; surfaces are true-black to #1c1c1e so an OLED screen spends nothing on chrome.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --rs-accent: #0a84ff;
+  --rs-accent-hover: #3d9dff;
+  --rs-accent-press: #6cb4ff;
+  --rs-on-accent: #ffffff;
+  --rs-accent-container: rgb(10 132 255 / 0.18);
+  --rs-on-accent-container: #a8d0ff;
+  --rs-accent-soft: rgb(10 132 255 / 0.16);
+  --rs-accent-ring: rgb(10 132 255 / 0.4);
+
+  --rs-ground: #000000;
+  --rs-surface: #1c1c1e;
+  --rs-surface-2: #232326;
+  --rs-surface-3: #2c2c2e;
+  --rs-surface-4: #3a3a3c;
+
+  --rs-glass: rgb(28 28 30 / 0.76);
+  --rs-glass-strong: rgb(28 28 30 / 0.9);
+
+  --rs-ink: #f5f5f7;
+  --rs-ink-2: #c7c7cc;
+  --rs-ink-3: #98989d;
+  --rs-ink-4: #8e8e93;
+  --rs-ink-inverse: #1d1d1f;
+
+  --rs-line: #2f2f32;
+  --rs-line-2: #3a3a3c;
+  --rs-line-strong: #48484a;
+
+  --rs-danger: #ff6961;
+  --rs-danger-container: rgb(255 69 58 / 0.16);
+  --rs-success: #30d158;
+  --rs-success-container: rgb(48 209 88 / 0.16);
+  --rs-warning: #ffb340;
+  --rs-warning-container: rgb(255 159 10 / 0.16);
+
+  --rs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --rs-shadow-2: 0 2px 6px -1px rgb(0 0 0 / 0.46);
+  --rs-shadow-3: 0 8px 24px -8px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+  --rs-shadow-4: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.5);
+  --rs-highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
+
+  --rs-state-hover: rgb(245 245 247 / 0.06);
+  --rs-state-press: rgb(245 245 247 / 0.1);
+}
+
+/* The system preference applies only while the reader has not chosen explicitly. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+
+    --rs-accent: #0a84ff;
+    --rs-accent-hover: #3d9dff;
+    --rs-accent-press: #6cb4ff;
+    --rs-accent-container: rgb(10 132 255 / 0.18);
+    --rs-on-accent-container: #a8d0ff;
+    --rs-accent-soft: rgb(10 132 255 / 0.16);
+    --rs-accent-ring: rgb(10 132 255 / 0.4);
+
+    --rs-ground: #000000;
+    --rs-surface: #1c1c1e;
+    --rs-surface-2: #232326;
+    --rs-surface-3: #2c2c2e;
+    --rs-surface-4: #3a3a3c;
+
+    --rs-glass: rgb(28 28 30 / 0.76);
+    --rs-glass-strong: rgb(28 28 30 / 0.9);
+
+    --rs-ink: #f5f5f7;
+    --rs-ink-2: #c7c7cc;
+    --rs-ink-3: #98989d;
+    --rs-ink-4: #8e8e93;
+    --rs-ink-inverse: #1d1d1f;
+
+    --rs-line: #2f2f32;
+    --rs-line-2: #3a3a3c;
+    --rs-line-strong: #48484a;
+
+    --rs-danger: #ff6961;
+    --rs-danger-container: rgb(255 69 58 / 0.16);
+    --rs-success: #30d158;
+    --rs-success-container: rgb(48 209 88 / 0.16);
+    --rs-warning: #ffb340;
+    --rs-warning-container: rgb(255 159 10 / 0.16);
+
+    --rs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --rs-shadow-2: 0 2px 6px -1px rgb(0 0 0 / 0.46);
+    --rs-shadow-3: 0 8px 24px -8px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+    --rs-shadow-4: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.5);
+    --rs-highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
+
+    --rs-state-hover: rgb(245 245 247 / 0.06);
+    --rs-state-press: rgb(245 245 247 / 0.1);
+  }
+}

@@ -1,0 +1,116 @@
+// Package auth holds the credential primitives: password hashing, one-time tokens and sessions.
+//
+// Everything is stored as a SHA-256 hash. A one-time token prints once (to the log or into an
+// email) and is never recoverable from the database, so a leaked database does not hand over
+// living credentials.
+package auth
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base32"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+)
+
+// ErrInvalidToken covers expired, used and unknown tokens alike: the caller only needs to know the
+// attempt failed.
+var ErrInvalidToken = errors.New("token is invalid or expired")
+
+// ErrBadPassword is returned when the stored hash does not match.
+var ErrBadPassword = errors.New("password does not match")
+
+// bcryptCost is 12: about 250ms on a modern core, high enough to make offline guessing expensive
+// without a visible login delay beyond the first request.
+const bcryptCost = 12
+
+// tokenEncoding is Crockford-free base32 without padding. The token is read off a log line and
+// pasted into a form, so the alphabet avoids characters that are easy to confuse when retyped.
+var tokenEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
+
+// HashPassword returns a bcrypt hash.
+func HashPassword(plain string) (string, error) {
+	if len(plain) < 8 {
+		return "", fmt.Errorf("password must be at least 8 characters")
+	}
+	if len(plain) > 200 {
+		return "", fmt.Errorf("password must be at most 200 characters")
+	}
+	digest, err := bcrypt.GenerateFromPassword([]byte(plain), bcryptCost)
+	if err != nil {
+		return "", fmt.Errorf("hash password: %w", err)
+	}
+	return string(digest), nil
+}
+
+// CheckPassword compares a plaintext password with a stored hash.
+//
+// An empty hash means the account has no password yet (the account created on first boot), and
+// the comparison fails rather than accepting anything.
+func CheckPassword(storedHash, plain string) error {
+	if storedHash == "" {
+		return ErrBadPassword
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(storedHash), []byte(plain)); err != nil {
+		if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
+			return ErrBadPassword
+		}
+		return fmt.Errorf("compare password: %w", err)
+	}
+	return nil
+}
+
+// NewToken mints a one-time token and returns it together with the hash to store.
+//
+// 20 random bytes become 32 base32 characters, grouped in fours for legibility; the caller shows
+// the plaintext once and keeps only the hash.
+func NewToken() (plain string, hash string, err error) {
+	raw := make([]byte, 20)
+	if _, err := rand.Read(raw); err != nil {
+		return "", "", fmt.Errorf("read random: %w", err)
+	}
+	encoded := tokenEncoding.EncodeToString(raw)
+
+	var grouped strings.Builder
+	for i, r := range encoded {
+		if i > 0 && i%4 == 0 {
+			grouped.WriteByte('-')
+		}
+		grouped.WriteRune(r)
+	}
+	plain = grouped.String()
+	return plain, HashToken(plain), nil
+}
+
+// HashToken normalises and hashes a token so `abcd efgh` and `ABCD-EFGH` match the same row.
+func HashToken(plain string) string {
+	normalised := strings.ToUpper(strings.NewReplacer("-", "", " ", "").Replace(plain))
+	sum := sha256.Sum256([]byte(normalised))
+	return hex.EncodeToString(sum[:])
+}
+
+// SameHash compares two hex digests in constant time.
+func SameHash(a, b string) bool {
+	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+}
+
+// SessionTTL reports how long a new session lasts.
+func SessionTTL(days int) time.Duration {
+	return time.Duration(days) * 24 * time.Hour
+}
+
+// NewSessionToken mints the opaque value stored in the cookie.
+func NewSessionToken() (plain string, hash string, err error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", "", fmt.Errorf("read random: %w", err)
+	}
+	plain = hex.EncodeToString(raw)
+	return plain, HashToken(plain), nil
+}

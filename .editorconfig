@@ -1,0 +1,33 @@
+# Editor configuration.
+#
+# The project mixes Go, TypeScript and CSS. Each has a conventional style that the toolchain does not
+# enforce on its own, and a contributor's editor otherwise decides by file extension. This file states
+# the convention once so a diff never contains a whitespace change.
+#
+# Line endings are LF everywhere except the Windows scripts: `*.ps1` is stored with CRLF so a Windows
+# user can run it after a fresh clone without a conversion step.
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# Go is formatted by gofmt with tabs. Declaring it here keeps an editor from converting them.
+[*.go]
+indent_style = tab
+indent_size = 4
+
+[*.{ps1,cmd,bat}]
+end_of_line = crlf
+
+# Markdown keeps trailing spaces: two of them are a hard line break.
+[*.md]
+trim_trailing_whitespace = false
+
+[Makefile]
+indent_style = tab

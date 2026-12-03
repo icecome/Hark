@@ -1,0 +1,2099 @@
+/*
+ * Riven — application styles.
+ *
+ * One stylesheet, organised the way the interface is: shell, rail, list, reader, controls, overlays.
+ * Every value comes from tokens.css; nothing here invents a colour or a radius.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* The document itself never scrolls.
+ *
+ * The shell is a fixed-height grid and each column owns its own scroll area, so any scrollbar on the
+ * window is a bug — but `height: 100%` alone only says how tall the boxes are, not that they may not
+ * overflow. One element pushing a pixel past the viewport edge (a focus ring, a row at the bottom of
+ * the list, a fixed layer) was enough to make the browser add a window scrollbar after a click.
+ * Locking the root means the document can never produce one, whatever the columns do inside.
+ */
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+html {
+  overscroll-behavior: none;
+}
+
+body {
+  margin: 0;
+  background-color: var(--rs-ground);
+  color: var(--rs-ink);
+  font-family: var(--rs-font-ui);
+  font-size: var(--rs-text-15);
+  line-height: var(--rs-leading-normal);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+a {
+  color: var(--rs-accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+::selection {
+  background: var(--rs-accent-soft);
+}
+
+:focus-visible {
+  outline: 2px solid var(--rs-accent);
+  outline-offset: 2px;
+  border-radius: var(--rs-radius-sm);
+}
+
+/* ---------------------------------------------------------------- scroll areas
+ *
+ * The native bar is hidden everywhere and replaced by a thumb drawn from tokens. A native bar
+ * cannot be themed across platforms — macOS overlays it, Windows reserves 17px of layout, Firefox
+ * ignores most of the styling — and the reserved width made the columns disagree about padding.
+ */
+.scroll-area {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.scroll-view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.scroll-view::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* The rail is the hit area for the thumb; the thumb itself is what the eye sees. It stays faint
+ * until the pointer enters the area or the content is scrolling, so a column of text has no visible
+ * furniture at rest. */
+.scroll-rail {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  bottom: 4px;
+  width: 10px;
+  border-radius: var(--rs-radius-pill);
+}
+
+.scroll-thumb {
+  position: absolute;
+  inset: 0 3px auto 3px;
+  height: 40px;
+  border-radius: var(--rs-radius-pill);
+  background-color: var(--rs-line-strong);
+  opacity: 0;
+  transition: opacity var(--rs-dur-2) var(--rs-ease-out);
+}
+
+.scroll-thumb[data-visible="false"] {
+  display: none;
+}
+
+.scroll-area:hover .scroll-thumb,
+.scroll-area[data-scrolling="true"] .scroll-thumb,
+.scroll-thumb:active {
+  opacity: 0.75;
+}
+
+.scroll-area:hover .scroll-thumb:hover {
+  opacity: 1;
+  background-color: var(--rs-ink-4);
+}
+
+/* While dragging the thumb the pointer must not select the article text it passes over. */
+body.is-scroll-dragging {
+  user-select: none;
+}
+
+/* ---------------------------------------------------------------- shell */
+
+/* Five tracks, not three: each column is followed by a draggable divider. The divider column is
+ * `auto` so the 9px hit area costs nothing when it is not being used. The row track is pinned to the
+ * viewport height, because `height: 100%` on a grid inside an overflow-hidden body still resolves
+ * against the content box and lets a stray child push the grid taller. */
+.app {
+  display: grid;
+  grid-template-columns:
+    var(--rs-sidebar-w) auto
+    var(--rs-list-w) auto
+    minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  background-color: var(--rs-ground);
+}
+
+/* Each column is its own surface. Apple separates panes with a hairline and a tone step, not with
+ * gaps and drop shadows, so the columns read as one window. */
+.rail,
+.pane,
+.reader {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--rs-surface);
+}
+
+.rail {
+  background-color: var(--rs-surface-2);
+}
+
+/* ---------------------------------------------------------------- column dividers
+ *
+ * The visible seam is a hairline drawn inside a wider transparent handle. The handle has to be
+ * this wide to be hittable; the line is what the eye reads as the border, so removing the old
+ * border-right from the columns leaves the layout looking unchanged until the pointer arrives.
+ */
+.col-divider {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  width: 9px;
+  margin: 0 -4px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.col-divider-line {
+  width: 1px;
+  height: 100%;
+  background-color: var(--rs-line);
+  transition: background-color var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.col-divider:hover .col-divider-line,
+.col-divider:focus-visible .col-divider-line {
+  width: 2px;
+  background-color: var(--rs-accent);
+}
+
+/* While dragging, the pointer must not turn into a text caret over the columns it passes. */
+body.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+body.is-resizing * {
+  cursor: col-resize;
+}
+
+/* ---------------------------------------------------------------- rail */
+
+.rail-head {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  height: var(--rs-header-h);
+  padding: 0 var(--rs-space-3) 0 var(--rs-space-4);
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  min-width: 0;
+  flex: 1;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--rs-radius-sm);
+  background: linear-gradient(160deg, var(--rs-accent-hover), var(--rs-accent));
+  color: var(--rs-on-accent);
+  flex-shrink: 0;
+  box-shadow: var(--rs-shadow-1);
+}
+
+.brand-name {
+  font-size: var(--rs-text-15);
+  font-weight: 600;
+  letter-spacing: var(--rs-tracking-heading);
+  white-space: nowrap;
+}
+
+/* Search sits directly under the brand, above the view row: it filters everything below it. */
+.rail-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin: 0 var(--rs-space-2) var(--rs-space-3);
+}
+
+.rail-search-icon {
+  position: absolute;
+  left: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--rs-ink-4);
+  pointer-events: none;
+}
+
+.rail-search input {
+  width: 100%;
+  height: 30px;
+  padding: 0 26px 0 30px;
+  border: 1px solid transparent;
+  border-radius: var(--rs-radius-sm);
+  background-color: var(--rs-surface-3);
+  font-size: var(--rs-text-12);
+  outline: none;
+  transition:
+    border-color var(--rs-dur-1) var(--rs-ease-out),
+    background-color var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.rail-search input::placeholder {
+  color: var(--rs-ink-4);
+}
+
+.rail-search input:focus {
+  background-color: var(--rs-surface);
+  border-color: var(--rs-accent);
+  box-shadow: 0 0 0 3px var(--rs-accent-ring);
+}
+
+.rail-search-clear {
+  position: absolute;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--rs-radius-pill);
+  color: var(--rs-ink-4);
+}
+
+.rail-search-clear:hover {
+  background-color: var(--rs-surface-4);
+  color: var(--rs-ink);
+}
+
+/* The view row: six glyphs on one line, flat on the sidebar.
+ *
+ * No tray behind them. A filled container turned the row into a segmented control, which reads as
+ * "pick an option" rather than "change what the timeline shows"; sitting directly on the rail's own
+ * surface puts it in the same visual family as the subscription rows below it. Selection is carried
+ * by colour, weight and a small marker under the glyph, so it stays legible without a plate. */
+.view-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--rs-space-1);
+  margin: 0 var(--rs-space-1) var(--rs-space-4);
+}
+
+.view-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: var(--rs-space-2) 0 6px;
+  border-radius: var(--rs-radius-sm);
+  color: var(--rs-ink-4);
+  transition:
+    color var(--rs-dur-1) var(--rs-ease-out),
+    background-color var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.view-btn-label {
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.view-btn:hover {
+  color: var(--rs-ink-2);
+  background-color: var(--rs-surface-3);
+}
+
+.view-btn[aria-selected="true"] {
+  color: var(--rs-accent);
+  background-color: transparent;
+}
+
+.view-btn[aria-selected="true"] .view-btn-label {
+  font-weight: 650;
+}
+
+.rail-body {
+  flex: 1;
+  min-height: 0;
+}
+
+/* The padding belongs to the scrolling content, not to the box: padding on the box would let the
+ * thumb sit outside the column's own gutter. */
+.rail-body .scroll-view {
+  padding: 0 var(--rs-space-2) var(--rs-space-4);
+}
+
+/* A feed's own icon. Fixed box so a 16px favicon and a 512px logo occupy the same slot. */
+.feed-mark {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--rs-radius-xs);
+  object-fit: cover;
+  flex-shrink: 0;
+  background-color: var(--rs-surface-3);
+}
+
+.feed-mark-text {
+  font-size: 9px;
+  font-weight: 650;
+  color: var(--rs-ink-3);
+  text-transform: uppercase;
+}
+
+.nav-group + .nav-group {
+  margin-top: var(--rs-space-4);
+}
+
+.nav-label {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-1);
+  padding: var(--rs-space-1) var(--rs-space-2);
+  font-size: var(--rs-text-11);
+  font-weight: 600;
+  letter-spacing: var(--rs-tracking-caps);
+  text-transform: uppercase;
+  color: var(--rs-ink-4);
+}
+
+.nav-label button {
+  margin-left: auto;
+  color: var(--rs-ink-4);
+  opacity: 0;
+  transition: opacity var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.nav-group:hover .nav-label button {
+  opacity: 1;
+}
+
+.nav-label button:hover {
+  color: var(--rs-ink);
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  width: 100%;
+  height: 30px;
+  padding: 0 var(--rs-space-2);
+  border-radius: var(--rs-radius-sm);
+  font-size: var(--rs-text-13);
+  color: var(--rs-ink-2);
+  text-align: left;
+  transition: background-color var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.nav-item:hover {
+  background-color: var(--rs-state-hover);
+  color: var(--rs-ink);
+}
+
+.nav-item[aria-current="true"] {
+  background-color: var(--rs-surface-4);
+  color: var(--rs-ink);
+  font-weight: 550;
+}
+
+.nav-item .nav-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--rs-ink-3);
+}
+
+.nav-item[aria-current="true"] .nav-icon {
+  color: var(--rs-accent);
+}
+
+.nav-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-count {
+  flex-shrink: 0;
+  font-size: var(--rs-text-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--rs-ink-4);
+}
+
+.nav-item[aria-current="true"] .nav-count {
+  color: var(--rs-ink-2);
+}
+
+.nav-warn {
+  flex-shrink: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--rs-radius-pill);
+  background-color: var(--rs-warning);
+}
+
+/* A state a feed carries beyond its name: private, or kept out of the timeline. Drawn as a glyph
+ * rather than a coloured dot so it can be told apart from the fetch-error dot beside it. */
+.nav-flag {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--rs-ink-4);
+}
+
+/* A folder row is two controls side by side: the caret folds, the label selects. */
+.nav-row {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  border-radius: var(--rs-radius-sm);
+  transition: background-color var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.nav-row:hover {
+  background-color: var(--rs-state-hover);
+}
+
+.nav-row[aria-current="true"] {
+  background-color: var(--rs-surface-4);
+}
+
+.nav-caret-btn {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 100%;
+  margin-left: var(--rs-space-1);
+  flex-shrink: 0;
+  border-radius: var(--rs-radius-xs);
+  color: var(--rs-ink-4);
+  transition: color var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.nav-caret-btn:hover {
+  color: var(--rs-ink);
+}
+
+.nav-caret-btn svg {
+  transition: transform var(--rs-dur-2) var(--rs-ease-out);
+}
+
+.nav-caret-btn[data-open="true"] svg {
+  transform: rotate(90deg);
+}
+
+.nav-row-label {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding-right: var(--rs-space-2);
+  font-size: var(--rs-text-13);
+  color: var(--rs-ink-2);
+  text-align: left;
+}
+
+.nav-row:hover .nav-row-label {
+  color: var(--rs-ink);
+}
+
+.nav-row[aria-current="true"] .nav-row-label {
+  color: var(--rs-ink);
+  font-weight: 550;
+}
+
+.nav-item.is-child {
+  padding-left: calc(var(--rs-space-2) + 26px);
+}
+
+/* A site group nested inside a folder is indented one step further than the folder's feeds. */
+.nav-row.is-child {
+  padding-left: 26px;
+}
+
+.rail-foot {
+  flex-shrink: 0;
+  padding: var(--rs-space-2);
+  border-top: 1px solid var(--rs-line);
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  width: 100%;
+  padding: var(--rs-space-2);
+  border-radius: var(--rs-radius-md);
+  text-align: left;
+  transition: background-color var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.account:hover {
+  background-color: var(--rs-state-hover);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: var(--rs-radius-pill);
+  background-color: var(--rs-accent-container);
+  color: var(--rs-on-accent-container);
+  font-size: var(--rs-text-12);
+  font-weight: 600;
+}
+
+.account-name {
+  min-width: 0;
+  flex: 1;
+  font-size: var(--rs-text-12);
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account > svg {
+  flex-shrink: 0;
+  color: var(--rs-ink-4);
+}
+
+/* ---------------------------------------------------------------- pane head */
+
+.pane-head {
+  flex-shrink: 0;
+  padding: var(--rs-space-2) var(--rs-space-3) var(--rs-space-2);
+  border-bottom: 1px solid var(--rs-line);
+}
+
+.pane-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  height: 36px;
+  padding: 0 var(--rs-space-1);
+}
+
+.pane-title {
+  min-width: 0;
+  flex: 1;
+  font-size: var(--rs-text-17);
+  font-weight: 650;
+  letter-spacing: var(--rs-tracking-heading);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pane-sub {
+  flex-shrink: 0;
+  font-size: var(--rs-text-11);
+  color: var(--rs-ink-4);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- entry list */
+
+.entry-list {
+  flex: 1;
+  min-height: 0;
+}
+
+.entry-list .scroll-view {
+  padding: 0 var(--rs-space-2) var(--rs-space-4);
+}
+
+/* A row is a container holding one button that fills it, so anywhere in the row is clickable. */
+.entry {
+  position: relative;
+  border-radius: var(--rs-radius-md);
+  transition: background-color var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.entry + .entry {
+  margin-top: 2px;
+}
+
+.entry:hover {
+  background-color: var(--rs-surface-2);
+}
+
+.entry[data-active="true"] {
+  background-color: var(--rs-accent-container);
+}
+
+/* A row is a fixed-height band, not a box that grows with its text.
+ *
+ * With variable heights, a one-line headline sat next to a two-line one and the column read as a
+ * ragged stack. The bands are now allocated instead of measured: a short source line, a headline
+ * that takes only the lines it needs, and a summary that absorbs all the remaining space. Putting
+ * the slack in the summary rather than between the two is what removes the gap under the headline —
+ * before, the headline band stretched and pushed the summary to the bottom of the row.
+ */
+.entry-open {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-3);
+  width: 100%;
+  height: var(--rs-row-h);
+  padding: var(--rs-space-2) var(--rs-space-3) var(--rs-space-2) var(--rs-space-5);
+  text-align: left;
+  border-radius: inherit;
+}
+
+/* The unread marker is a dot in the left gutter, which is how Apple Mail and NetNewsWire both
+ * do it: it survives a two-line title and never pushes the text. */
+.entry-dot {
+  position: absolute;
+  left: 11px;
+  top: 18px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--rs-radius-pill);
+  background-color: var(--rs-accent);
+}
+
+.entry[data-read="true"] .entry-dot {
+  background-color: transparent;
+}
+
+/* The text column: source line, headline, then a summary that fills the rest.
+ *
+ * The headline row is `auto` so a one-line title does not reserve a second line's worth of space;
+ * the summary row is the flexible one. That single change is what closes the gap the fixed-height
+ * version had between the headline and the text under it. */
+.entry-main {
+  display: grid;
+  grid-template-rows: 16px auto minmax(0, 1fr);
+  row-gap: 3px;
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+}
+
+/* The source line is a single band of fixed height, so nothing inside it may wrap. The feed name
+ * takes the truncation; the time keeps its own width, because "4 小时前" split across two lines
+ * would spill out of the band and over the headline below it. */
+.entry-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: var(--rs-text-12);
+  color: var(--rs-ink-4);
+}
+
+.entry-meta > span:last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* A feed's own icon in the row.
+ *
+ * Sized against the text rather than against the rail: about a line and a half of the source line,
+ * which is what makes the mark read as the article's origin instead of as a bullet. It sits in its
+ * own column, so a three-line headline stays aligned to the same left edge as the first line. */
+.entry-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--rs-radius-sm);
+  object-fit: cover;
+  flex-shrink: 0;
+  background-color: var(--rs-surface-3);
+}
+
+.entry-mark-text {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--rs-ink-3);
+  text-transform: uppercase;
+}
+
+.entry-feed {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--rs-ink-3);
+}
+
+.entry-sep {
+  flex-shrink: 0;
+}
+
+.entry-title {
+  display: -webkit-box;
+  margin: 0;
+  font-size: var(--rs-text-14);
+  font-weight: 600;
+  line-height: var(--rs-leading-snug);
+  letter-spacing: var(--rs-tracking-body);
+  color: var(--rs-ink);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.entry[data-read="true"] .entry-title {
+  color: var(--rs-ink-2);
+  font-weight: 500;
+}
+
+/* The summary fills whatever the headline left behind: three lines under a one-line headline, two
+ * under a two-line one. `line-clamp` still caps it, so a long summary truncates instead of pushing
+ * the row taller. */
+.entry-summary {
+  display: -webkit-box;
+  margin: 0;
+  font-size: var(--rs-text-13);
+  line-height: var(--rs-leading-normal);
+  color: var(--rs-ink-3);
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* The article's own picture, shown only when the article has one.
+ *
+ * A fixed box rather than a scaled image: feeds ship everything from 16:9 to 1:1, and letting each
+ * one decide its own height makes a list of forty rows look like a mosaic. `object-fit: cover`
+ * fills the box without distorting the picture. */
+.entry-thumb {
+  width: 84px;
+  height: 62px;
+  flex-shrink: 0;
+  border-radius: var(--rs-radius-sm);
+  object-fit: cover;
+  background-color: var(--rs-surface-3);
+}
+
+/* ---------------------------------------------------------------- reader */
+
+.reader-head {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-1);
+  height: var(--rs-header-h);
+  padding: 0 var(--rs-space-3);
+  border-bottom: 1px solid var(--rs-line);
+  flex-shrink: 0;
+  background-color: var(--rs-glass);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+.reader-head .head-title {
+  min-width: 0;
+  flex: 1;
+  font-size: var(--rs-text-12);
+  color: var(--rs-ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.article {
+  max-width: var(--rs-reader-max);
+  margin: 0 auto;
+  padding: var(--rs-space-10) var(--rs-space-8) 96px;
+}
+
+.article-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  font-size: var(--rs-text-12);
+  color: var(--rs-ink-4);
+}
+
+.article-title {
+  margin: var(--rs-space-3) 0 0;
+  font-family: var(--rs-font-read);
+  font-size: var(--rs-text-34);
+  font-weight: 600;
+  line-height: var(--rs-leading-tight);
+  letter-spacing: var(--rs-tracking-title);
+  color: var(--rs-ink);
+  text-wrap: balance;
+}
+
+.article-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rs-space-2);
+  margin-top: var(--rs-space-3);
+  padding-bottom: var(--rs-space-5);
+  border-bottom: 1px solid var(--rs-line);
+  font-size: var(--rs-text-12);
+  color: var(--rs-ink-3);
+}
+
+.article-byline .sep {
+  color: var(--rs-line-strong);
+}
+
+.article-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-1);
+  margin-left: auto;
+}
+
+.article-body {
+  margin-top: var(--rs-space-6);
+  font-family: var(--rs-font-read);
+  font-size: var(--rs-text-17);
+  line-height: var(--rs-leading-read);
+  letter-spacing: var(--rs-tracking-body);
+  color: var(--rs-ink);
+  overflow-wrap: break-word;
+}
+
+.reader[data-type="sans"] .article-body,
+.reader[data-type="sans"] .article-title {
+  font-family: var(--rs-font-ui);
+}
+
+.reader[data-size="s"] .article-body {
+  font-size: var(--rs-text-15);
+}
+
+.reader[data-size="l"] .article-body {
+  font-size: var(--rs-text-20);
+}
+
+/* Publisher HTML. Kept deliberately close to a document: images full-bleed to the measure, tables
+ * scroll instead of pushing the column, and long links wrap. */
+.article-body > :first-child {
+  margin-top: 0;
+}
+
+.article-body p,
+.article-body ul,
+.article-body ol,
+.article-body blockquote,
+.article-body pre,
+.article-body figure {
+  margin: 0 0 1.1em;
+}
+
+.article-body h1,
+.article-body h2,
+.article-body h3,
+.article-body h4 {
+  margin: 1.7em 0 0.6em;
+  font-family: var(--rs-font-ui);
+  font-weight: 650;
+  line-height: var(--rs-leading-snug);
+  letter-spacing: var(--rs-tracking-heading);
+}
+
+.article-body h1 {
+  font-size: 1.5em;
+}
+
+.article-body h2 {
+  font-size: 1.28em;
+}
+
+.article-body h3 {
+  font-size: 1.12em;
+}
+
+.article-body h4 {
+  font-size: 1em;
+}
+
+.article-body a {
+  color: var(--rs-accent);
+  text-decoration: underline;
+  text-decoration-color: var(--rs-accent-ring);
+  text-underline-offset: 2px;
+}
+
+.article-body img,
+.article-body video,
+.article-body iframe {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--rs-radius-md);
+  display: block;
+  margin: 1.2em auto;
+}
+
+.article-body figure {
+  margin: 1.4em 0;
+}
+
+.article-body figcaption {
+  margin-top: var(--rs-space-2);
+  font-family: var(--rs-font-ui);
+  font-size: var(--rs-text-12);
+  color: var(--rs-ink-4);
+  text-align: center;
+}
+
+.article-body blockquote {
+  margin-left: 0;
+  padding: var(--rs-space-1) 0 var(--rs-space-1) var(--rs-space-4);
+  border-left: 2px solid var(--rs-accent);
+  color: var(--rs-ink-2);
+  font-style: italic;
+}
+
+/* Horizontal overflow inside an article — a wide code block or a table — keeps a native bar,
+ * because a horizontal thumb inside flowing prose is not worth the machinery. It is themed to the
+ * same tokens as the drawn bars so it does not appear as a grey system widget in the middle of a
+ * page. */
+.article-body pre,
+.article-body table {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rs-line-strong) transparent;
+}
+
+.article-body pre::-webkit-scrollbar,
+.article-body table::-webkit-scrollbar {
+  height: 8px;
+}
+
+.article-body pre::-webkit-scrollbar-thumb,
+.article-body table::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: var(--rs-radius-pill);
+  background-color: var(--rs-line-strong);
+  background-clip: content-box;
+}
+
+.article-body pre::-webkit-scrollbar-track,
+.article-body table::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.article-body pre {
+  padding: var(--rs-space-3) var(--rs-space-4);
+  border-radius: var(--rs-radius-md);
+  background-color: var(--rs-surface-2);
+  overflow-x: auto;
+  font-family: var(--rs-font-mono);
+  font-size: 0.82em;
+  line-height: 1.6;
+}
+
+.article-body code {
+  font-family: var(--rs-font-mono);
+  font-size: 0.86em;
+  padding: 1px 4px;
+  border-radius: var(--rs-radius-xs);
+  background-color: var(--rs-surface-3);
+}
+
+.article-body pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.article-body hr {
+  border: 0;
+  border-top: 1px solid var(--rs-line);
+  margin: 2em 0;
+}
+
+.article-body table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-family: var(--rs-font-ui);
+  font-size: var(--rs-text-13);
+}
+
+.article-body th,
+.article-body td {
+  padding: var(--rs-space-2) var(--rs-space-3);
+  border: 1px solid var(--rs-line);
+  text-align: left;
+}
+
+.article-body th {
+  background-color: var(--rs-surface-2);
+  font-weight: 600;
+}
+
+.article-body ul,
+.article-body ol {
+  padding-left: 1.3em;
+}
+
+.article-body li {
+  margin-bottom: 0.4em;
+}
+
+/* The end of an article: where the reader decides whether to continue. */
+.article-foot {
+  margin-top: var(--rs-space-10);
+  padding-top: var(--rs-space-5);
+  border-top: 1px solid var(--rs-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rs-space-2);
+}
+
+/* ---------------------------------------------------------------- controls */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rs-space-1);
+  height: var(--rs-control-h);
+  padding: 0 var(--rs-space-3);
+  border-radius: var(--rs-radius-sm);
+  border: 1px solid var(--rs-line-2);
+  background-color: var(--rs-surface);
+  color: var(--rs-ink);
+  font-size: var(--rs-text-13);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color var(--rs-dur-1) var(--rs-ease-out),
+    border-color var(--rs-dur-1) var(--rs-ease-out),
+    opacity var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.btn:hover {
+  background-color: var(--rs-surface-2);
+}
+
+.btn:active {
+  background-color: var(--rs-surface-3);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn-primary {
+  background-color: var(--rs-accent);
+  border-color: var(--rs-accent);
+  color: var(--rs-on-accent);
+}
+
+.btn-primary:hover {
+  background-color: var(--rs-accent-hover);
+  border-color: var(--rs-accent-hover);
+}
+
+.btn-primary:active {
+  background-color: var(--rs-accent-press);
+}
+
+.btn-quiet {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--rs-ink-2);
+}
+
+.btn-quiet:hover {
+  background-color: var(--rs-state-hover);
+  color: var(--rs-ink);
+}
+
+.btn-danger {
+  border-color: transparent;
+  color: var(--rs-danger);
+}
+
+.btn-danger:hover {
+  background-color: var(--rs-danger-container);
+}
+
+.btn-sm {
+  height: 26px;
+  padding: 0 var(--rs-space-2);
+  font-size: var(--rs-text-12);
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--rs-radius-sm);
+  color: var(--rs-ink-3);
+  transition:
+    background-color var(--rs-dur-1) var(--rs-ease-out),
+    color var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.icon-btn:hover {
+  background-color: var(--rs-state-hover);
+  color: var(--rs-ink);
+}
+
+.icon-btn[data-on="true"] {
+  color: var(--rs-warning);
+}
+
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rs-space-1);
+}
+
+.field > label {
+  font-size: var(--rs-text-12);
+  font-weight: 550;
+  color: var(--rs-ink-2);
+}
+
+.input,
+.select {
+  width: 100%;
+  height: 34px;
+  padding: 0 var(--rs-space-2);
+  border: 1px solid var(--rs-line-2);
+  border-radius: var(--rs-radius-sm);
+  background-color: var(--rs-surface);
+  font-size: var(--rs-text-13);
+  outline: none;
+  transition:
+    border-color var(--rs-dur-1) var(--rs-ease-out),
+    box-shadow var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.input:focus,
+.select:focus {
+  border-color: var(--rs-accent);
+  box-shadow: 0 0 0 3px var(--rs-accent-ring);
+}
+
+.input::placeholder {
+  color: var(--rs-ink-4);
+}
+
+textarea.input {
+  height: auto;
+  padding: var(--rs-space-2);
+  resize: vertical;
+  line-height: var(--rs-leading-snug);
+}
+
+.hint {
+  font-size: var(--rs-text-11);
+  color: var(--rs-ink-4);
+}
+
+.error-text {
+  font-size: var(--rs-text-12);
+  color: var(--rs-danger);
+}
+
+/* ---------------------------------------------------------------- context menu
+ *
+ * One panel per level, portalled to the body so a menu opened at the bottom of a long list is not
+ * clipped by the column's scroll area. The surface is the same white as a sheet, one radius down,
+ * and the only strong element is the shortcut chip: the labels are what the reader scans.
+ */
+
+.ctx-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 224px;
+  max-width: 320px;
+  padding: 5px;
+  border: 1px solid var(--rs-line);
+  border-radius: var(--rs-radius-lg);
+  background-color: var(--rs-surface);
+  box-shadow: var(--rs-shadow-3);
+  animation: ctx-in var(--rs-dur-1) var(--rs-ease-out);
+  transform-origin: top left;
+}
+
+@keyframes ctx-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.ctx-item {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  width: 100%;
+  height: 32px;
+  padding: 0 var(--rs-space-2);
+  border-radius: var(--rs-radius-sm);
+  font-size: var(--rs-text-13);
+  color: var(--rs-ink);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ctx-item[data-active="true"] {
+  background-color: var(--rs-surface-3);
+}
+
+.ctx-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ctx-item[data-danger="true"] {
+  color: var(--rs-danger);
+}
+
+.ctx-icon {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  flex-shrink: 0;
+  color: var(--rs-ink-3);
+}
+
+.ctx-item[data-danger="true"] .ctx-icon {
+  color: var(--rs-danger);
+}
+
+.ctx-icon-gap {
+  display: block;
+  width: 18px;
+}
+
+.ctx-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ctx-check {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--rs-accent);
+}
+
+.ctx-key {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: var(--rs-radius-xs);
+  background-color: var(--rs-surface-3);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--rs-ink-3);
+}
+
+.ctx-chevron {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--rs-ink-4);
+}
+
+.ctx-sep {
+  height: 1px;
+  margin: 5px var(--rs-space-2);
+  background-color: var(--rs-line);
+}
+
+/* ---------------------------------------------------------------- overlays */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: flex-end;
+  background-color: rgb(0 0 0 / 0.28);
+  animation: fade-in var(--rs-dur-2) var(--rs-ease-out);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  height: 100%;
+  background-color: var(--rs-surface);
+  border-left: 1px solid var(--rs-line);
+  box-shadow: var(--rs-shadow-4);
+  animation: slide-in var(--rs-dur-3) var(--rs-ease-out);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  height: var(--rs-header-h);
+  padding: 0 var(--rs-space-3) 0 var(--rs-space-5);
+  border-bottom: 1px solid var(--rs-line);
+  flex-shrink: 0;
+}
+
+.sheet-head h2 {
+  margin: 0;
+  flex: 1;
+  font-size: var(--rs-text-17);
+  font-weight: 650;
+  letter-spacing: var(--rs-tracking-heading);
+}
+
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--rs-space-5);
+}
+
+/* A dialog, not a side sheet: the same card the sheet uses, centred and sized to its content. */
+.overlay-center {
+  justify-content: center;
+  align-items: center;
+  padding: var(--rs-space-6);
+}
+
+.sheet-card {
+  width: min(420px, 100%);
+  height: auto;
+  border: 1px solid var(--rs-line);
+  border-radius: var(--rs-radius-lg);
+  box-shadow: var(--rs-shadow-4);
+  animation: dialog-in var(--rs-dur-2) var(--rs-ease-spring);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.prompt-actions {
+  display: flex;
+  gap: var(--rs-space-2);
+  margin-top: var(--rs-space-5);
+}
+
+/* ---------------------------------------------------------------- settings modal
+ *
+ * A large centred window over a dimmed reader, the shape Folo and Outlook both use: wide enough
+ * for a two-column layout (section rail plus pane) but still visibly a layer over the reading
+ * screen, so it reads as "adjust something, then come back" rather than a separate destination.
+ * The reader stays mounted underneath, so closing returns to the same article and scroll position.
+ */
+
+.settings-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--rs-space-6);
+  background-color: rgb(0 0 0 / 0.36);
+  animation: fade-in var(--rs-dur-2) var(--rs-ease-out);
+}
+
+/* No backdrop-filter here. A full-viewport blur has to re-sample the entire reader on every frame
+ * of the opening animation, which is what made the window stutter in; a plain dim is a single
+ * composite and reads almost the same at this opacity. */
+.settings {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(1040px, 100%);
+  height: min(720px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--rs-line);
+  border-radius: var(--rs-radius-xl);
+  background-color: var(--rs-surface);
+  box-shadow: var(--rs-shadow-4);
+  animation: modal-in var(--rs-dur-2) var(--rs-ease-out);
+}
+
+.settings-head {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  height: var(--rs-header-h);
+  padding: 0 var(--rs-space-3);
+  border-bottom: 1px solid var(--rs-line);
+  background-color: var(--rs-surface);
+  flex-shrink: 0;
+}
+
+.settings-head h1 {
+  margin: 0;
+  flex: 1;
+  font-size: var(--rs-text-15);
+  font-weight: 650;
+  letter-spacing: var(--rs-tracking-heading);
+}
+
+.settings-body {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.settings-nav {
+  min-height: 0;
+  border-right: 1px solid var(--rs-line);
+  background-color: var(--rs-surface-2);
+}
+
+.settings-nav .scroll-view {
+  padding: var(--rs-space-3) var(--rs-space-2);
+}
+
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  width: 100%;
+  height: 32px;
+  padding: 0 var(--rs-space-2);
+  border-radius: var(--rs-radius-sm);
+  font-size: var(--rs-text-13);
+  color: var(--rs-ink-2);
+  text-align: left;
+  transition: background-color var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.settings-nav-item:hover {
+  background-color: var(--rs-state-hover);
+  color: var(--rs-ink);
+}
+
+.settings-nav-item[aria-current="page"] {
+  background-color: var(--rs-surface);
+  color: var(--rs-ink);
+  font-weight: 550;
+  box-shadow: var(--rs-shadow-1);
+}
+
+.settings-nav-item svg {
+  flex-shrink: 0;
+  color: var(--rs-ink-3);
+}
+
+.settings-nav-item[aria-current="page"] svg {
+  color: var(--rs-accent);
+}
+
+.settings-main {
+  min-height: 0;
+}
+
+.settings-main .scroll-view {
+  padding: var(--rs-space-6) var(--rs-space-8) 72px;
+}
+
+.settings-content {
+  max-width: 720px;
+  margin: 0 auto;
+  /* Each pane fades in on switch. It is a transform and an opacity on one small subtree, so the
+   * cost is a single composite — cheap enough to run on every tab click. */
+  animation: pane-in var(--rs-dur-2) var(--rs-ease-out);
+}
+
+.settings-pane-title {
+  margin: 0;
+  font-size: var(--rs-text-24);
+  font-weight: 650;
+  letter-spacing: var(--rs-tracking-title);
+}
+
+.settings-pane-desc {
+  margin: var(--rs-space-1) 0 var(--rs-space-6);
+  font-size: var(--rs-text-13);
+  color: var(--rs-ink-3);
+  line-height: var(--rs-leading-snug);
+}
+
+/* A switch, not a checkbox: the setting is applied immediately, so the control that describes
+ * "on or off right now" fits better than one that describes "include this on submit". */
+.switch {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: var(--rs-radius-pill);
+  background-color: var(--rs-surface-4);
+  transition: background-color var(--rs-dur-2) var(--rs-ease-out);
+}
+
+.switch[aria-checked="true"] {
+  background-color: var(--rs-accent);
+}
+
+.switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--rs-radius-pill);
+  background-color: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.24);
+  transition: transform var(--rs-dur-2) var(--rs-ease-out);
+}
+
+.switch[aria-checked="true"] .switch-knob {
+  transform: translateX(16px);
+}
+
+.switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* A keycap, for the shortcut list. */
+.kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--rs-line-2);
+  border-bottom-width: 2px;
+  border-radius: var(--rs-radius-xs);
+  background-color: var(--rs-surface-2);
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-text-11);
+  color: var(--rs-ink-2);
+}
+
+/* A folder group inside the subscription pane: a caption, then its feeds. */
+.feed-group + .feed-group {
+  margin-top: var(--rs-space-5);
+}
+
+.feed-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  padding: 0 var(--rs-space-1) var(--rs-space-2);
+}
+
+.feed-group-name {
+  font-size: var(--rs-text-12);
+  font-weight: 600;
+  color: var(--rs-ink-2);
+  letter-spacing: var(--rs-tracking-body);
+}
+
+.feed-group-count {
+  font-size: var(--rs-text-11);
+  color: var(--rs-ink-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.feed-group-head .feed-actions {
+  margin-left: auto;
+}
+
+.section + .section {
+  margin-top: var(--rs-space-8);
+}
+
+.section-title {
+  margin: 0 0 var(--rs-space-1);
+  font-size: var(--rs-text-13);
+  font-weight: 650;
+  letter-spacing: var(--rs-tracking-heading);
+}
+
+.section-desc {
+  margin: 0 0 var(--rs-space-3);
+  font-size: var(--rs-text-12);
+  color: var(--rs-ink-3);
+  line-height: var(--rs-leading-snug);
+}
+
+.card {
+  border: 1px solid var(--rs-line);
+  border-radius: var(--rs-radius-lg);
+  background-color: var(--rs-surface);
+  overflow: hidden;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-3);
+  padding: var(--rs-space-3) var(--rs-space-4);
+}
+
+.row-between + .row-between {
+  border-top: 1px solid var(--rs-line);
+}
+
+.row-between .row-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.row-title {
+  font-size: var(--rs-text-13);
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-sub {
+  font-size: var(--rs-text-11);
+  color: var(--rs-ink-4);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-row {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-3);
+  padding: var(--rs-space-2) var(--rs-space-4);
+}
+
+.feed-row + .feed-row {
+  border-top: 1px solid var(--rs-line);
+}
+
+.feed-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--rs-radius-xs);
+  object-fit: cover;
+  background-color: var(--rs-surface-3);
+  flex-shrink: 0;
+}
+
+.feed-initial {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--rs-radius-xs);
+  background-color: var(--rs-surface-3);
+  color: var(--rs-ink-3);
+  font-size: var(--rs-text-11);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.feed-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.feed-row:hover .feed-actions,
+.feed-actions:focus-within {
+  opacity: 1;
+}
+
+.choice-row {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--rs-radius-sm);
+  background-color: var(--rs-surface-2);
+}
+
+.choice-row button {
+  height: 26px;
+  padding: 0 var(--rs-space-2);
+  border-radius: var(--rs-radius-xs);
+  font-size: var(--rs-text-12);
+  color: var(--rs-ink-3);
+}
+
+.choice-row button[aria-pressed="true"] {
+  background-color: var(--rs-surface);
+  color: var(--rs-ink);
+  font-weight: 550;
+  box-shadow: var(--rs-shadow-1);
+}
+
+/* ---------------------------------------------------------------- states */
+
+.center-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rs-space-3);
+  height: 100%;
+  padding: var(--rs-space-8);
+  text-align: center;
+  color: var(--rs-ink-4);
+}
+
+.center-state .state-title {
+  font-size: var(--rs-text-15);
+  font-weight: 600;
+  color: var(--rs-ink-2);
+}
+
+.center-state .state-body {
+  max-width: 320px;
+  font-size: var(--rs-text-12);
+  line-height: var(--rs-leading-snug);
+}
+
+.center-state .state-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--rs-radius-lg);
+  background-color: var(--rs-surface-2);
+  color: var(--rs-ink-4);
+}
+
+.skeleton {
+  border-radius: var(--rs-radius-xs);
+  background: linear-gradient(
+    90deg,
+    var(--rs-surface-2) 0%,
+    var(--rs-surface-3) 50%,
+    var(--rs-surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+.toast-stack {
+  position: fixed;
+  left: 50%;
+  bottom: var(--rs-space-6);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rs-space-2);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  max-width: 460px;
+  padding: var(--rs-space-2) var(--rs-space-4);
+  border-radius: var(--rs-radius-pill);
+  background-color: var(--rs-ink);
+  color: var(--rs-ink-inverse);
+  font-size: var(--rs-text-12);
+  box-shadow: var(--rs-shadow-3);
+  animation: toast-in var(--rs-dur-3) var(--rs-ease-spring);
+}
+
+.toast[data-kind="error"] {
+  background-color: var(--rs-danger);
+  color: #fff;
+}
+
+/* ---------------------------------------------------------------- sign in */
+
+.signin {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: var(--rs-space-6);
+  background:
+    radial-gradient(900px 500px at 50% -10%, var(--rs-accent-soft), transparent 70%),
+    var(--rs-ground);
+}
+
+.signin-card {
+  width: min(360px, 100%);
+  padding: var(--rs-space-8);
+  border: 1px solid var(--rs-line);
+  border-radius: var(--rs-radius-2xl);
+  background-color: var(--rs-surface);
+  box-shadow: var(--rs-shadow-3);
+}
+
+.signin-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  margin-bottom: var(--rs-space-1);
+}
+
+.signin-title {
+  margin: 0;
+  font-size: var(--rs-text-24);
+  font-weight: 650;
+  letter-spacing: var(--rs-tracking-title);
+}
+
+.signin-desc {
+  margin: var(--rs-space-1) 0 var(--rs-space-6);
+  font-size: var(--rs-text-13);
+  color: var(--rs-ink-3);
+  line-height: var(--rs-leading-snug);
+}
+
+.signin-card form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rs-space-3);
+}
+
+.signin-card .btn-primary {
+  height: 38px;
+  margin-top: var(--rs-space-2);
+  border-radius: var(--rs-radius-md);
+  font-size: var(--rs-text-15);
+}
+
+/* ---------------------------------------------------------------- motion */
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+/* Translate and fade only. A scale would force the browser to re-rasterise every glyph in the
+ * dialog on each frame of the animation, which is what made opening it feel heavy. */
+@keyframes modal-in {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+
+/* A pane swap is a 4px lift plus a fade, short enough to feel like the content settled rather than
+ * like a page transition. */
+@keyframes pane-in {
+  from {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* ---------------------------------------------------------------- responsive
+ *
+ * Two breakpoints, each removing a whole column rather than shrinking three:
+ *
+ *   < 1024px   the rail becomes a drawer; the list and the reader stay side by side
+ *   < 860px    the reader and the list take turns; the app tracks which one is showing
+ *
+ * Between 1024 and 1180 the columns narrow instead of collapsing: 1125px is what a 1280px laptop
+ * reports once the browser chrome is subtracted, and turning the sidebar into a drawer there would
+ * hide the subscriptions on a screen with room for them.
+ */
+
+@media (max-width: 1180px) and (min-width: 1025px) {
+  /* No column override here any more: the widths are user-controlled variables, and a fixed
+   * template at this breakpoint would silently ignore the dividers. The resize effect already
+   * pulls the columns in when the window is this narrow. */
+  .article {
+    padding: var(--rs-space-8) var(--rs-space-6) 96px;
+  }
+
+  .article-title {
+    font-size: var(--rs-text-28);
+  }
+}
+
+@media (max-width: 1024px) {
+  .app {
+    grid-template-columns: var(--rs-list-w) auto minmax(0, 1fr);
+  }
+
+  /* One divider, between the list and the article: the rail is a drawer here, so there is no
+   * boundary to drag. */
+  .col-divider[data-column="sidebar"] {
+    display: none;
+  }
+
+  .rail {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    width: var(--rs-sidebar-w);
+    border-right: 1px solid var(--rs-line);
+    transform: translateX(-100%);
+    transition: transform var(--rs-dur-3) var(--rs-ease-out);
+    box-shadow: var(--rs-shadow-4);
+  }
+
+  .app[data-rail="open"] .rail {
+    transform: none;
+  }
+
+  .rail-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background-color: rgb(0 0 0 / 0.24);
+  }
+
+  .rail-toggle {
+    display: grid;
+  }
+}
+
+@media (min-width: 1025px) {
+  .rail-toggle,
+  .rail-scrim {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Below this width the columns take turns, so there is no seam left to drag. */
+  .col-divider {
+    display: none;
+  }
+
+  .app[data-view="reader"] .pane {
+    display: none;
+  }
+
+  .app[data-view="list"] .reader {
+    display: none;
+  }
+
+  .article {
+    padding: var(--rs-space-6) var(--rs-space-5) 72px;
+  }
+
+  .article-title {
+    font-size: var(--rs-text-24);
+  }
+
+  .reader-back {
+    display: grid;
+  }
+}
+
+@media (min-width: 861px) {
+  .reader-back {
+    display: none;
+  }
+}
