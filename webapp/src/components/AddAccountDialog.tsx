@@ -1,6 +1,7 @@
 import { useState } from "react"
 
 import { addAccount, friendlyError } from "../api"
+import { useFocusTrap } from "../hooks/useFocusTrap"
 import { IconX } from "./icons"
 
 /**
@@ -26,6 +27,7 @@ export function AddAccountDialog({
   const [switchAfterAdd, setSwitchAfterAdd] = useState(false)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const panelRef = useFocusTrap<HTMLDivElement>()
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -55,10 +57,12 @@ export function AddAccountDialog({
   return (
     <div className="overlay overlay-center" onClick={onClose}>
       <div
+        ref={panelRef}
         className="sheet sheet-card"
         role="dialog"
         aria-modal="true"
         aria-label="添加账号"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="sheet-head">
@@ -69,7 +73,7 @@ export function AddAccountDialog({
         </div>
 
         <form className="sheet-body" onSubmit={submit}>
-          <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--rs-ink-3)", lineHeight: 1.6 }}>
+          <p className="prose-note">
             添加后这个账号会保存在当前浏览器里，随时可以切换过去。账号本身和数据不受影响。
           </p>
 

@@ -1,6 +1,7 @@
 import { useState } from "react"
 
 import { friendlyError, subscribe } from "../api"
+import { useFocusTrap } from "../hooks/useFocusTrap"
 import { useToast } from "./Toast"
 import { IconPlus, IconRss, IconX } from "./icons"
 
@@ -24,6 +25,7 @@ export function AddFeedSheet({ categories, onClose, onAdded }: AddFeedSheetProps
   const [category, setCategory] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const panelRef = useFocusTrap<HTMLDivElement>()
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -51,11 +53,14 @@ export function AddFeedSheet({ categories, onClose, onAdded }: AddFeedSheetProps
   return (
     <div className="overlay" onClick={onClose}>
       <div
+        ref={panelRef}
         className="sheet"
         style={{ width: "min(480px, 100%)" }}
         onClick={(event) => event.stopPropagation()}
         role="dialog"
+        aria-modal="true"
         aria-label="添加订阅"
+        tabIndex={-1}
       >
         <div className="sheet-head">
           <h2>添加订阅</h2>

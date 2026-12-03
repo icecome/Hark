@@ -202,16 +202,18 @@ body.is-scroll-dragging {
   background-color: var(--rs-surface);
 }
 
-/* The rail is glass over the ground. `saturate(180%) blur(30px)` is Apple's material recipe; the
- * rail's own fill is 78% opaque, so it tints whatever passes beneath without letting a headline
- * show through a 13px label.
+/* The rail is glass over the ground. The saturate/blur pair is Apple's material recipe, expressed
+ * as `--rs-rail-filter` because the right saturation is not the same in both schemes: on a light
+ * ground the rail reads neutral, on a near-black one the same value turns its fill's few units of
+ * blue into a visible cast. The rail's own fill is mostly opaque, so it tints whatever passes
+ * beneath without letting a headline show through a 13px label.
  *
  * No backdrop-filter in the drawer breakpoint below 1025px: there the rail is the topmost layer over
  * a scrim, so there is nothing behind it to blur and the filter would only cost a composite. */
 .rail {
   background-color: var(--rs-rail-bg);
-  backdrop-filter: saturate(180%) blur(30px);
-  -webkit-backdrop-filter: saturate(180%) blur(30px);
+  backdrop-filter: var(--rs-rail-filter);
+  -webkit-backdrop-filter: var(--rs-rail-filter);
 }
 
 /* ---------------------------------------------------------------- column dividers
@@ -401,20 +403,45 @@ body.is-resizing * {
   box-shadow: 0 0 0 3px var(--rs-accent-ring);
 }
 
+/* The clear button is a visual 18px disc inside a 26px hit box.
+ *
+ * 18px was both the box and the target, which is below the 24px floor WCAG 2.2 (2.5.8) sets for a
+ * pointer target, and it sits inside a 28px field, so a larger painted disc would have crowded the
+ * glyph beside it. The pseudo-element carries the extra reach instead: the disc stays the size the
+ * field needs, the touch area meets the floor, and nothing in the layout moves.
+ *
+ * `right` is reduced by the same amount the box grew, so the disc's optical edge stays 4px from the
+ * field's edge. */
 .rail-search-clear {
   position: absolute;
-  right: 4px;
+  right: -1px;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 26px;
+  height: 26px;
   border-radius: var(--rs-radius-pill);
   color: var(--rs-ink-4);
 }
 
+.rail-search-clear::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: inherit;
+  background-color: transparent;
+}
+
+.rail-search-clear > svg {
+  position: relative;
+}
+
 .rail-search-clear:hover {
-  background-color: var(--rs-row-active);
+  background-color: transparent;
   color: var(--rs-ink);
+}
+
+.rail-search-clear:hover::after {
+  background-color: var(--rs-row-active);
 }
 
 /* The view row: icon-only glyphs on one line, flat on the rail.
@@ -483,7 +510,7 @@ body.is-resizing * {
   color: var(--rs-ink);
 }
 
-.view-btn[aria-selected="true"] {
+.view-btn[aria-pressed="true"] {
   color: var(--rs-accent);
 }
 
@@ -603,6 +630,16 @@ body.is-resizing * {
 
 .nav-group:hover .nav-label button {
   opacity: 1;
+}
+
+/* A device with no hover never fires the rule above, so the button would stay invisible and
+ * unreachable forever. Where the pointer cannot hover, the affordance is simply always on: it costs
+ * one glyph in the caption band, which is cheaper than an action that cannot be found. The same
+ * `hover: hover` gate is used for the feed rows' action strip, so the two behave alike. */
+@media (hover: none) {
+  .nav-label button {
+    opacity: 1;
+  }
 }
 
 .nav-label button:hover {
@@ -1572,8 +1609,11 @@ body.is-resizing * {
   background-color: var(--rs-danger-container);
 }
 
+/* 28px, the same height as a full button: 26px sat between the 4px grid and the pointer floor, and
+ * a small button is still a button the thumb has to hit. The type and padding stay one step down,
+ * which is what actually makes it small. */
 .btn-sm {
-  height: 26px;
+  height: 28px;
   padding: 0 var(--rs-space-2);
   font-size: var(--rs-text-12);
 }
@@ -1582,8 +1622,17 @@ body.is-resizing * {
  *
  * The press scale is the one motion on this element. 0.94 of 26px is a 1.5px shrink, which is the
  * smallest movement that still registers under a click and the largest that does not shift the row
- * around it. Transform only, so it composites off the main thread. */
+ * around it. Transform only, so it composites off the main thread.
+ *
+ * 26px is the painted plate, not the target. A pseudo-element expands the hit area to 32px without
+ * touching the layout: the toolbar's glyph rhythm is set by the plate, and every fix that grew the
+ * box instead pushed the row taller or the header's glyphs off their axis. The reach comes from
+ * `inset: -3px`, which centres the 32px target on the 26px plate.
+ *
+ * The plate itself is painted by `::before` so a hover fill still stops at the visual edge while the
+ * pointer is anywhere in the larger target. */
 .icon-btn {
+  position: relative;
   display: grid;
   place-items: center;
   width: var(--rs-icon-h);
@@ -1594,6 +1643,13 @@ body.is-resizing * {
     background-color var(--rs-dur-1) var(--rs-ease-out),
     color var(--rs-dur-1) var(--rs-ease-out),
     transform var(--rs-dur-1) var(--rs-ease-out);
+}
+
+.icon-btn::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: var(--rs-radius-sm);
 }
 
 .icon-btn:hover {
@@ -1836,6 +1892,23 @@ textarea.input {
   flex: 1;
   min-height: 0;
   padding: var(--rs-space-5);
+}
+
+/* The explanatory sentence at the top of a dialog: what this form will do, in one paragraph.
+ *
+ * Three dialogs needed the same paragraph and each had written it as an inline style, with a raw
+ * 13px and 1.6 outside the type scale. One class keeps them identical when the scale moves, which
+ * is the point of the token file. `:first-child`/`:last-child` drop the trailing margin so the
+ * paragraph never leaves a gap above the first field. */
+.prose-note {
+  margin: 0 0 var(--rs-space-4);
+  font-size: var(--rs-text-13);
+  line-height: var(--rs-leading-relaxed);
+  color: var(--rs-ink-3);
+}
+
+.prose-note:last-child {
+  margin-bottom: 0;
 }
 
 /* A dialog, not a side sheet: the same card the sheet uses, centred and sized to its content. */
@@ -2195,6 +2268,14 @@ textarea.input {
   opacity: 1;
 }
 
+/* Touch has no hover, so the strip would never appear. Keep it visible there, matching the
+ * grouping label's add button. */
+@media (hover: none) {
+  .feed-actions {
+    opacity: 1;
+  }
+}
+
 .choice-row {
   display: flex;
   gap: 2px;
@@ -2272,6 +2353,26 @@ textarea.input {
   );
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
+}
+
+/* The list skeleton borrows `.entry-open`'s grid so it inherits the real row's tracks and its
+ * `--rs-row-h` minimum. Only the two shapes that are not text need describing: the unread dot and
+ * the feed mark sit on the same axes as their painted counterparts. */
+.entry-open-skeleton {
+  pointer-events: none;
+}
+
+.skeleton-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 14px;
+  border-radius: var(--rs-radius-pill);
+}
+
+.skeleton-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--rs-radius-md);
 }
 
 .toast-stack {
@@ -2458,9 +2559,13 @@ textarea.input {
   /* The rail becomes a drawer: opaque, because it is now the topmost layer over a scrim and there
    * is nothing behind it worth sampling, so the material would cost a composite and buy nothing.
    *
-   * The view row gets its captions back here. A drawer is opened on purpose and read before it is
-   * used, and with the full width available a glyph with a word under it is what a navigation list
-   * is supposed to look like. */
+   * The rail drops its material and becomes an opaque drawer, because it is now the topmost layer
+   * over a scrim and there is nothing behind it worth sampling, so the blur would cost a composite
+   * and buy nothing.
+   *
+   * The view row keeps its icon-only form here. Restoring captions was tried and dropped: the
+   * drawer is the same 248px column, so a glyph plus a word under it wrapped the six cells onto a
+   * second line. The labels remain in the DOM as each button's accessible name. */
   .rail {
     position: fixed;
     inset: 0 auto 0 0;
@@ -2579,8 +2684,13 @@ textarea.input {
 
 /* The active account is marked by a 3px bar on its leading edge, not by a tinted row. The tint
  * (accent-soft, 10% of the ink) only reaches 1.1:1 against the rail, so on its own it did not say
- * "this is the account you are reading"; the bar does, and it is what every selected target in the
- * app uses. */
+ * "this is the account you are reading".
+ *
+ * This is the one place the app uses a leading bar. Rows elsewhere mark selection with the grey
+ * plate (`--rs-row-active`), and mixing the two in one window is the cost paid here on purpose: an
+ * account row is a radio in a list of logins rather than a place in the app, and a plate would put
+ * it in the same family as a navigation target. The two idioms are kept apart rather than unified -
+ * changing either one is a change to this decision, not a cleanup. */
 .account-row[data-active="true"] {
   background-color: transparent;
   cursor: default;

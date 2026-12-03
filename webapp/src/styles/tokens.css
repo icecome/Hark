@@ -71,6 +71,12 @@
    * it tints it. 78% opacity plus a 30px saturate/blur is the value the preview settles on — enough
    * to read as glass, opaque enough that 13px text keeps its contrast. */
   --rs-rail-bg: rgb(246 246 248 / 0.78);
+  /* The rail's material is a token, not a literal in `.rail`, because the right saturation depends
+   * on what is behind the glass. On a light ground 180% is Apple's recipe and reads as neutral
+   * grey. On a near-black ground the same value amplifies the few units of blue in the fill and the
+   * rail drifts visibly toward blue-violet next to the strictly neutral column beside it; the dark
+   * block below lowers it. */
+  --rs-rail-filter: saturate(180%) blur(30px);
   /* Liquid Glass: the chrome that content scrolls beneath. */
   --rs-glass: rgb(255 255 255 / 0.76);
   --rs-glass-strong: rgb(255 255 255 / 0.88);
@@ -84,10 +90,18 @@
   --rs-ink: #1d1d1f;
   --rs-ink-2: #48484a;
   --rs-ink-3: #5f5f64;
-  /* Only placeholders and disabled text; a visible label must use --rs-ink-3 or darker. #8e8e93 was
-   * 3.26:1 on white and 2.99:1 on the sidebar ground, under the 4.5:1 body-text floor; #7a7a7f is
-   * 4.27:1 on white, the largest step that still stays visibly quieter than --rs-ink-3. */
-  --rs-ink-4: #7a7a7f;
+  /* The quietest visible ink: placeholders, disabled text, and the caption band (timestamps, feed
+   * names in a row, counts, hints). Those are real text, so the floor is 4.5:1 on every surface a
+   * caption can land on, not only on white.
+   *
+   * The ramp is #1d1d1f -> #48484a -> #5f5f64 -> #68686d. #7a7a7f was the previous step and read
+   * 4.27 on white but only 3.92 on surface-2 and 3.50 on the ground, which failed exactly where
+   * captions live; #8e8e93 before that was 3.26. #68686d measures 5.54 / 5.09 / 4.70 / 4.29 across
+   * surface, surface-2, surface-3 and surface-4 - it clears the floor on the first three, and the
+   * only surface it misses is surface-4, which no caption sits on (that step is a disabled plate).
+   * It keeps a visible step below --rs-ink-3 (6.35 on white), so the hierarchy the ramp encodes is
+   * unchanged: each step is quieter than the one above it, none of them unreadable. */
+  --rs-ink-4: #68686d;
   --rs-ink-inverse: #ffffff;
 
   /* ---------------------------------------------------------------- lines
@@ -314,14 +328,23 @@
   --rs-surface-3: #2c2c2e;
   --rs-surface-4: #3a3a3c;
 
-  --rs-rail-bg: rgb(38 38 41 / 0.72);
+  /* The dark rail is the same neutral as the surface ramp, not a blue-tinted one: the previous
+   * rgb(38 38 41) carried two units of blue, and 180% saturation turned that into the visible cast.
+   * The fill is now level with #232326 (surface-2) and the saturation drops to 120%, which is enough
+   * to tint what scrolls under without shifting the hue. */
+  --rs-rail-bg: rgb(35 35 38 / 0.82);
+  --rs-rail-filter: saturate(120%) blur(30px);
+
   --rs-glass: rgb(28 28 30 / 0.76);
   --rs-glass-strong: rgb(28 28 30 / 0.9);
 
   --rs-ink: #f5f5f7;
   --rs-ink-2: #c7c7cc;
   --rs-ink-3: #a8a8ad;
-  --rs-ink-4: #8e8e93;
+  /* Same floor as the light ramp, measured against the dark surfaces: #8e8e93 read 3.48 on
+   * surface-4, #949499 reads 5.64 on surface and 3.76 on surface-4. It stays a step below
+   * --rs-ink-3 (7.19 on surface), so the dark ramp keeps the same order as the light one. */
+  --rs-ink-4: #949499;
   --rs-ink-inverse: #1d1d1f;
 
   --rs-row-hover: rgb(255 255 255 / 0.05);
@@ -377,14 +400,15 @@
     --rs-surface-3: #2c2c2e;
     --rs-surface-4: #3a3a3c;
 
-    --rs-rail-bg: rgb(38 38 41 / 0.72);
+    --rs-rail-bg: rgb(35 35 38 / 0.82);
+    --rs-rail-filter: saturate(120%) blur(30px);
     --rs-glass: rgb(28 28 30 / 0.76);
     --rs-glass-strong: rgb(28 28 30 / 0.9);
 
     --rs-ink: #f5f5f7;
     --rs-ink-2: #c7c7cc;
     --rs-ink-3: #a8a8ad;
-    --rs-ink-4: #8e8e93;
+    --rs-ink-4: #949499;
     --rs-ink-inverse: #1d1d1f;
 
     --rs-row-hover: rgb(255 255 255 / 0.05);

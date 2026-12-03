@@ -21,6 +21,7 @@ import {
   updateSubscription,
 } from "../api"
 import type { Appearance, ReadingFont, ReadingSize, ThemeMode } from "../hooks/useAppearance"
+import { useFocusTrap } from "../hooks/useFocusTrap"
 import { displayName, hostOf, initialOf } from "../lib/format"
 import { VIEWS } from "../lib/views"
 import { AccountsSection } from "./AccountsSection"
@@ -156,6 +157,7 @@ export function SettingsPage({
 }: SettingsPageProps) {
   const copy = SECTION_COPY[section]
   const mainRef = useRef<HTMLDivElement | null>(null)
+  const panelRef = useFocusTrap<HTMLDivElement>()
 
   // A pane is a page of its own: switching sections starts at the top rather than keeping the
   // previous pane's scroll offset.
@@ -175,10 +177,12 @@ export function SettingsPage({
   return (
     <div className="settings-scrim" onClick={onClose}>
       <div
+        ref={panelRef}
         className="settings"
         role="dialog"
         aria-modal="true"
         aria-label="设置"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="settings-head">

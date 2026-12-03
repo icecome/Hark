@@ -401,17 +401,6 @@
   --rv-state-focus: rgb(230 225 229 / 0.1);
   --rv-state-press: rgb(230 225 229 / 0.12);
 
-  --rv-tint-0: var(--md-neutral-12);
-  --rv-tint-1: linear-gradient(rgb(159 202 255 / 0.05), rgb(159 202 255 / 0.05)), var(--md-neutral-12);
-  --rv-tint-2: linear-gradient(rgb(159 202 255 / 0.08), rgb(159 202 255 / 0.08)), var(--md-neutral-12);
-  --rv-tint-3: linear-gradient(rgb(159 202 255 / 0.11), rgb(159 202 255 / 0.11)), var(--md-neutral-12);
-  --rv-tint-4: linear-gradient(rgb(159 202 255 / 0.12), rgb(159 202 255 / 0.12)), var(--md-neutral-12);
-  --rv-tint-5: linear-gradient(rgb(159 202 255 / 0.14), rgb(159 202 255 / 0.14)), var(--md-neutral-12);
-
-  --rv-state-hover: rgb(230 225 229 / 0.08);
-  --rv-state-focus: rgb(230 225 229 / 0.1);
-  --rv-state-press: rgb(230 225 229 / 0.12);
-
   --rv-elev-1:
     0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px rgb(0 0 0 / 0.36),
     inset 0 1px 0 rgb(255 255 255 / 0.06);

@@ -401,7 +401,7 @@ function ReloginDialog({
           </button>
         </div>
         <form className="sheet-body" onSubmit={submit}>
-          <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--rs-ink-3)", lineHeight: 1.6 }}>
+          <p className="prose-note">
             {entry.email} 的登录已过期，输入密码可以重新建立这个账号的登录。
           </p>
           <div className="field">

@@ -205,15 +205,30 @@ const EntryRow = memo(function EntryRow({
   )
 })
 
-/** Placeholder rows while the first page loads. Same shape as a real row, so nothing jumps. */
+/**
+ * Placeholder rows while the first page loads.
+ *
+ * The shape is the real row's, not an approximation: the same `--rs-row-h` minimum, the same three
+ * grid tracks (dot, mark, text) and the same 16px/auto/fill band rhythm inside the text column. The
+ * previous version drew three bare lines at 46px per row, so a five-row skeleton was 262px tall and
+ * the list grew to 560px the moment data arrived - the jump the skeleton exists to prevent.
+ *
+ * The bands carry the real text's line-heights so the shimmer sits where the glyphs will.
+ */
 function ListSkeleton() {
   return (
-    <div style={{ padding: "8px 12px", display: "grid", gap: 16 }}>
+    <div style={{ padding: "0 6px" }}>
       {[0, 1, 2, 3, 4].map((index) => (
-        <div key={index} style={{ display: "grid", gap: 6 }}>
-          <div className="skeleton" style={{ width: "38%", height: 10 }} />
-          <div className="skeleton" style={{ width: "92%", height: 13 }} />
-          <div className="skeleton" style={{ width: "70%", height: 11 }} />
+        <div key={index} className="entry" aria-hidden>
+          <div className="entry-open entry-open-skeleton">
+            <span className="skeleton skeleton-dot" />
+            <span className="skeleton skeleton-mark" />
+            <span className="entry-main">
+              <span className="skeleton" style={{ width: "38%", height: 10 }} />
+              <span className="skeleton" style={{ width: "92%", height: 15, marginTop: 2 }} />
+              <span className="skeleton" style={{ width: "70%", height: 12, marginTop: 4 }} />
+            </span>
+          </div>
         </div>
       ))}
     </div>

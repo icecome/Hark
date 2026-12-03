@@ -1,6 +1,7 @@
 import { useState } from "react"
 
 import { friendlyError } from "../api"
+import { useFocusTrap } from "../hooks/useFocusTrap"
 import { IconX } from "./icons"
 
 /** One dialog request: a rename field, a new-folder name, or a yes/no confirmation. */
@@ -28,6 +29,7 @@ export function PromptDialog({ state, onClose }: { state: PromptState; onClose: 
   const [value, setValue] = useState(state.initial ?? "")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const panelRef = useFocusTrap<HTMLDivElement>()
 
   const withField = state.label !== undefined
 
@@ -58,10 +60,12 @@ export function PromptDialog({ state, onClose }: { state: PromptState; onClose: 
   return (
     <div className="overlay overlay-center" onClick={onClose}>
       <div
+        ref={panelRef}
         className="sheet sheet-card"
         role="dialog"
         aria-modal="true"
         aria-label={state.title}
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="sheet-head">
@@ -72,11 +76,7 @@ export function PromptDialog({ state, onClose }: { state: PromptState; onClose: 
         </div>
 
         <form className="sheet-body" onSubmit={submit}>
-          {state.description && (
-            <p style={{ margin: withField ? "0 0 16px" : 0, fontSize: 13, color: "var(--rs-ink-3)", lineHeight: 1.6 }}>
-              {state.description}
-            </p>
-          )}
+          {state.description && <p className="prose-note">{state.description}</p>}
 
           {withField && (
             <div className="field">

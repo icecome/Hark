@@ -42,7 +42,8 @@ docs/
 │   ├── cli.md                二进制子命令与参数
 │   ├── scripts.md            scripts/ 下每个脚本的用途、用法、前置条件
 │   └── naming.md             命名约定：模块路径、环境变量、cookie、主题前缀
-├── design/                   图示类素材
+├── design/                   视觉规范与图示素材
+│   ├── tokens.md             设计 token 命名、对比度基线、组件状态矩阵
 │   ├── current-settings.png  设置页现状截图
 │   └── current-timeline.png  时间线现状截图
 ```
