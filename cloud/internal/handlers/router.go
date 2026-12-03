@@ -17,7 +17,7 @@ import (
 //
 // The layout is: API routes under the paths the client expects, the onboarding and admin pages in plain HTML,
 // and everything else falling through to the React shell.
-func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, admin *Admin, data *Data, status *Status, sub *Subscription, org *Organise, article *Article) *gin.Engine {
+func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, admin *Admin, data *Data, status *Status, sub *Subscription, org *Organise, article *Article, accounts *Accounts) *gin.Engine {
 	if !cfg.Debug {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -60,6 +60,22 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 	// the probe reported the API as unreachable, and the reader never reached the sign-in screen.
 	r.GET("/status/configs", status.Configs)
 	r.GET("/better-auth/get-providers", auther.GetProviders)
+
+	// ---------------------------------------------------------------- account switcher
+	//
+	// Outside RequireUser on purpose. Its rows are named by PublicID, which authenticates
+	// nothing, and the whole point of the list is to stay readable when the active login has
+	// lapsed: a reader whose session expired must still see the other accounts and switch to one.
+	// Every handler checks the entries it is given; none of them trusts the cookie alone.
+	accountsGroup := r.Group("/api/v1/accounts")
+	{
+		accountsGroup.GET("/current", accounts.Current)
+		accountsGroup.POST("/list", accounts.List)
+		accountsGroup.POST("/switch", accounts.Switch)
+		accountsGroup.POST("/add", accounts.Add)
+		accountsGroup.POST("/relogin", accounts.Relogin)
+		accountsGroup.DELETE("/:publicId", accounts.Remove)
+	}
 
 	// ---------------------------------------------------------------- onboarding pages
 	// Deliberately outside the setup gate, or the gate would redirect to itself.

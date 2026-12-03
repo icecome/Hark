@@ -87,6 +87,15 @@ func run() error {
 	}
 	st := store.New(db)
 
+	// Name the sessions written before the switcher column existed, or they stay invisible to it:
+	// the reader would look signed in with no entry in the list. Part of store.New's contract the
+	// moment the column landed, so it runs before anything reads a session.
+	if named, err := st.BackfillSessionPublicIDs(snowflake.NextID); err != nil {
+		log.Printf("warning: name legacy sessions: %v", err)
+	} else if named > 0 {
+		log.Printf("named %d legacy sessions", named)
+	}
+
 	// A restart is the natural moment to drop spent tokens and dead sessions.
 	if err := st.PurgeExpired(); err != nil {
 		log.Printf("warning: %v", err)
@@ -112,7 +121,9 @@ func run() error {
 	extractor := readability.NewExtractor(cfg.FetchTimeout, readability.NewCache(1000))
 	article := handlers.NewArticle(st, extractor)
 
-	router := handlers.Router(cfg, st, auther, setup, admin, data, status, sub, org, article)
+	accounts := handlers.NewAccounts(auther, cfg)
+
+	router := handlers.Router(cfg, st, auther, setup, admin, data, status, sub, org, article, accounts)
 
 	srv := &http.Server{
 		Addr:    cfg.Addr,

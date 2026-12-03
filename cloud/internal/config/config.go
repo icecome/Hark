@@ -36,6 +36,11 @@ type Config struct {
 	// SessionDays is how long a login cookie stays valid.
 	SessionDays int
 
+	// MaxAccounts is how many logins one account may hold at once, which is what the switcher
+	// counts. Each switch drops the row it replaced, so this bounds the rows a single account
+	// costs, not how often the reader may switch.
+	MaxAccounts int
+
 	// SetupTokenTTL is how long the first-run token stays usable.
 	SetupTokenTTL time.Duration
 
@@ -68,6 +73,7 @@ const (
 	defaultThemeDir        = "/theme"
 	defaultAppDir          = "/app"
 	defaultSessionDays     = 30
+	defaultMaxAccounts     = 8
 	defaultSetupTokenHours = 24
 	defaultFetchInterval   = 2 * time.Hour
 	defaultFetchTimeout    = 15 * time.Second
@@ -84,6 +90,7 @@ func Load() (*Config, error) {
 		ThemeDir:         env("RIVEN_THEME_DIR", defaultThemeDir),
 		AppDir:           env("RIVEN_APP_DIR", defaultAppDir),
 		SessionDays:      envInt("RIVEN_SESSION_DAYS", defaultSessionDays),
+		MaxAccounts:      envInt("RIVEN_MAX_ACCOUNTS", defaultMaxAccounts),
 		SetupTokenTTL:    time.Duration(envInt("RIVEN_SETUP_TOKEN_HOURS", defaultSetupTokenHours)) * time.Hour,
 		FetchInterval:    time.Duration(envInt("RIVEN_FETCH_INTERVAL_MINUTES", int(defaultFetchInterval.Minutes()))) * time.Minute,
 		FetchTimeout:     time.Duration(envInt("RIVEN_FETCH_TIMEOUT_SECONDS", int(defaultFetchTimeout.Seconds()))) * time.Second,
@@ -96,6 +103,9 @@ func Load() (*Config, error) {
 
 	if cfg.SessionDays < 1 {
 		return nil, fmt.Errorf("RIVEN_SESSION_DAYS must be at least 1, got %d", cfg.SessionDays)
+	}
+	if cfg.MaxAccounts < 1 {
+		return nil, fmt.Errorf("RIVEN_MAX_ACCOUNTS must be at least 1, got %d", cfg.MaxAccounts)
 	}
 	if cfg.FetchInterval < time.Minute {
 		return nil, fmt.Errorf("RIVEN_FETCH_INTERVAL_MINUTES must be at least 1, got %s", cfg.FetchInterval)

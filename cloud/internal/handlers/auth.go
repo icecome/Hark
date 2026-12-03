@@ -10,6 +10,7 @@ import (
 	"github.com/riven/riven/internal/auth"
 	"github.com/riven/riven/internal/middleware"
 	"github.com/riven/riven/internal/models"
+	"github.com/riven/riven/internal/snowflake"
 	"github.com/riven/riven/internal/store"
 )
 
@@ -222,14 +223,28 @@ func (h *Auth) UpdateProfile(c *gin.Context) {
 
 // issueSession mints a session row and sets the cookie.
 func (h *Auth) issueSession(c *gin.Context, user *models.User) {
-	plain, hash, err := auth.NewSessionToken()
+	publicID, err := h.applySession(c, user)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not create a session"})
 		return
 	}
-	if err := h.store.CreateSession(user.ID, hash, c.Request.UserAgent(), c.ClientIP(), h.sessionTTL); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not store the session"})
-		return
+	_ = publicID
+}
+
+// applySession mints a session, sets the cookie, and names the row.
+//
+// The public id comes back so callers that answer a switcher can hand it over: the browser's list
+// points at the row that was just replaced, and only this id tells it what to point at next.
+func (h *Auth) applySession(c *gin.Context, user *models.User) (string, error) {
+	plain, hash, err := auth.NewSessionToken()
+	if err != nil {
+		return "", err
+	}
+	publicID := snowflake.NextID()
+	if err := h.store.CreateSessionWithPublicID(
+		user.ID, hash, publicID, c.Request.UserAgent(), c.ClientIP(), h.sessionTTL,
+	); err != nil {
+		return "", err
 	}
 
 	c.SetSameSite(http.SameSiteLaxMode)
@@ -242,6 +257,7 @@ func (h *Auth) issueSession(c *gin.Context, user *models.User) {
 		h.secureCookies,
 		true, // HttpOnly: the client never needs to read it, and XSS should not be able to.
 	)
+	return publicID, nil
 }
 
 func (h *Auth) clearCookie(c *gin.Context) {
