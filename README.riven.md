@@ -2,7 +2,7 @@
 
 给 Folo 的 Web 界面接一个自带抓取能力的后端，Docker 部署，网页访问，无付费门禁。
 
-> 设计见 `../docs/PLAN-cloud-client.md`。
+> 设计见 `docs/PLAN-cloud-client.md`。
 > 当前进度：**M1～M4 完成**，69 项验收全绿。
 
 ## 它解决什么

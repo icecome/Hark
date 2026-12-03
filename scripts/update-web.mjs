@@ -16,7 +16,7 @@ import { cpSync, existsSync, rmSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")
-const REPO = join(ROOT, "..", "repo")
+const REPO = join(ROOT, "repo")
 const DESKTOP = join(REPO, "apps", "desktop")
 const OUT = join(DESKTOP, "out", "web")
 const DEST = join(ROOT, "web")

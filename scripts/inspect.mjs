@@ -23,7 +23,7 @@ import { createRequire } from "node:module"
 import { join } from "node:path"
 
 const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")
-const PLAYWRIGHT_HOME = process.env.PLAYWRIGHT_HOME || join(ROOT, "..", "repo")
+const PLAYWRIGHT_HOME = process.env.PLAYWRIGHT_HOME || join(ROOT, "repo")
 
 const require = createRequire(join(PLAYWRIGHT_HOME, "package.json"))
 let chromium

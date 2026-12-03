@@ -25,33 +25,31 @@ Folo 是**客户端 + 服务端**的架构。付费内容分成两半，只改�
 ## 1. 目录
 
 ```
-folo-pro/
-├── cloud/                自建服务端（Go），部署单位，与 Folo 无源码依赖
-│   ├── cmd/riven/        入口：首启建管理员、-health 探针、子命令
-│   ├── internal/         配置、库、鉴权、抓取、正文提取、HTTP 处理器
-│   ├── theme/            主题层（见第 8 节），构建后由服务注入到渲染层
-│   ├── webapp/           自建前端（React 19 + Vite），默认不启用
-│   ├── web/              Folo 渲染层构建产物（由 scripts/update-web.mjs 生成）
-│   ├── scripts/          构建、验证、主题注入脚本
-│   ├── Dockerfile        部署用镜像
-│   └── docker-compose.yml
-├── repo/                 Folo 源码（独立 git 仓库，分支 local-unlock）
-├── electron-runtime/     Electron 44.7.0（44.4.3 在本机启动即崩，见坑 1）
+folo-pro/                 仓库根，同时就是服务端的部署单位
+├── cmd/riven/            入口：首启建管理员、-health 探针、子命令
+├── internal/             配置、库、鉴权、抓取、正文提取、HTTP 处理器
+├── theme/                主题层（见第 8 节），构建后由服务注入到渲染层
+├── webapp/               自建前端（React 19 + Vite），默认不启用
+├── web/                  Folo 渲染层构建产物（由 scripts/update-web.mjs 生成）
+├── scripts/              构建、验证、主题注入脚本
+├── Dockerfile            部署用镜像
+├── docker-compose.yml
+├── go.mod
+├── README.riven.md       服务端部署文档
+├── repo/                 Folo 源码（独立 git 仓库，分支 local-unlock，不入版本控制）
+├── electron-runtime/     Electron 44.7.0（不入版本控制）
 ├── docs/
 │   ├── PLAN-cloud-client.md   云化改造设计文档
 │   └── design/                当前外观截图
-├── .scratch/             调试截图与探针产物（不入版本控制）
-├── _bak-20261126/        上游 pnpm-lock.yaml 原始副本（上游那份是坏的，见坑 2）
-├── _probe/cfg.json       官方 /status/configs 的实抓快照
 ├── .gitignore
 └── README.md
 ```
 
 `repo/` 是一个嵌套的 git 仓库，已由 `.gitignore` 排除：它的历史独立于本项目，而主题补丁全部放在
-`cloud/theme/`，不写入 `repo/`。桌面端源码里的改动（解锁付费面）仍然发生在 `repo/` 内，记录在那
+`theme/`，不写入 `repo/`。桌面端源码里的改动（解锁付费面）仍然发生在 `repo/` 内，记录在那
 个仓库自己的提交里。
 
-### cloud/ 的组成
+### 服务端的组成
 
 | 路径 | 作用 |
 |---|---|
@@ -72,7 +70,7 @@ folo-pro/
 | `apps/desktop/layer/renderer/src/lib/img-proxy.ts` | 图片代理不再按计划限制 |
 | `apps/desktop/layer/renderer/src/modules/ai-task/query.ts` | AI 任务上限按 Pro |
 | `apps/desktop/layer/renderer/src/modules/settings/tabs/ai/byok/ByokSection.tsx` | BYOK 视为当前计划包含 |
-| `apps/desktop/layer/renderer/src/styles/boardui-theme.css` | 渲染层主题变量（`--fo-*`），由 `cloud/theme/` 接管 |
+| `apps/desktop/layer/renderer/src/styles/boardui-theme.css` | 渲染层主题变量（`--fo-*`），由 `theme/` 接管 |
 
 ---
 
@@ -241,12 +239,12 @@ git checkout main          # 或上游分支名
 
 ## 8. 主题层
 
-外观改造全部落在 `cloud/theme/`，不改 Folo 组件。分四层，每层只做一件事。
+外观改造全部落在 `theme/`，不改 Folo 组件。分四层，每层只做一件事。
 
 ### 8.1 文件与职责
 
 ```
-cloud/theme/
+theme/
 ├── contracts.js    DOM 契约：所有选择器集中声明，带自检 Riven.check()
 ├── layout.js       列识别（只读契约）：三栏 -> 卡片
 ├── nav.js          选中行标记、品牌标记
@@ -299,7 +297,7 @@ Riven.check()   // 控制台执行，逐条报告是否解析成功
 ### 8.6 验证
 
 ```bash
-node cloud/scripts/verify.mjs        # 77 项结构检查
+node scripts/verify.mjs        # 77 项结构检查
 ```
 
 浏览器里另有两项手工确认：列宽（1680px 下 256/450/940）、契约自检全绿。
@@ -383,7 +381,7 @@ Tauri 2 的 WebView 直接跑现有渲染层（纯 Web 构建已经实测可跑�
 | 用户模型 | TTRSS 式：管理员 + 普通用户，无公开注册 |
 | 共享抓取 | `feeds`/`entries` 跨用户共享，抓取只遍历 feeds |
 | 认证 | 首次启动自动建 `admin@example.com`，只给一次性令牌，无默认密码 |
-| 主题 | `cloud/theme/` 独立目录，服务端注入，不改渲染层源码 |
+| 主题 | `theme/` 独立目录，服务端注入，不改渲染层源码 |
 | 数据库 | SQLite，一个文件，拷 `data/` 即备份 |
 
 **三个「减法」让工作量从 2 个月降到 25 天**（全部有源码证据）：
@@ -396,6 +394,6 @@ Tauri 2 的 WebView 直接跑现有渲染层（纯 Web 构建已经实测可跑�
 
 **进度**：M1～M4 完成（约 6300 行 Go，77 项端到端验收全绿 + 15 组单元测试）。已实现：认证、多用户、RSS/Atom/JSON Feed 抓取、条件请求、GUID 去重、指数退避、订阅 CRUD、已读/收藏、分组/列表、OPML 导入导出、全文提取、抓取状态页、独立主题包。
 
-**部署**：`cloud/` 是完整部署单元（前端产物已在内），`scp -r` 到服务器后 `docker compose up -d --build` 即可。
+**部署**：仓库根是完整部署单元（前端产物已在内），`scp -r` 到服务器后 `docker compose up -d --build` 即可。
 
-细节见 `docs/PLAN-cloud-client.md`（751 行方案）与 `cloud/README.md`。
+细节见 `docs/PLAN-cloud-client.md`（751 行方案）与 `README.riven.md`。
