@@ -24,14 +24,17 @@ import (
 // them as different things, so collapsing them into one concept would break the client's model.
 type Organise struct {
 	store *store.Store
+	// sched queues a manual poll. Without it the admin "refresh all" button only counted rows and
+	// reported a number nothing had acted on.
+	sched *fetch.Scheduler
 	// fetcher normalises a feed URL the same way a subscribe does, so the import can tell an
 	// already-followed feed from a new one even when the file spells the URL differently.
 	fetcher *fetch.Service
 }
 
 // NewOrganise wires the organising handlers.
-func NewOrganise(st *store.Store, fetcher *fetch.Service) *Organise {
-	return &Organise{store: st, fetcher: fetcher}
+func NewOrganise(st *store.Store, fetcher *fetch.Service, sched *fetch.Scheduler) *Organise {
+	return &Organise{store: st, fetcher: fetcher, sched: sched}
 }
 
 // ------------------------------------------------------------------ categories

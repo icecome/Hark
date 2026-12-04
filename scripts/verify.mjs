@@ -238,6 +238,9 @@ async function main() {
       // asserts on.
       HARK_THEME_DIR: join(ROOT, "theme"),
       HARK_FETCH_INTERVAL_MINUTES: "120",
+      // The fixtures listen on 127.0.0.1, which production refuses. This flag is the documented
+      // opt-out for exactly that case; the address rule itself is tested in internal/netguard.
+      HARK_ALLOW_PRIVATE_FETCH: "true",
     },
     stdio: ["ignore", "pipe", "pipe"],
   })

@@ -17,6 +17,8 @@ import (
 	"time"
 
 	readability "github.com/go-shiori/go-readability"
+
+	"github.com/hark/hark/internal/netguard"
 )
 
 // maxHTML caps the page download. Articles are rarely over a megabyte; 8 MB leaves room for image
@@ -33,14 +35,31 @@ var ErrNoContent = errors.New("no readable content on that page")
 // Extractor downloads and parses article pages.
 type Extractor struct {
 	client *http.Client
-	cache  *Cache
+	guard  netguard.Policy
 }
 
-// NewExtractor builds an extractor bounded by timeout.
-func NewExtractor(timeout time.Duration, cache *Cache) *Extractor {
+// NewExtractor builds an extractor that refuses loopback, private and link-local targets.
+func NewExtractor(timeout time.Duration) *Extractor {
+	return NewGuardedExtractor(timeout, netguard.Default())
+}
+
+// NewGuardedExtractor is NewExtractor with an explicit outbound address policy.
+//
+// Article URLs come from feeds, which come from users, so the address rule is not optional in
+// production. Tests pass netguard.AllowAll() because their fixtures listen on 127.0.0.1.
+func NewGuardedExtractor(timeout time.Duration, guard netguard.Policy) *Extractor {
 	return &Extractor{
-		client: &http.Client{Timeout: timeout},
-		cache:  cache,
+		guard: guard,
+		client: &http.Client{
+			Timeout:   timeout,
+			Transport: guard.Transport(),
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= 10 {
+					return errors.New("too many redirects")
+				}
+				return guard.CheckURL(req.URL.String())
+			},
+		},
 	}
 }
 

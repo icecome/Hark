@@ -107,7 +107,7 @@ func (h *Setup) Enrol(c *gin.Context) {
 	_ = h.store.InvalidateTokens(user.ID, models.PurposeSetup)
 
 	h.auther.issueSession(c, user)
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": NewSessionPayload(user)})
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": NewSessionPayload(user, h.auther.sessionTTL)})
 }
 
 // EnrolmentStatus answers GET /api/setup/status.

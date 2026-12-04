@@ -14,6 +14,13 @@ import (
 	"github.com/hark/hark/internal/store"
 )
 
+// Request body ceilings. A feed URL, a login form and a settings patch are all small; OPML is
+// the only payload that can legitimately be a file, and even then 4 MB is far past any real export.
+const (
+	maxRequestBody = 256 << 10
+	maxImportBody  = 4 << 20
+)
+
 // Router assembles every route.
 //
 // The layout is: API routes under the paths the client expects, the onboarding and admin pages in plain HTML,
@@ -44,6 +51,20 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 		c.Header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
 		c.Header("Pragma", "no-cache")
 		c.Header("Expires", "0")
+		c.Next()
+	})
+
+	// Cap every request body. The outbound side already limits what it reads; without this the
+	// inbound side is open, and a signed-out POST to /api/login can allocate as much memory as the
+	// client cares to send. OPML import is the one endpoint that legitimately carries a file.
+	r.Use(func(c *gin.Context) {
+		limit := int64(maxRequestBody)
+		if c.Request.URL.Path == "/subscriptions/import" {
+			limit = maxImportBody
+		}
+		if c.Request.Body != nil {
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
+		}
 		c.Next()
 	})
 
@@ -136,7 +157,9 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 	// constraints that force the theme layer to patch the DOM at runtime. Both surfaces read the
 	// same tables, so the two frontends can run side by side during the migration.
 	v1 := r.Group("/api/v1")
-	v1.Use(middleware.RequireUser())
+	// The same gate as the Folo surface. An account that has not finished onboarding still carries
+	// the placeholder address every scanner tries, so no data path may answer before it is renamed.
+	v1.Use(middleware.RequireUser(), middleware.SetupGate())
 	{
 		api := NewAPIServer(st.DB(), scheduler)
 
@@ -218,14 +241,6 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 	mountShell(r, cfg)
 
 	return r
-}
-
-// notImplemented says plainly that a hosted-only route is absent.
-func notImplemented(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{
-		"code":    1501,
-		"message": "This instance has no public registration; an administrator creates accounts",
-	})
 }
 
 // syncAbsent is what makes the client drop incremental sync.

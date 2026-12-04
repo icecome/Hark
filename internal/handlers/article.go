@@ -38,14 +38,16 @@ type ContentRequest struct {
 // The flow is: cached in the row -> extract -> store -> return. Storing means a busy article is
 // downloaded once, not once per open, and it survives a restart.
 func (h *Article) Content(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+
 	var req ContentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "entryId is required"})
 		return
 	}
 
-	var entry models.Entry
-	if err := h.store.DB().First(&entry, "id = ?", req.EntryID).Error; err != nil {
+	entry, ok := h.entryForUser(user.ID, req.EntryID)
+	if !ok {
 		c.JSON(http.StatusNotFound, gin.H{"code": 1404, "message": "No such entry"})
 		return
 	}
@@ -115,8 +117,8 @@ func (h *Article) EntryGet(c *gin.Context) {
 		return
 	}
 
-	var entry models.Entry
-	if err := h.store.DB().First(&entry, "id = ?", entryID).Error; err != nil {
+	entry, ok := h.entryForUser(user.ID, entryID)
+	if !ok {
 		// null, not an error object: the client reads a missing data value as "not found" and
 		// falls back to its cached copy, whereas a non-2xx response surfaces as a request failure.
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": nil})
@@ -156,8 +158,8 @@ func (h *Article) Entry(c *gin.Context) {
 		return
 	}
 
-	var entry models.Entry
-	if err := h.store.DB().First(&entry, "id = ?", req.EntryID).Error; err != nil {
+	entry, ok := h.entryForUser(user.ID, req.EntryID)
+	if !ok {
 		c.JSON(http.StatusNotFound, gin.H{"code": 1404, "message": "No such entry"})
 		return
 	}
@@ -181,4 +183,27 @@ func (h *Article) Entry(c *gin.Context) {
 		"feeds":   dto.Feeds,
 		"entries": dto.Entries,
 	}})
+}
+
+// entryForUser returns one entry only when the caller subscribes to its feed.
+//
+// Entries are shared across accounts — one fetch serves everyone — so a row existing says
+// nothing about whether this reader may see it. Without the join, any signed-in account could
+// read another account's private subscription by guessing an id, which is what the v1 contract
+// promises it cannot do.
+func (h *Article) entryForUser(userID, entryID string) (models.Entry, bool) {
+	if entryID == "" {
+		return models.Entry{}, false
+	}
+	var entry models.Entry
+	err := h.store.DB().
+		Table("entries").
+		Joins("JOIN subscriptions ON subscriptions.feed_id = entries.feed_id AND subscriptions.user_id = ?", userID).
+		Where("entries.id = ?", entryID).
+		Select("entries.*").
+		Scan(&entry).Error
+	if err != nil || entry.ID == "" {
+		return models.Entry{}, false
+	}
+	return entry, true
 }

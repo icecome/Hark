@@ -18,8 +18,9 @@ import (
 	"time"
 
 	"github.com/hark/hark/internal/feed"
-	"github.com/hark/hark/internal/snowflake"
 	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/netguard"
+	"github.com/hark/hark/internal/snowflake"
 )
 
 // maxBody caps a feed download. Some podcast feeds ship megabytes of show notes; 32 MB is far more
@@ -33,23 +34,25 @@ const userAgent = "Hark/1.0 (+https://github.com/hark/hark)"
 // Fetcher performs HTTP requests.
 type Fetcher struct {
 	client *http.Client
+	guard  netguard.Policy
 	// rsshub expands rsshub:// subscriptions. Empty means no expansion.
 	rsshub string
 }
 
-// NewFetcher builds a fetcher with sensible transport hygiene: keep-alive reuse, a bounded idle
-// pool and an overall timeout, since feeds are polled continuously and a leaked connection shows
-// up as an exhausted file descriptor hours later.
+// NewFetcher builds a fetcher that refuses loopback, private and link-local targets.
 func NewFetcher(timeout time.Duration, rsshubInstance string) *Fetcher {
-	transport := &http.Transport{
-		Proxy:               http.ProxyFromEnvironment,
-		MaxIdleConns:        64,
-		MaxIdleConnsPerHost: 4,
-		IdleConnTimeout:     90 * time.Second,
-		DisableCompression:  false,
-		ForceAttemptHTTP2:   true,
-	}
+	return NewGuardedFetcher(timeout, rsshubInstance, netguard.Default())
+}
+
+// NewGuardedFetcher is NewFetcher with an explicit outbound address policy.
+//
+// Every URL this fetcher dials starts from something a user typed, so the address rule is not
+// optional in production. Tests pass netguard.AllowAll() because their fixtures listen on
+// 127.0.0.1.
+func NewGuardedFetcher(timeout time.Duration, rsshubInstance string, guard netguard.Policy) *Fetcher {
+	transport := guard.Transport()
 	return &Fetcher{
+		guard: guard,
 		client: &http.Client{
 			Timeout:   timeout,
 			Transport: transport,
@@ -57,6 +60,11 @@ func NewFetcher(timeout time.Duration, rsshubInstance string) *Fetcher {
 				// Ten hops is ample for a redirect chain; beyond that it is a loop.
 				if len(via) >= 10 {
 					return errors.New("too many redirects")
+				}
+				// A public host may redirect to 169.254.169.254. The dial control catches that as
+				// well, but failing here gives the reader a sentence instead of a dial error.
+				if err := guard.CheckURL(req.URL.String()); err != nil {
+					return err
 				}
 				return nil
 			},

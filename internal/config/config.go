@@ -65,6 +65,12 @@ type Config struct {
 	// SecureCookies sets the Secure flag. Turn it on when served over HTTPS.
 	SecureCookies bool
 
+	// AllowPrivateFetch lets outbound fetches reach loopback, private and link-local addresses.
+	// Off by default: a subscription URL is user input, and without this rule any signed-in account
+	// can use the server to probe its own network. Turn it on when the feeds this instance follows
+	// live on the same host or LAN (a self-hosted RSSHub, an intranet wiki).
+	AllowPrivateFetch bool
+
 	// Debug logs one line per request.
 	Debug bool
 }
@@ -87,22 +93,23 @@ const (
 // Load reads the environment and validates it.
 func Load() (*Config, error) {
 	cfg := &Config{
-		Addr:             env("HARK_ADDR", defaultAddr),
-		DataDir:          env("HARK_DATA_DIR", defaultDataDir),
-		WebDir:           env("HARK_WEB_DIR", defaultWebDir),
-		ThemeDir:         env("HARK_THEME_DIR", defaultThemeDir),
-		AppDir:           env("HARK_APP_DIR", defaultAppDir),
-		SessionDays:      envInt("HARK_SESSION_DAYS", defaultSessionDays),
-		SetupTokenTTL:    time.Duration(envInt("HARK_SETUP_TOKEN_HOURS", defaultSetupTokenHours)) * time.Hour,
-		FetchInterval:    time.Duration(envInt("HARK_FETCH_INTERVAL_MINUTES", int(defaultFetchInterval.Minutes()))) * time.Minute,
-		FetchTimeout:     time.Duration(envInt("HARK_FETCH_TIMEOUT_SECONDS", int(defaultFetchTimeout.Seconds()))) * time.Second,
-		FetchConcurrency: envInt("HARK_FETCH_CONCURRENCY", defaultConcurrency),
-		IconFetchEnabled: envBool("HARK_ICON_FETCH_ENABLED", true),
-		IconRetryDays:    envInt("HARK_ICON_RETRY_DAYS", defaultIconRetryDays),
-		RSSHubInstance:   strings.TrimRight(env("HARK_RSSHUB", defaultRSSHub), "/"),
-		TrustedProxies:   envList("HARK_TRUSTED_PROXIES"),
-		SecureCookies:    envBool("HARK_SECURE_COOKIES", false),
-		Debug:            envBool("HARK_DEBUG", false),
+		Addr:              env("HARK_ADDR", defaultAddr),
+		DataDir:           env("HARK_DATA_DIR", defaultDataDir),
+		WebDir:            env("HARK_WEB_DIR", defaultWebDir),
+		ThemeDir:          env("HARK_THEME_DIR", defaultThemeDir),
+		AppDir:            env("HARK_APP_DIR", defaultAppDir),
+		SessionDays:       envInt("HARK_SESSION_DAYS", defaultSessionDays),
+		SetupTokenTTL:     time.Duration(envInt("HARK_SETUP_TOKEN_HOURS", defaultSetupTokenHours)) * time.Hour,
+		FetchInterval:     time.Duration(envInt("HARK_FETCH_INTERVAL_MINUTES", int(defaultFetchInterval.Minutes()))) * time.Minute,
+		FetchTimeout:      time.Duration(envInt("HARK_FETCH_TIMEOUT_SECONDS", int(defaultFetchTimeout.Seconds()))) * time.Second,
+		FetchConcurrency:  envInt("HARK_FETCH_CONCURRENCY", defaultConcurrency),
+		IconFetchEnabled:  envBool("HARK_ICON_FETCH_ENABLED", true),
+		IconRetryDays:     envInt("HARK_ICON_RETRY_DAYS", defaultIconRetryDays),
+		RSSHubInstance:    strings.TrimRight(env("HARK_RSSHUB", defaultRSSHub), "/"),
+		TrustedProxies:    envList("HARK_TRUSTED_PROXIES"),
+		SecureCookies:     envBool("HARK_SECURE_COOKIES", false),
+		AllowPrivateFetch: envBool("HARK_ALLOW_PRIVATE_FETCH", false),
+		Debug:             envBool("HARK_DEBUG", false),
 	}
 
 	if cfg.SessionDays < 1 {

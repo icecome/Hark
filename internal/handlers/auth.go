@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/hark/hark/internal/auth"
 	"github.com/hark/hark/internal/middleware"
 	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/ratelimit"
 	"github.com/hark/hark/internal/store"
 )
 
@@ -24,6 +26,9 @@ type Auth struct {
 	sessionTTL    time.Duration
 	secureCookies bool
 	setupTokenTTL time.Duration
+	// attempts throttles password guessing per client address. bcrypt alone lets one core try
+	// about four passwords a second; this is the ceiling that makes guessing pointless.
+	attempts *ratelimit.Limiter
 }
 
 // NewAuth wires the auth handlers.
@@ -33,7 +38,26 @@ func NewAuth(st *store.Store, sessionTTL time.Duration, secureCookies bool, setu
 		sessionTTL:    sessionTTL,
 		secureCookies: secureCookies,
 		setupTokenTTL: setupTokenTTL,
+		attempts:      ratelimit.New(10, 5*time.Minute),
 	}
+}
+
+// throttled answers 429 when this client has used up its sign-in attempts.
+//
+// Keyed on the address, not on address+email: an attacker who rotates the email would otherwise
+// get a fresh allowance for every guess.
+func (h *Auth) throttled(c *gin.Context) bool {
+	key := c.ClientIP()
+	if h.attempts.Allow(key) {
+		return false
+	}
+	retry := h.attempts.RetryAfter(key)
+	c.Header("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
+	c.JSON(http.StatusTooManyRequests, gin.H{
+		"code":    1429,
+		"message": "Too many sign-in attempts. Wait a few minutes and try again.",
+	})
+	return true
 }
 
 // GetSession answers /better-auth/get-session.
@@ -51,10 +75,10 @@ func (h *Auth) GetSession(c *gin.Context) {
 		// an early return and leaves the previously stored account in place. Answering 200 here made
 		// the reader look permanently signed in: the cached user survived, the local database was
 		// never discarded, and sign-out appeared to do nothing.
-		c.JSON(http.StatusUnauthorized, NewSessionPayload(nil))
+		c.JSON(http.StatusUnauthorized, NewSessionPayload(nil, h.sessionTTL))
 		return
 	}
-	c.JSON(http.StatusOK, NewSessionPayload(user))
+	c.JSON(http.StatusOK, NewSessionPayload(user, h.sessionTTL))
 }
 
 // SignOut answers /better-auth/sign-out.
@@ -98,6 +122,10 @@ type LoginRequest struct {
 
 // Login verifies a password and sets the session cookie.
 func (h *Auth) Login(c *gin.Context) {
+	if h.throttled(c) {
+		return
+	}
+
 	var req LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "Email and password are required"})
@@ -121,8 +149,10 @@ func (h *Auth) Login(c *gin.Context) {
 		return
 	}
 
+	// One good password clears the record of the guesses before it.
+	h.attempts.Reset(c.ClientIP())
 	h.issueSession(c, user)
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": NewSessionPayload(user)})
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": NewSessionPayload(user, h.sessionTTL)})
 }
 
 // UpdateProfileRequest is the body of POST /api/setup/profile and PATCH /api/account.
@@ -211,7 +241,7 @@ func (h *Auth) UpdateProfile(c *gin.Context) {
 		h.issueSession(c, user)
 	}
 
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": NewSessionPayload(user)})
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": NewSessionPayload(user, h.sessionTTL)})
 }
 
 // issueSession mints a session row and sets the cookie.
@@ -282,6 +312,10 @@ func (h *Auth) GetProviders(c *gin.Context) {
 // the answer follow the better-auth shape the client parses: a user object plus a session, or an
 // error with a readable message.
 func (h *Auth) SignInWithEmail(c *gin.Context) {
+	if h.throttled(c) {
+		return
+	}
+
 	var req LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "Email and password are required"})
@@ -303,10 +337,11 @@ func (h *Auth) SignInWithEmail(c *gin.Context) {
 		return
 	}
 
+	h.attempts.Reset(c.ClientIP())
 	h.issueSession(c, user)
 	c.JSON(http.StatusOK, gin.H{
 		"code":  0,
-		"user":  NewSessionPayload(user).User,
+		"user":  NewSessionPayload(user, h.sessionTTL).User,
 		"role":  "pro",
 		"token": nil,
 		"session": map[string]any{

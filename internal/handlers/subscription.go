@@ -266,10 +266,21 @@ func (h *Subscription) Feed(c *gin.Context) {
 		return
 	}
 
+	user := middleware.CurrentUser(c)
+
 	var feedRow models.Feed
 	var err error
 	if id != "" {
-		err = h.store.DB().First(&feedRow, "id = ?", id).Error
+		// A preview by id is a header lookup for a feed the caller already follows. Answering for
+		// any id would let one account read another account's private subscription.
+		err = h.store.DB().Table("feeds").
+			Joins("JOIN subscriptions ON subscriptions.feed_id = feeds.id AND subscriptions.user_id = ?", user.ID).
+			Where("feeds.id = ?", id).
+			Select("feeds.*").
+			Scan(&feedRow).Error
+		if err == nil && feedRow.ID == "" {
+			err = gorm.ErrRecordNotFound
+		}
 	} else {
 		err = h.store.DB().Where("url = ?", strings.TrimSpace(rawURL)).First(&feedRow).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -292,7 +303,6 @@ func (h *Subscription) Feed(c *gin.Context) {
 		return
 	}
 
-	user := middleware.CurrentUser(c)
 	entries := h.latestEntries(user.ID, feedRow.ID, 10, false)
 
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{
@@ -313,8 +323,15 @@ func (h *Subscription) Refresh(c *gin.Context) {
 	}
 	_ = c.ShouldBindJSON(&req)
 
+	user := middleware.CurrentUser(c)
+
 	var feedRow models.Feed
-	if err := h.store.DB().First(&feedRow, "id = ?", req.ID).Error; err != nil {
+	err := h.store.DB().Table("feeds").
+		Joins("JOIN subscriptions ON subscriptions.feed_id = feeds.id AND subscriptions.user_id = ?", user.ID).
+		Where("feeds.id = ?", req.ID).
+		Select("feeds.*").
+		Scan(&feedRow).Error
+	if err != nil || feedRow.ID == "" {
 		c.JSON(http.StatusNotFound, gin.H{"code": 1404, "message": "No such feed"})
 		return
 	}

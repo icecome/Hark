@@ -23,6 +23,7 @@ import (
 	"github.com/hark/hark/internal/handlers"
 	"github.com/hark/hark/internal/icon"
 	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/netguard"
 	"github.com/hark/hark/internal/readability"
 	"github.com/hark/hark/internal/snowflake"
 	"github.com/hark/hark/internal/store"
@@ -97,13 +98,17 @@ func run() error {
 		return err
 	}
 
-	fetcher := fetch.NewFetcher(cfg.FetchTimeout, cfg.RSSHubInstance)
+	guard := netguard.Default()
+	if cfg.AllowPrivateFetch {
+		guard = netguard.AllowAll()
+	}
+	fetcher := fetch.NewGuardedFetcher(cfg.FetchTimeout, cfg.RSSHubInstance, guard)
 	fetchService := fetch.NewService(db, fetcher, cfg.FetchInterval)
 	// Icon probing is optional: it costs one request per feed that has no declared icon, so it can
 	// be switched off where outbound requests are restricted.
 	if cfg.IconFetchEnabled {
 		fetchService.SetIcons(fetch.IconOptions{
-			Resolver: icon.NewResolver(cfg.FetchTimeout),
+			Resolver: icon.NewGuardedResolver(cfg.FetchTimeout, guard),
 			RSSHub:   cfg.RSSHubInstance,
 			Retry:    time.Duration(cfg.IconRetryDays) * 24 * time.Hour,
 		})
@@ -120,8 +125,8 @@ func run() error {
 	data := handlers.NewData(st)
 	status := handlers.NewStatus(cfg)
 	sub := handlers.NewSubscription(st, fetchService)
-	org := handlers.NewOrganise(st, fetchService)
-	extractor := readability.NewExtractor(cfg.FetchTimeout, readability.NewCache(1000))
+	org := handlers.NewOrganise(st, fetchService, scheduler)
+	extractor := readability.NewGuardedExtractor(cfg.FetchTimeout, guard)
 	article := handlers.NewArticle(st, extractor)
 
 	router := handlers.Router(cfg, st, auther, setup, admin, data, status, sub, org, article, scheduler)

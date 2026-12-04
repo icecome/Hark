@@ -66,7 +66,7 @@ type SessionPayload struct {
 //
 // The limits are null, which the client reads as "no ceiling" and stops it rendering an upgrade
 // banner.
-func NewSessionPayload(user *models.User) SessionPayload {
+func NewSessionPayload(user *models.User, ttl time.Duration) SessionPayload {
 	if user == nil {
 		return SessionPayload{
 			Code:                    0,
@@ -82,7 +82,7 @@ func NewSessionPayload(user *models.User) SessionPayload {
 		Session: map[string]any{
 			"id":        "session-" + user.ID,
 			"userId":    user.ID,
-			"expiresAt": iso(time.Now().UTC().Add(30 * 24 * time.Hour)),
+			"expiresAt": iso(time.Now().UTC().Add(ttl)),
 		},
 		User: &SessionUser{
 			ID:      user.ID,

@@ -22,6 +22,8 @@ import (
 	"time"
 
 	"golang.org/x/net/html"
+
+	"github.com/hark/hark/internal/netguard"
 )
 
 // maxHTML caps the page download. Only the <head> is needed; 2 MB is far past any real head and
@@ -64,26 +66,29 @@ var ErrUnreachable = errors.New("the site could not be reached")
 // Resolver reads site HTML and extracts an icon URL.
 type Resolver struct {
 	client *http.Client
+	guard  netguard.Policy
 }
 
-// NewResolver builds a resolver bounded by timeout.
+// NewResolver builds a resolver that refuses loopback, private and link-local targets.
 func NewResolver(timeout time.Duration) *Resolver {
-	transport := &http.Transport{
-		Proxy:               http.ProxyFromEnvironment,
-		MaxIdleConns:        16,
-		MaxIdleConnsPerHost: 2,
-		IdleConnTimeout:     90 * time.Second,
-		ForceAttemptHTTP2:   true,
-	}
+	return NewGuardedResolver(timeout, netguard.Default())
+}
+
+// NewGuardedResolver is NewResolver with an explicit outbound address policy.
+//
+// Site URLs come from feeds, which come from users, so the address rule is not optional in
+// production. Tests pass netguard.AllowAll() because their fixtures listen on 127.0.0.1.
+func NewGuardedResolver(timeout time.Duration, guard netguard.Policy) *Resolver {
 	return &Resolver{
+		guard: guard,
 		client: &http.Client{
 			Timeout:   timeout,
-			Transport: transport,
+			Transport: guard.Transport(),
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if len(via) >= maxRedirects {
 					return errors.New("too many redirects")
 				}
-				return nil
+				return guard.CheckURL(req.URL.String())
 			},
 		},
 	}

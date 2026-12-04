@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -16,7 +16,16 @@ import (
 	"github.com/hark/hark/internal/feed"
 	"github.com/hark/hark/internal/icon"
 	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/netguard"
 )
+
+// testFetcher builds a fetcher that may dial the loopback fixtures in this file.
+//
+// Production uses NewFetcher, which refuses loopback, private and link-local addresses; the
+// address rule itself is exercised in internal/netguard.
+func testFetcher(timeout time.Duration, rsshub string) *Fetcher {
+	return NewGuardedFetcher(timeout, rsshub, netguard.AllowAll())
+}
 
 const testRSS = `<?xml version="1.0"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
@@ -69,7 +78,7 @@ func TestSubscribeCreatesFeedAndEntries(t *testing.T) {
 	defer server.Close()
 
 	db := newTestDB(t)
-	svc := NewService(db, NewFetcher(10*time.Second, ""), 2*time.Hour)
+	svc := NewService(db, testFetcher(10*time.Second, ""), 2*time.Hour)
 
 	row, err := svc.Subscribe(context.Background(), server.URL)
 	if err != nil {
@@ -96,7 +105,7 @@ func TestPollIsIdempotent(t *testing.T) {
 	defer server.Close()
 
 	db := newTestDB(t)
-	svc := NewService(db, NewFetcher(10*time.Second, ""), 2*time.Hour)
+	svc := NewService(db, testFetcher(10*time.Second, ""), 2*time.Hour)
 
 	row, err := svc.Subscribe(context.Background(), server.URL)
 	if err != nil {
@@ -130,7 +139,7 @@ func TestPollSendsConditionalHeaders(t *testing.T) {
 	defer server.Close()
 
 	db := newTestDB(t)
-	svc := NewService(db, NewFetcher(10*time.Second, ""), 2*time.Hour)
+	svc := NewService(db, testFetcher(10*time.Second, ""), 2*time.Hour)
 
 	row, err := svc.Subscribe(context.Background(), server.URL)
 	if err != nil {
@@ -164,7 +173,7 @@ func TestPollRecordsFailureAndBacksOff(t *testing.T) {
 	defer server.Close()
 
 	db := newTestDB(t)
-	svc := NewService(db, NewFetcher(5*time.Second, ""), 2*time.Hour)
+	svc := NewService(db, testFetcher(5*time.Second, ""), 2*time.Hour)
 
 	// Insert the row directly: Subscribe refuses a URL that does not answer.
 	row := &models.Feed{ID: newID(), URL: server.URL, Title: "Broken"}
@@ -216,7 +225,7 @@ func TestSubscribeRejectsHTMLPage(t *testing.T) {
 	defer server.Close()
 
 	db := newTestDB(t)
-	svc := NewService(db, NewFetcher(5*time.Second, ""), 2*time.Hour)
+	svc := NewService(db, testFetcher(5*time.Second, ""), 2*time.Hour)
 
 	_, err := svc.Subscribe(context.Background(), server.URL)
 	if err == nil {
@@ -225,7 +234,7 @@ func TestSubscribeRejectsHTMLPage(t *testing.T) {
 }
 
 func TestResolveRSSHubURL(t *testing.T) {
-	f := NewFetcher(5*time.Second, "http://localhost:1200")
+	f := testFetcher(5*time.Second, "http://localhost:1200")
 
 	got, err := f.ResolveURL("rsshub://twitter/user/foo")
 	if err != nil {
@@ -240,7 +249,7 @@ func TestResolveRSSHubURL(t *testing.T) {
 	}
 
 	// Without a configured instance the marker scheme cannot be expanded.
-	bare := NewFetcher(5*time.Second, "")
+	bare := testFetcher(5*time.Second, "")
 	if _, err := bare.ResolveURL("rsshub://twitter/user/foo"); err == nil {
 		t.Error("an rsshub:// subscription without an instance should fail")
 	}
@@ -256,7 +265,7 @@ func TestSubscribeReusesExistingFeed(t *testing.T) {
 	defer server.Close()
 
 	db := newTestDB(t)
-	svc := NewService(db, NewFetcher(10*time.Second, ""), 2*time.Hour)
+	svc := NewService(db, testFetcher(10*time.Second, ""), 2*time.Hour)
 
 	first, err := svc.Subscribe(context.Background(), server.URL)
 	if err != nil {
@@ -295,7 +304,7 @@ func TestSameGUIDInTwoFeedsStaysTwoEntries(t *testing.T) {
 		t.Fatalf("create feed b: %v", err)
 	}
 
-	svc := NewService(db, NewFetcher(10*time.Second, ""), 2*time.Hour)
+	svc := NewService(db, testFetcher(10*time.Second, ""), 2*time.Hour)
 	items := []feed.Item{{GUID: "shared-guid", URL: "https://x/1", Title: "One"}}
 
 	now := time.Now().UTC()
@@ -417,8 +426,8 @@ func TestPollFillsAMissingIcon(t *testing.T) {
 	feedSrv, page := iconSite(t)
 
 	db := newTestDB(t)
-	svc := NewService(db, NewFetcher(10*time.Second, ""), 2*time.Hour)
-	svc.SetIcons(IconOptions{Resolver: icon.NewResolver(5 * time.Second), Retry: 30 * 24 * time.Hour})
+	svc := NewService(db, testFetcher(10*time.Second, ""), 2*time.Hour)
+	svc.SetIcons(IconOptions{Resolver: icon.NewGuardedResolver(5*time.Second, netguard.AllowAll()), Retry: 30 * 24 * time.Hour})
 
 	row, err := svc.Subscribe(context.Background(), feedSrv.URL)
 	if err != nil {
@@ -449,8 +458,8 @@ func TestIconMissingIsNotRetriedWithinTheWindow(t *testing.T) {
 	feedSrv, _ := iconSite(t)
 
 	db := newTestDB(t)
-	svc := NewService(db, NewFetcher(10*time.Second, ""), 2*time.Hour)
-	svc.SetIcons(IconOptions{Resolver: icon.NewResolver(5 * time.Second), Retry: 30 * 24 * time.Hour})
+	svc := NewService(db, testFetcher(10*time.Second, ""), 2*time.Hour)
+	svc.SetIcons(IconOptions{Resolver: icon.NewGuardedResolver(5*time.Second, netguard.AllowAll()), Retry: 30 * 24 * time.Hour})
 
 	row, err := svc.Subscribe(context.Background(), feedSrv.URL)
 	if err != nil {
@@ -478,8 +487,8 @@ func TestIconMissingIsNotRetriedWithinTheWindow(t *testing.T) {
 // A declared image is authoritative: the probe must not overwrite it.
 func TestIconSkipsFeedsWithADeclaredImage(t *testing.T) {
 	db := newTestDB(t)
-	svc := NewService(db, NewFetcher(time.Second, ""), 2*time.Hour)
-	svc.SetIcons(IconOptions{Resolver: icon.NewResolver(time.Second)})
+	svc := NewService(db, testFetcher(time.Second, ""), 2*time.Hour)
+	svc.SetIcons(IconOptions{Resolver: icon.NewGuardedResolver(time.Second, netguard.AllowAll())})
 
 	row := &models.Feed{ID: "1", URL: "https://x.example/feed", SiteURL: "https://x.example", Image: "https://x.example/logo.png"}
 	if svc.iconDue(row, time.Now().UTC()) {
@@ -490,8 +499,8 @@ func TestIconSkipsFeedsWithADeclaredImage(t *testing.T) {
 // Five consecutive failures downgrade to missing so a dead host stops costing a request per poll.
 func TestIconFailuresDowngradeToMissing(t *testing.T) {
 	db := newTestDB(t)
-	svc := NewService(db, NewFetcher(time.Second, ""), 2*time.Hour)
-	svc.SetIcons(IconOptions{Resolver: icon.NewResolver(time.Second)})
+	svc := NewService(db, testFetcher(time.Second, ""), 2*time.Hour)
+	svc.SetIcons(IconOptions{Resolver: icon.NewGuardedResolver(time.Second, netguard.AllowAll())})
 
 	row := &models.Feed{ID: "1", URL: "https://x.example/feed", SiteURL: "https://x.example"}
 	if err := db.Create(row).Error; err != nil {
@@ -515,9 +524,9 @@ func TestIconFailuresDowngradeToMissing(t *testing.T) {
 // A site URL on the configured RSSHub instance is that instance's address, not the publisher's.
 func TestIconSkipsRSSHubInstanceURLs(t *testing.T) {
 	db := newTestDB(t)
-	svc := NewService(db, NewFetcher(time.Second, "https://rsshub.example.com"), 2*time.Hour)
+	svc := NewService(db, testFetcher(time.Second, "https://rsshub.example.com"), 2*time.Hour)
 	svc.SetIcons(IconOptions{
-		Resolver: icon.NewResolver(time.Second),
+		Resolver: icon.NewGuardedResolver(time.Second, netguard.AllowAll()),
 		RSSHub:   "https://rsshub.example.com",
 	})
 
@@ -534,7 +543,7 @@ func TestIconSkipsRSSHubInstanceURLs(t *testing.T) {
 // With no resolver configured nothing is probed, which is what the env switch produces.
 func TestIconProbingDisabled(t *testing.T) {
 	db := newTestDB(t)
-	svc := NewService(db, NewFetcher(time.Second, ""), 2*time.Hour)
+	svc := NewService(db, testFetcher(time.Second, ""), 2*time.Hour)
 
 	row := &models.Feed{ID: "1", URL: "https://x.example/feed", SiteURL: "https://x.example"}
 	if svc.iconDue(row, time.Now().UTC()) {

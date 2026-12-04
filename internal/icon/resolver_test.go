@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/hark/hark/internal/netguard"
 )
 
 // Every case here is a shape a real site was observed to produce. The resolver's job is narrow —
@@ -41,7 +43,7 @@ func TestResolveStandardIconLink(t *testing.T) {
 	srv := site(t, `<html><head><link rel="icon" href="/favicon.png"></head><body></body></html>`,
 		map[string]struct{ contentType, body string }{"/favicon.png": png("/favicon.png")})
 
-	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	got, err := testResolver(5*time.Second).Resolve(context.Background(), srv.URL)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -58,7 +60,7 @@ func TestResolveUnquotedAttributes(t *testing.T) {
 	srv := site(t, `<html><head><link rel=icon href=/logo.png></head><body></body></html>`,
 		map[string]struct{ contentType, body string }{"/logo.png": png("/logo.png")})
 
-	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	got, err := testResolver(5*time.Second).Resolve(context.Background(), srv.URL)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -79,7 +81,7 @@ func TestResolvePrefers180x180(t *testing.T) {
 		"/a72.png":  png("72"),
 	})
 
-	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	got, err := testResolver(5*time.Second).Resolve(context.Background(), srv.URL)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -95,7 +97,7 @@ func TestResolveRelativePath(t *testing.T) {
 	srv := site(t, `<html><head><link rel="icon" href="../img/i.png"></head><body></body></html>`,
 		map[string]struct{ contentType, body string }{"/img/i.png": png("i")})
 
-	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	got, err := testResolver(5*time.Second).Resolve(context.Background(), srv.URL)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -108,7 +110,7 @@ func TestResolveProtocolRelative(t *testing.T) {
 	srv := site(t, `<html><head><link rel="icon" href="//cdn.example.com/x.png"></head><body></body></html>`, nil)
 	// The CDN host does not exist, so verification fails and the fallback is tried. What matters
 	// is that the resolver did not crash or return the bare "//cdn..." string.
-	got, err := NewResolver(2*time.Second).Resolve(context.Background(), srv.URL)
+	got, err := testResolver(2*time.Second).Resolve(context.Background(), srv.URL)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -121,7 +123,7 @@ func TestResolveDataURIRejected(t *testing.T) {
 	srv := site(t, `<html><head><link rel="icon" href="data:image/png;base64,AAAA"></head><body></body></html>`,
 		map[string]struct{ contentType, body string }{"/favicon.ico": {"image/x-icon", "ICO"}})
 
-	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	got, err := testResolver(5*time.Second).Resolve(context.Background(), srv.URL)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -152,7 +154,7 @@ func TestResolveManifestIcons(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	got, err := testResolver(5*time.Second).Resolve(context.Background(), srv.URL)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -169,7 +171,7 @@ func TestResolveFallsBackToFaviconICO(t *testing.T) {
 	srv := site(t, `<html><head><title>no icons here</title></head><body></body></html>`,
 		map[string]struct{ contentType, body string }{"/favicon.ico": {"image/x-icon", "ICO"}})
 
-	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	got, err := testResolver(5*time.Second).Resolve(context.Background(), srv.URL)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -186,7 +188,7 @@ func TestResolveHTMLMasqueradingAsFavicon(t *testing.T) {
 			"/favicon.ico": {"text/html; charset=utf-8", "<html>not found</html>"},
 		})
 
-	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	got, err := testResolver(5*time.Second).Resolve(context.Background(), srv.URL)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -198,7 +200,7 @@ func TestResolveHTMLMasqueradingAsFavicon(t *testing.T) {
 func TestResolveNoIconAnywhere(t *testing.T) {
 	srv := site(t, `<html><head><title>plain</title></head><body></body></html>`, nil)
 
-	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	got, err := testResolver(5*time.Second).Resolve(context.Background(), srv.URL)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -218,7 +220,7 @@ func TestResolveNonHTMLIsNotAnError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	got, err := testResolver(5*time.Second).Resolve(context.Background(), srv.URL)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -235,7 +237,7 @@ func TestResolveServerErrorIsRetryable(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	_, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	_, err := testResolver(5*time.Second).Resolve(context.Background(), srv.URL)
 	if !errors.Is(err, ErrUnreachable) {
 		t.Fatalf("err = %v, want ErrUnreachable", err)
 	}
@@ -251,7 +253,7 @@ func TestResolveTimeoutIsRetryable(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	_, err := NewResolver(50*time.Millisecond).Resolve(context.Background(), srv.URL)
+	_, err := testResolver(50*time.Millisecond).Resolve(context.Background(), srv.URL)
 	if err == nil {
 		t.Fatal("expected a timeout error")
 	}
@@ -261,7 +263,7 @@ func TestResolveTimeoutIsRetryable(t *testing.T) {
 }
 
 func TestResolveEmptyOrInvalidSiteURL(t *testing.T) {
-	r := NewResolver(time.Second)
+	r := testResolver(time.Second)
 	for _, raw := range []string{"", "   ", "not a url", "ftp://example.com", "mailto:a@b.c"} {
 		got, err := r.Resolve(context.Background(), raw)
 		if err != nil {
@@ -279,7 +281,7 @@ func TestResolveStopsAtBody(t *testing.T) {
 	srv := site(t, `<html><head></head><body><link rel="icon" href="/late.png"></body></html>`,
 		map[string]struct{ contentType, body string }{"/late.png": png("late")})
 
-	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	got, err := testResolver(5*time.Second).Resolve(context.Background(), srv.URL)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -293,7 +295,7 @@ func TestResolveDeclaredButBrokenFallsThrough(t *testing.T) {
 	srv := site(t, `<html><head><link rel="icon" href="/missing.png"></head><body></body></html>`,
 		map[string]struct{ contentType, body string }{"/favicon.ico": {"image/x-icon", "ICO"}})
 
-	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	got, err := testResolver(5*time.Second).Resolve(context.Background(), srv.URL)
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -320,7 +322,7 @@ func TestResolveRedirectsChangeTheBase(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL+"/")
+	got, err := testResolver(5*time.Second).Resolve(context.Background(), srv.URL+"/")
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
@@ -419,4 +421,12 @@ func mustParse(t *testing.T, raw string) *url.URL {
 		t.Fatalf("parse %q: %v", raw, err)
 	}
 	return u
+}
+
+// testResolver builds a resolver that may dial the loopback fixtures above.
+//
+// Production uses NewResolver, which refuses loopback, private and link-local addresses; the
+// address rule is exercised separately in internal/netguard.
+func testResolver(timeout time.Duration) *Resolver {
+	return NewGuardedResolver(timeout, netguard.AllowAll())
 }
