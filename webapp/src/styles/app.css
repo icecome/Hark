@@ -2356,6 +2356,246 @@ textarea.input {
   color: var(--rs-ink-1);
 }
 
+/* ---------------------------------------------------------------- accent picker
+ *
+ * Layout spans 336 = 8×28 + 7×16; the selected ring is painted outside the 28px button and
+ * does not occupy layout, so the flex width stays 336. The ring element has a real 32px border
+ * box (inset:-2px on a 28px button) so its outer diameter is measurable with getBoundingClientRect.
+ */
+.row-between + .accent-picker {
+  border-top: 1px solid var(--rs-line);
+}
+
+.accent-picker {
+  display: grid;
+  gap: var(--rs-space-3);
+  padding: var(--rs-space-3) var(--rs-space-4);
+}
+
+.accent-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--rs-space-4);
+}
+
+.accent-title {
+  font-size: var(--rs-text-13);
+  font-weight: 600;
+  color: var(--rs-ink-1);
+}
+
+.accent-sub {
+  margin-top: 2px;
+  font-size: var(--rs-text-12);
+  color: var(--rs-ink-4);
+}
+
+.accent-current {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: var(--rs-text-12);
+  color: var(--rs-ink-3);
+}
+
+.accent-current .accent-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background-color: var(--rs-accent-swatch);
+  box-shadow: inset 0 0 0 1px var(--rs-line-2);
+}
+
+.accent-reset {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--rs-text-12);
+  color: var(--rs-ink-3);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.accent-reset:hover {
+  color: var(--rs-ink-1);
+}
+
+.accent-swatches {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  flex-wrap: wrap;
+}
+
+.accent-swatches [role="radiogroup"] {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-4);
+  flex-wrap: wrap;
+}
+
+.accent-swatch-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.accent-swatch {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  padding: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--rs-line-2);
+  transition: transform var(--rs-dur-1) var(--rs-ease-enter);
+}
+
+/* 44×44 hit area on a 28px painted dot: ::before does not change layout, and a 44 centre
+ * distance makes neighbouring hit areas tangent rather than overlapping. */
+.accent-swatch::before,
+.accent-custom::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 999px;
+}
+
+.accent-swatch:hover,
+.accent-custom:hover {
+  transform: scale(1.07);
+}
+
+/* Two concentric rings in grayscale: the inner 2px is surface (transparent here, so the card
+ * shows through), the outer 2px is ink-1 regardless of hue. Outline (focus) and border (selected)
+ * are separate channels, and outline-offset 4 puts the focus ring 2px outside the selected ring. */
+.accent-ring {
+  position: absolute;
+  inset: -2px;
+  display: none;
+  box-sizing: border-box;
+  border: 2px solid var(--rs-ink-1);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.accent-swatch-wrap[data-selected="true"] .accent-ring,
+.accent-swatch-wrap[data-expanded="true"] .accent-ring {
+  display: block;
+}
+
+.accent-swatch:focus-visible,
+.accent-custom:focus-visible {
+  outline: 2px solid var(--rs-focus);
+  outline-offset: 4px;
+}
+
+.accent-swatch .accent-check {
+  opacity: 0;
+  color: #FFFFFF;
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.55));
+}
+
+.accent-swatch[aria-checked="true"] .accent-check {
+  opacity: 1;
+}
+
+.accent-custom {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  padding: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: #FFFFFF;
+  cursor: pointer;
+  background: conic-gradient(
+    from 210deg,
+    #ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444
+  );
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+  transition: transform var(--rs-dur-1) var(--rs-ease-enter);
+}
+
+.accent-custom svg {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
+}
+
+.accent-spectrum {
+  display: grid;
+  gap: var(--rs-space-1);
+}
+
+.accent-spectrum[hidden] {
+  display: none;
+}
+
+.accent-spectrum-track {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    hsl(0 85% 45%), hsl(30 90% 45%), hsl(55 90% 40%), hsl(90 80% 38%),
+    hsl(145 75% 35%), hsl(187 90% 34%), hsl(207 100% 40%),
+    hsl(250 75% 55%), hsl(285 70% 50%), hsl(330 80% 50%), hsl(360 85% 45%)
+  );
+  box-shadow: inset 0 0 0 1px var(--rs-line-2);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.accent-spectrum-handle {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #FFFFFF;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.28), 0 1px 3px rgb(0 0 0 / 0.3);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.accent-spectrum-handle::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 999px;
+  background: var(--rs-accent-swatch);
+}
+
+.accent-hint {
+  font-size: var(--rs-text-11);
+  color: var(--rs-ink-4);
+}
+
+.accent-storage-error {
+  margin: 0;
+  font-size: var(--rs-text-12);
+  color: var(--rs-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .accent-swatch,
+  .accent-custom {
+    transition: none;
+  }
+}
+
 /* ---------------------------------------------------------------- states */
 
 .center-state {

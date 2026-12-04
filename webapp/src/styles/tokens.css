@@ -34,17 +34,27 @@
    * #0071e3 was doing both jobs. As ink it failed at 3.64 on surface-4 and 4.31 on the sidebar's
    * ground; as a pale container treatment it left --rs-ink-4 near 3:1.
    */
-  --rs-brand: #005A9E;
-  --rs-brand-fill: #005A9E;
-  --rs-brand-fill-hover: #004F8B;
-  --rs-brand-fill-press: #004578;
+  /* The seven editable roles. `useAppearance` writes these as inline properties on :root when a
+   * colour is chosen; the values below are the default (blue) fallback before React mounts. */
+  --rs-accent: #005A9E;
+  --rs-accent-fill: #0075DB;
+  --rs-accent-fill-hover: #006DC6;
+  --rs-accent-fill-press: #005FAE;
   --rs-on-brand: #FFFFFF;
+  --rs-accent-container: #EBF5FF;
+  --rs-on-brand-container: var(--rs-accent);
+  --rs-accent-swatch: #0075DB;
+
+  /* Components keep using the old brand names. Aliases mean one write changes every surface:
+   * unread dots, focus rings, buttons and the switch track included. */
+  --rs-brand: var(--rs-accent);
+  --rs-brand-fill: var(--rs-accent-fill);
+  --rs-brand-fill-hover: var(--rs-accent-fill-hover);
+  --rs-brand-fill-press: var(--rs-accent-fill-press);
   --rs-focus: var(--rs-brand);
-  /* MD3 container: the tonal fill behind a selected row or a soft badge. */
-  --rs-brand-container: #E8F1FB;
-  --rs-on-brand-container: #005A9E;
-  --rs-brand-soft: rgb(0 90 158 / 0.1);
-  --rs-brand-ring: rgb(0 90 158 / 0.32);
+  --rs-brand-container: var(--rs-accent-container);
+  --rs-brand-soft: rgb(0 117 219 / 0.1);
+  --rs-brand-ring: rgb(0 117 219 / 0.32);
 
   /* ---------------------------------------------------------------- surfaces
    *
@@ -295,18 +305,23 @@
   /* #0a84ff is the fill here, not the ink: on white text it is 3.65:1, so --rs-on-accent turns dark.
    * As ink it only clears 4.5:1 on the window ground (4.66) and fails on surface-2 upward (4.30,
    * 3.82, 3.11), so text and icons take #6cb4ff (5.19 even on surface-4). */
-  --rs-brand: #79B8F2;
-  --rs-brand-fill: #79B8F2;
-  --rs-brand-fill-hover: #8CC5F5;
-  --rs-brand-fill-press: #A0D0F8;
+  /* Dark fallback for the same seven roles; inline writes from useAppearance take precedence. */
+  --rs-accent: #57AEFF;
+  --rs-accent-fill: #299BFF;
+  --rs-accent-fill-hover: #52ABFF;
+  --rs-accent-fill-press: #7ABFFF;
   --rs-on-brand: #0A0A0A;
+  --rs-accent-container: #1F3951;
+  --rs-on-brand-container: var(--rs-accent);
+  --rs-accent-swatch: #1492FF;
+  --rs-brand: var(--rs-accent);
+  --rs-brand-fill: var(--rs-accent-fill);
+  --rs-brand-fill-hover: var(--rs-accent-fill-hover);
+  --rs-brand-fill-press: var(--rs-accent-fill-press);
   --rs-focus: var(--rs-brand);
-  --rs-brand-container: #27384A;
-  /* #a8d0ff, not the MD3 tone-90 of a real dark scheme: against the blended plate (#192f47) that
-   * tone reads 1.86:1, and the plate is now used for the side nav's selected row. */
-  --rs-on-brand-container: #79B8F2;
-  --rs-brand-soft: rgb(121 184 242 / 0.16);
-  --rs-brand-ring: rgb(121 184 242 / 0.4);
+  --rs-brand-container: var(--rs-accent-container);
+  --rs-brand-soft: rgb(41 155 255 / 0.16);
+  --rs-brand-ring: rgb(41 155 255 / 0.4);
 
   --rs-ground: #1C1C1C;
   --rs-surface: #252525;
@@ -356,16 +371,22 @@
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
     color-scheme: dark;
 
-    --rs-brand: #79B8F2;
-    --rs-brand-fill: #79B8F2;
-    --rs-brand-fill-hover: #8CC5F5;
-    --rs-brand-fill-press: #A0D0F8;
+    --rs-accent: #57AEFF;
+    --rs-accent-fill: #299BFF;
+    --rs-accent-fill-hover: #52ABFF;
+    --rs-accent-fill-press: #7ABFFF;
     --rs-on-brand: #0A0A0A;
+    --rs-accent-container: #1F3951;
+    --rs-on-brand-container: var(--rs-accent);
+    --rs-accent-swatch: #1492FF;
+    --rs-brand: var(--rs-accent);
+    --rs-brand-fill: var(--rs-accent-fill);
+    --rs-brand-fill-hover: var(--rs-accent-fill-hover);
+    --rs-brand-fill-press: var(--rs-accent-fill-press);
     --rs-focus: var(--rs-brand);
-    --rs-brand-container: #27384A;
-    --rs-on-brand-container: #79B8F2;
-    --rs-brand-soft: rgb(121 184 242 / 0.16);
-    --rs-brand-ring: rgb(121 184 242 / 0.4);
+    --rs-brand-container: var(--rs-accent-container);
+    --rs-brand-soft: rgb(41 155 255 / 0.16);
+    --rs-brand-ring: rgb(41 155 255 / 0.4);
 
     --rs-ground: #1C1C1C;
     --rs-surface: #252525;

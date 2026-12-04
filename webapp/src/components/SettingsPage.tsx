@@ -26,6 +26,7 @@ import type { Appearance, ReadingFont, ReadingSize, ThemeMode } from "../hooks/u
 import { useFocusTrap } from "../hooks/useFocusTrap"
 import { displayName, hostOf, initialOf } from "../lib/format"
 import { VIEWS } from "../lib/views"
+import { AccentPicker } from "./AccentPicker"
 import { FeedAvatar } from "./FeedAvatar"
 import { ScrollArea } from "./ScrollArea"
 import { useToast } from "./Toast"
@@ -563,6 +564,8 @@ function AppearancePane({
           />
         </div>
       </div>
+
+      <AccentPicker choice={appearance.accent} onChange={(accent) => onAppearance({ accent })} />
     </div>
   )
 }
