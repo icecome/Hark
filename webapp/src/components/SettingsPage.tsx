@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 
 import {
   ApiError,
@@ -17,6 +17,7 @@ import {
   renameCategory,
   signOut,
   subscribe,
+  updateAccount,
   unsubscribe,
   updateList,
   updateSubscription,
@@ -25,7 +26,6 @@ import type { Appearance, ReadingFont, ReadingSize, ThemeMode } from "../hooks/u
 import { useFocusTrap } from "../hooks/useFocusTrap"
 import { displayName, hostOf, initialOf } from "../lib/format"
 import { VIEWS } from "../lib/views"
-import { AccountsSection } from "./AccountsSection"
 import { FeedAvatar } from "./FeedAvatar"
 import { ScrollArea } from "./ScrollArea"
 import { useToast } from "./Toast"
@@ -36,6 +36,7 @@ import {
   IconKeyboard,
   IconLayers,
   IconLock,
+  IconLogout,
   IconMonitor,
   IconMoon,
   IconPen,
@@ -109,7 +110,7 @@ const SECTION_COPY: Record<SettingsSection, { title: string; desc: string }> = {
   },
   account: {
     title: "账号",
-    desc: "这个浏览器保存了多个登录。可以在它们之间切换，也可以停用暂时不用的账号。",
+    desc: "当前登录的账号。可以修改密码，或者退出登录换一个账号。",
   },
   about: {
     title: "关于",
@@ -234,7 +235,7 @@ export function SettingsPage({
               {section === "opml" && <OpmlPane onChanged={onChanged} />}
               {section === "shortcuts" && <ShortcutsPane />}
               {section === "account" && (
-                <AccountsSection user={user} onSignedOut={onSignedOut} onChanged={onChanged} />
+                <AccountPane user={user} onSignedOut={onSignedOut} />
               )}
               {section === "about" && <AboutPane />}
             </div>
@@ -242,6 +243,144 @@ export function SettingsPage({
         </div>
       </div>
     </div>
+  )
+}
+
+// ---------------------------------------------------------------- account
+
+/**
+ * The account pane: who is signed in, how to change the password, and how to leave.
+ *
+ * There is one login per browser, so there is no list to manage and nothing to switch to. Adding
+ * a second login from here was removed rather than repaired: signing in is what the sign-in screen
+ * is for, and an "add account" form inside settings could only ever re-ask for the same
+ * credentials while making the reader wonder whether it also created an account.
+ *
+ * A password change signs every other session out (the server drops them and re-issues this one),
+ * which is the behaviour a reader expects from "change password" and the reason the copy says so.
+ */
+function AccountPane({ user, onSignedOut }: { user: SessionUser; onSignedOut: () => void }) {
+  const toast = useToast()
+  const uid = useId()
+  const [currentPassword, setCurrentPassword] = useState("")
+  const [newPassword, setNewPassword] = useState("")
+  const [confirm, setConfirm] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const [signingOut, setSigningOut] = useState(false)
+
+  const canSubmit = currentPassword.length > 0 && newPassword.length >= 8 && newPassword === confirm
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    if (busy || !canSubmit) return
+    setError("")
+    setBusy(true)
+    try {
+      await updateAccount({ currentPassword, newPassword })
+      setCurrentPassword("")
+      setNewPassword("")
+      setConfirm("")
+      toast.notify("密码已修改")
+    } catch (err) {
+      setError(err instanceof ApiError ? friendlyError(err) : "修改密码失败")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleSignOut() {
+    if (signingOut) return
+    setSigningOut(true)
+    try {
+      await signOut()
+    } catch {
+      // A server that no longer holds the session is the same outcome as a successful sign-out.
+    }
+    onSignedOut()
+  }
+
+  return (
+    <>
+      <div className="card">
+        <div className="row-between">
+          <div className="row-main">
+            <div className="row-title">{displayName(user.name, user.email)}</div>
+            <div className="row-sub">{user.email}</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: "var(--rs-space-3)" }}>
+        <form className="account-form" onSubmit={submit}>
+          <div className="row-main" style={{ paddingBottom: "var(--rs-space-2)" }}>
+            <div className="row-title">修改密码</div>
+            <div className="row-sub">改完会用新密码重新登录一次，其他设备上的登录同时失效。</div>
+          </div>
+
+          <div className="field">
+            <label htmlFor={`${uid}-current`}>当前密码</label>
+            <input
+              id={`${uid}-current`}
+              className="input"
+              type="password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor={`${uid}-new`}>新密码</label>
+            <input
+              id={`${uid}-new`}
+              className="input"
+              type="password"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              placeholder="至少 8 个字符"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor={`${uid}-confirm`}>确认新密码</label>
+            <input
+              id={`${uid}-confirm`}
+              className="input"
+              type="password"
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
+            />
+          </div>
+
+          {confirm.length > 0 && newPassword !== confirm && (
+            <p className="error-text">两次输入的新密码不一致</p>
+          )}
+          {error && <p className="error-text" role="alert">{error}</p>}
+
+          <div className="account-form-actions">
+            <button className="btn btn-primary" type="submit" disabled={busy || !canSubmit}>
+              {busy ? "保存中…" : "修改密码"}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div className="card" style={{ marginTop: "var(--rs-space-3)" }}>
+        <div className="row-between">
+          <div className="row-main">
+            <div className="row-title">退出登录</div>
+            <div className="row-sub">退出后回到登录页，用任意账号的邮箱和密码重新登录。</div>
+          </div>
+          <button className="btn btn-quiet" onClick={() => void handleSignOut()} disabled={signingOut}>
+            <IconLogout size={14} />
+            退出登录
+          </button>
+        </div>
+      </div>
+    </>
   )
 }
 

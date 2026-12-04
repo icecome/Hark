@@ -72,14 +72,6 @@ type Session struct {
 	IP        string    `gorm:"size:64"`
 	ExpiresAt time.Time `gorm:"not null;index"`
 	CreatedAt time.Time
-
-	// PublicID names this session to scripts that must switch between several logins.
-	//
-	// It is not a credential: a holder can ask which account the session belongs to and can ask
-	// to switch to it, and nothing else. That is why it may be read by JavaScript through a
-	// non-HttpOnly cookie, while TokenHash never leaves the process. Empty on rows written before
-	// the column existed; BackfillSessionPublicIDs fills those in at start-up.
-	PublicID string `gorm:"size:32;index" json:"-"`
 }
 
 // Feed is a subscription target, shared across users.

@@ -2690,217 +2690,24 @@ textarea.input {
   }
 }
 
-/* ---------------------------------------------------------------- accounts
+/* ---------------------------------------------------------------- account pane
  *
- * The switcher is a list, not a form: one row per saved login, everything about a row in one line
- * so eight of them fit without scrolling the settings window.
+ * One login per browser, so the pane is a form and a button rather than a list. The form is a card
+ * of its own: changing a password is a deliberate act with three fields, and putting it inline with
+ * the sign-out row would make the two look equally routine.
  */
 
-.accounts-section {
-  display: grid;
+.account-form {
+  display: flex;
+  flex-direction: column;
   gap: var(--rs-space-3);
+  padding: var(--rs-space-4);
 }
 
-.account-list {
-  display: grid;
-  padding: 0 var(--rs-space-2) var(--rs-space-2);
-}
-
-/* The active row is marked by an inset bar, not a filled card: the reader needs to read rows, and
- * a tinted block at full width shouts louder than the names inside it. */
-.account-row {
-  position: relative;
+.account-form-actions {
   display: flex;
-  align-items: center;
-  gap: var(--rs-space-3);
-  padding: var(--rs-space-2) var(--rs-space-3);
-  border-radius: var(--rs-radius-sm);
-  cursor: pointer;
-  transition: background-color var(--rs-dur-1) var(--rs-ease-enter);
-}
-
-.account-row:hover {
-  background-color: var(--rs-row-hover);
-}
-
-/* An inset ring, so it keeps its 2px against the row's own fill instead of bleeding past the
- * radius. --rs-focus, not the accent: a ring has to clear 3:1 against whatever it is drawn on, and
- * the accent ink is tuned for text. */
-.account-row:focus-visible {
-  outline: 2px solid var(--rs-focus);
-  outline-offset: -2px;
-}
-
-/* The active account is marked by a 3px bar on its leading edge, not by a tinted row. The tint
- * (accent-soft, 10% of the ink) only reaches 1.1:1 against the rail, so on its own it did not say
- * "this is the account you are reading".
- *
- * This is the one place the app uses a leading bar. Rows elsewhere mark selection with the grey
- * plate (`--rs-row-active`), and mixing the two in one window is the cost paid here on purpose: an
- * account row is a radio in a list of logins rather than a place in the app, and a plate would put
- * it in the same family as a navigation target. The two idioms are kept apart rather than unified -
- * changing either one is a change to this decision, not a cleanup. */
-.account-row[data-active="true"] {
-  background-color: transparent;
-  cursor: default;
-}
-
-.account-row[data-active="true"]::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 3px;
-  height: 20px;
-  border-radius: var(--rs-radius-pill);
-  background-color: var(--rs-brand);
-  transform: translateY(-50%);
-}
-
-.account-row[data-expired="true"] {
-  cursor: default;
-}
-
-.account-row[data-expired="true"] .account-avatar {
-  opacity: 0.45;
-}
-
-.account-avatar {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  border-radius: var(--rs-radius-pill);
-  background-color: var(--rs-surface-3);
-  color: var(--rs-ink-2);
-  font-size: var(--rs-text-12);
-  font-weight: 600;
-  text-transform: uppercase;
-}
-
-.account-row-main {
-  min-width: 0;
-  flex: 1;
-}
-
-.account-row-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.account-row-name {
-  font-size: var(--rs-text-13);
-  font-weight: 550;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.account-row-sub {
-  font-size: var(--rs-text-11);
-  color: var(--rs-ink-4);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.account-row-busy {
-  flex-shrink: 0;
-  font-size: var(--rs-text-11);
-  color: var(--rs-ink-3);
-}
-
-.account-row-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--rs-space-1);
-  flex-shrink: 0;
-}
-
-.account-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  padding: 0 6px;
-  flex-shrink: 0;
-  border-radius: var(--rs-radius-pill);
-  font-size: var(--rs-text-11);
-  line-height: 1;
-}
-
-/* Both badges are the same component with the same weight, so neither may borrow the selection
- * colour: "当前账号" is a fact about the data, not a place in the app. "已过期" is a problem, so it
- * keeps the danger pair - the only status colour on this row that is semantic. */
-.account-badge[data-kind="current"] {
-  color: var(--rs-ink-2);
-  background-color: var(--rs-surface-3);
-}
-
-.account-badge[data-kind="expired"] {
-  color: var(--rs-danger);
-  background-color: var(--rs-danger-container);
-}
-
-.account-row-menu {
-  position: relative;
-}
-
-.account-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: 20;
-  min-width: 140px;
-  padding: 4px;
-  border: 1px solid var(--rs-line);
-  border-radius: var(--rs-radius-sm);
-  background-color: var(--rs-surface);
-  box-shadow: var(--rs-shadow-2);
-}
-
-.account-menu-item {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  font-size: var(--rs-text-12);
-  color: var(--rs-ink-2);
-  text-align: left;
-}
-
-.account-menu-item:hover:not(:disabled) {
-  background-color: var(--rs-row-hover);
-  color: var(--rs-ink-1);
-}
-
-.account-menu-item:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.account-hint {
-  margin: 0;
-  padding: var(--rs-space-2) var(--rs-space-3);
-  border-radius: var(--rs-radius-sm);
-  background-color: var(--rs-surface-2);
-  font-size: var(--rs-text-11);
-  color: var(--rs-ink-3);
-  line-height: var(--rs-leading-snug);
-}
-
-.account-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: var(--rs-space-3);
-  font-size: var(--rs-text-12);
-  color: var(--rs-ink-2);
-  cursor: pointer;
+  gap: var(--rs-space-2);
+  padding-top: var(--rs-space-1);
 }
 
 /* ---------------------------------------------------------------- import failures

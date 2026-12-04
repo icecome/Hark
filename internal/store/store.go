@@ -11,7 +11,6 @@ import (
 
 	"github.com/riven/riven/internal/auth"
 	"github.com/riven/riven/internal/models"
-	"github.com/riven/riven/internal/snowflake"
 )
 
 // ErrNotFound is returned when a lookup misses.
@@ -85,6 +84,7 @@ func (s *Store) ListUsers() ([]models.User, error) {
 	return users, err
 }
 
+
 // EmailTaken reports whether another account already uses the address.
 func (s *Store) EmailTaken(email, exceptUserID string) (bool, error) {
 	q := s.db.Model(&models.User{}).Where("LOWER(email) = ?", strings.ToLower(strings.TrimSpace(email)))
@@ -143,21 +143,17 @@ func (s *Store) InvalidateTokens(userID string, purpose models.TokenPurpose) err
 		Delete(&models.AuthToken{}).Error
 }
 
+
+
+
+
 // ------------------------------------------------------------------ sessions
 
-// CreateSession stores a session row for a hashed cookie token.
+// CreateSession stores a session row.
 //
-// The row is named here rather than by the caller so every path that mints a login — sign-in,
-// switching, adding another account — produces an entry the switcher can address.
+// Nothing names the row: the cookie hash is the only handle, and it is one-way. A second login for
+// the same account is a second row, which is what the hourly purge exists to bound.
 func (s *Store) CreateSession(userID, tokenHash, userAgent, ip string, ttl time.Duration) error {
-	return s.CreateSessionWithPublicID(userID, tokenHash, snowflake.NextID(), userAgent, ip, ttl)
-}
-
-// CreateSessionWithPublicID stores a session row the caller has already named.
-//
-// The public id travels alongside the hash all the way to the answer, so the browser can add the
-// row to its switcher without a second query.
-func (s *Store) CreateSessionWithPublicID(userID, tokenHash, publicID, userAgent, ip string, ttl time.Duration) error {
 	now := time.Now().UTC()
 	return s.db.Create(&models.Session{
 		TokenHash: tokenHash,
@@ -166,101 +162,7 @@ func (s *Store) CreateSessionWithPublicID(userID, tokenHash, publicID, userAgent
 		IP:        truncate(ip, 64),
 		ExpiresAt: now.Add(ttl),
 		CreatedAt: now,
-		PublicID:  publicID,
 	}).Error
-}
-
-// SessionByPublicID resolves a switcher entry to its row and account.
-//
-// An expired row is dropped on the way out, the same way SessionUser does it, so a switcher that
-// asks about a dead entry converges on "gone" rather than "still there but unusable".
-func (s *Store) SessionByPublicID(publicID string) (*models.Session, *models.User, error) {
-	var session models.Session
-	err := s.db.Where("public_id = ?", publicID).First(&session).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, nil, err
-	}
-	if time.Now().UTC().After(session.ExpiresAt) {
-		// Not deleted: the switcher asks about every id it holds, including lapsed ones, and a
-		// lookup that erased its own subject would report "gone" for a row it is supposed to mark
-		// expired. PurgeExpired owns deletion.
-		return &session, nil, ErrNotFound
-	}
-	user, err := s.UserByID(session.UserID)
-	if err != nil {
-		return nil, nil, err
-	}
-	if user.Disabled {
-		return nil, nil, ErrNotFound
-	}
-	return &session, user, nil
-}
-
-// SessionPublicIDByTokenHash names the session behind a cookie token, or reports that the token
-// is not one of ours.
-func (s *Store) SessionPublicIDByTokenHash(tokenHash string) (string, error) {
-	var session models.Session
-	err := s.db.Select("public_id").Where("token_hash = ?", tokenHash).First(&session).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return "", ErrNotFound
-	}
-	if err != nil {
-		return "", err
-	}
-	return session.PublicID, nil
-}
-
-// SessionPublicIDAndExpiry names the session behind a cookie token without touching it.
-//
-// The switcher's own-entry lookup goes through here rather than SessionByPublicID: that one drops
-// an expired row as a side effect of being asked, which would erase the very entry the reader is
-// looking at. Expiry is reported, not acted on.
-func (s *Store) SessionPublicIDAndExpiry(tokenHash string) (publicID string, expired bool, err error) {
-	var session models.Session
-	err = s.db.Select("public_id", "expires_at").Where("token_hash = ?", tokenHash).First(&session).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return "", false, ErrNotFound
-	}
-	if err != nil {
-		return "", false, err
-	}
-	return session.PublicID, time.Now().UTC().After(session.ExpiresAt), nil
-}
-
-// DeleteSessionByPublicID removes one switcher entry. Idempotent: deleting a row that is already
-// gone is not an error, because the switcher may be tidying a session the server has since dropped.
-func (s *Store) DeleteSessionByPublicID(publicID string) error {
-	return s.db.Where("public_id = ?", publicID).Delete(&models.Session{}).Error
-}
-
-// CountUserSessions reports how many logins an account currently holds, which is what the switcher
-// limit counts.
-func (s *Store) CountUserSessions(userID string) (int64, error) {
-	var n int64
-	err := s.db.Model(&models.Session{}).Where("user_id = ?", userID).Count(&n).Error
-	return n, err
-}
-
-// BackfillSessionPublicIDs names the sessions written before the column existed.
-//
-// Without it those rows are invisible to the switcher — the reader would appear signed in with no
-// entry in the list. It runs once at start-up and returns how many rows it named.
-func (s *Store) BackfillSessionPublicIDs(newID func() string) (int, error) {
-	var rows []models.Session
-	if err := s.db.Where("public_id = '' OR public_id IS NULL").Find(&rows).Error; err != nil {
-		return 0, err
-	}
-	for i := range rows {
-		if err := s.db.Model(&models.Session{}).
-			Where("token_hash = ?", rows[i].TokenHash).
-			Update("public_id", newID()).Error; err != nil {
-			return i, err
-		}
-	}
-	return len(rows), nil
 }
 
 // SessionUser resolves a cookie token to its account, dropping the row when it has expired.
@@ -275,9 +177,9 @@ func (s *Store) SessionUser(tokenHash string) (*models.User, error) {
 	}
 	if time.Now().UTC().After(session.ExpiresAt) {
 		// Deliberately not deleted here. This runs from the session middleware on *every* request,
-		// so deleting turned the first request after expiry into the moment the row vanished —
-		// which left the switcher unable to name the login it was about to offer a re-login for.
-		// PurgeExpired already clears dead rows hourly; resolution only reports "not signed in".
+		// so deleting would make the first request after expiry the moment the row vanished, which
+		// turns a read path into a write. PurgeExpired clears dead rows hourly; resolution only
+		// reports "not signed in".
 		return nil, ErrNotFound
 	}
 	user, err := s.UserByID(session.UserID)
