@@ -487,18 +487,17 @@ func mountApp(r *gin.Engine, appDir string) {
 
 // missingWebPage explains a missing build instead of showing a blank screen.
 const missingWebPage = `<!doctype html>
-<html><head><meta charset="utf-8"><title>Hark · no web build</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>踪声 · 缺少前端构建</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f7f7;
-color:#0a0a0a;font:15px/1.6 -apple-system,"Segoe UI",system-ui,sans-serif}
+color:#0a0a0a;font:15px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
 .c{max-width:560px;padding:32px;background:#fff;border:1px solid #ebebeb;border-radius:16px}
 h1{margin:0 0 10px;font-size:20px}p{margin:0 0 12px;color:#525252}
 code{background:#f7f7f7;padding:1px 5px;border-radius:5px;font:12.5px ui-monospace,monospace}</style>
 </head><body><div class="c">
-<h1>The web build is missing</h1>
-<p>The API is running, but no <code>index.html</code> was found in the web directory.</p>
-<p>Build the Folo renderer and point <code>HARK_WEB_DIR</code> at it, or use the bundled image
-which includes the build.</p>
-<p>Meanwhile the account pages work: <a href="/setup">/setup</a></p>
+<h1>缺少前端构建</h1>
+<p>接口在运行，但 web 目录里没有找到 <code>index.html</code>。</p>
+<p>构建兼容前端产物并把 <code>HARK_WEB_DIR</code> 指向它，或使用自带构建的镜像。</p>
+<p>账号页面仍然可用：<a href="/setup">/setup</a></p>
 </div></body></html>`
 
 // renderShell reads the built index.html and appends the theme links.

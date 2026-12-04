@@ -136,6 +136,9 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
   const [categories, setCategories] = useState<Category[]>([])
   const [lists, setLists] = useState<ReadingList[]>([])
   const [sidebarError, setSidebarError] = useState("")
+  // True until the first sidebar load settles. Without it the rail renders "no subscriptions yet"
+  // for one frame on every reload, which reads as data loss.
+  const [sidebarLoading, setSidebarLoading] = useState(true)
 
   const [selection, setSelection] = useState<Selection>({ kind: "all" })
   const [entries, setEntries] = useState<Entry[]>([])
@@ -154,10 +157,16 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
   const [scopeUnread, setScopeUnread] = useState(0)
 
   const [openId, setOpenId] = useState<string | null>(null)
+  // The entry the reader last tried to open, kept so a failed load can be retried in place.
+  const [openEntryRef, setOpenEntryRef] = useState<Entry | null>(null)
   const [detail, setDetail] = useState<EntryDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [extracting, setExtracting] = useState(false)
   const [extractError, setExtractError] = useState("")
+  // detailError is the load failure; extractError is the full-text failure. They used to share one
+  // string, so a failed load rendered inside the article body — which is not there when the load
+  // failed.
+  const [detailError, setDetailError] = useState("")
 
   const [showAddFeed, setShowAddFeed] = useState(false)
 
@@ -199,6 +208,8 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         return
       }
       setSidebarError(friendlyError(err))
+    } finally {
+      setSidebarLoading(false)
     }
   }, [])
 
@@ -392,15 +403,17 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
   const openEntry = useCallback(
     async (entry: Entry) => {
       setOpenId(entry.id)
+      setOpenEntryRef(entry)
       setDetail(null)
       setDetailLoading(true)
+      setDetailError("")
       setExtractError("")
       setMobileView("reader")
 
       try {
         setDetail(await getEntry(entry.id))
       } catch (err) {
-        setExtractError(friendlyError(err))
+        setDetailError(friendlyError(err))
       } finally {
         setDetailLoading(false)
       }
@@ -423,6 +436,10 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
     },
     [refreshSidebar],
   )
+
+  const retryOpenEntry = useCallback(() => {
+    if (openEntryRef) void openEntry(openEntryRef)
+  }, [openEntry, openEntryRef])
 
   const toggleStar = useCallback(
     async (entry: Entry) => {
@@ -1209,6 +1226,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
           hideReadFeeds={preferences.hideReadFeeds}
           groupFeedsBySite={preferences.groupFeedsBySite}
           view={activeView}
+          loading={sidebarLoading}
           query={query}
           onViewChange={changeView}
           onQueryChange={setQuery}
@@ -1247,6 +1265,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
           openId={openId}
           onToggleUnreadOnly={toggleUnreadOnly}
           onRefresh={refreshList}
+          onRetry={() => void loadPage()}
           onOpen={openRow}
           onMarkAllRead={markAll}
           onLoadMore={loadMore}
@@ -1271,9 +1290,11 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         size={appearance.size}
         extracting={extracting}
         extractError={extractError}
+        loadError={detailError}
         onStar={starOpen}
         onExtract={extractFullText}
         onBack={backToList}
+        onRetry={retryOpenEntry}
       />
 
       {settingsSection && (

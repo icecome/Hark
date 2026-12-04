@@ -740,8 +740,9 @@ body.is-resizing * {
 .nav-row { position: relative; }
 @media (pointer: coarse) {
   .row-more { display: grid; }
-  /* 为行尾按钮让位，避免文字被压住 */
+  /* 为行尾按钮让位，避免文字被压住。文章行同样需要一个：按钮绝对定位在行尾，长标题会钻到它下面。 */
   .nav-row:has(.row-more) .nav-item { padding-right: 28px; }
+  .entry:has(.row-more) .entry-open { padding-right: 34px; }
 }
 
 /* A fixed slot, not the glyph's own width: a 12px caret, a 16px view glyph and a 16px favicon all
@@ -2874,7 +2875,9 @@ textarea.input {
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 30;
-    width: var(--hs-sidebar-w);
+    /* On a 280px phone the 264px column would cover the whole viewport and leave no scrim to tap.
+     * Leaving 72px of it visible keeps "tap outside to close" available. */
+    width: min(var(--hs-sidebar-w), calc(100vw - 72px));
     background-color: var(--hs-surface);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -2911,6 +2914,27 @@ textarea.input {
 @media (max-width: 768px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The settings window is a two-column grid at every width, so on a phone the 208px nav left the
+   * pane about 160px wide and the page became unreadable. Stack it and scroll the nav sideways. */
+  .settings-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-nav {
+    border-right: 0;
+    border-bottom: 1px solid var(--hs-line);
+  }
+
+  .settings-nav .scroll-view {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .settings-nav .nav-row {
+    flex: 0 0 auto;
   }
 
   /* Below this width the columns take turns, so there is no seam left to drag. */

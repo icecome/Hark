@@ -14,9 +14,12 @@ interface ReaderProps {
   size: "s" | "m" | "l"
   extracting: boolean
   extractError: string
+  /** The list load failed; shown instead of "pick an article", which would be a lie. */
+  loadError: string
   onStar: () => void
   onExtract: () => void
   onBack: () => void
+  onRetry: () => void
 }
 
 /** The right column: one article, set for reading. */
@@ -27,9 +30,11 @@ export const Reader = memo(function Reader({
   size,
   extracting,
   extractError,
+  loadError,
   onStar,
   onExtract,
   onBack,
+  onRetry,
 }: ReaderProps) {
   const entry = detail?.entry
 
@@ -78,7 +83,22 @@ export const Reader = memo(function Reader({
       <ScrollArea className="reader-scroll">
         {loading && !detail && <ArticleSkeleton />}
 
-        {!loading && !detail && (
+        {/* The failure branch comes first: with an empty detail the reader used to show "pick an
+            article", which reads as "your click did nothing" rather than "the load failed". */}
+        {!loading && !detail && loadError && (
+          <div className="center-state" style={{ height: "100%" }} role="alert">
+            <span className="state-mark">
+              <IconRss size={20} />
+            </span>
+            <span className="state-title">这篇文章没能打开</span>
+            <span className="state-body">{loadError}</span>
+            <button className="btn btn-sm" onClick={onRetry} style={{ marginTop: 12 }}>
+              重试
+            </button>
+          </div>
+        )}
+
+        {!loading && !detail && !loadError && (
           <div className="center-state" style={{ height: "100%" }}>
             <span className="state-mark">
               <IconRss size={20} />

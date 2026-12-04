@@ -512,11 +512,14 @@ async function main() {
     check("fetching one entry returns it", res.status === 200 && res.json?.data?.entries?.id === entryID, String(res.status))
 
     // ------------------------------------------------------------ admin pages
+    // The admin pages are server-rendered and in Chinese: they are the only surface with no
+    // translation layer of its own, so a stray English label here is a real defect.
     res = await http("/admin/users")
-    check("the admin accounts page renders", res.status === 200 && res.text.includes("Accounts"))
+    check("the admin accounts page renders", res.status === 200 && res.text.includes("账号"))
+    check("the accounts page is in Chinese", res.text.includes("创建账号") && !res.text.includes("Create account"))
     res = await http("/admin/feeds")
     check("the admin feeds page renders", res.status === 200 && res.text.includes("E2E Test Blog"), String(res.status))
-    check("the feeds page shows the poll state", res.text.includes("ok") || res.text.includes("backing off"))
+    check("the feeds page shows the poll state", res.text.includes("正常") || res.text.includes("退避中"))
 
     res = await http("/api/admin/users", {
       method: "POST",

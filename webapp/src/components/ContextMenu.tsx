@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
+import { getPopoverRoot } from "../lib/overlays"
+
 import { IconCheck, IconChevronRight } from "./icons"
 
 /** One row in a context menu. */
@@ -73,9 +75,12 @@ export function ContextMenu({ x, y, entries, onClose }: MenuState & { onClose: (
     }
   }, [onClose])
 
+  // Portalled into the trap island, not straight into <body>: a dialog's focus trap only counts
+  // controls inside elements marked data-focus-trap-portal, so a menu opened from inside a dialog
+  // would otherwise be skipped by Tab.
   return createPortal(
     <MenuPanel entries={entries} x={x} y={y} onClose={onClose} />,
-    document.body,
+    getPopoverRoot(),
   )
 }
 

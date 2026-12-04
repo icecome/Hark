@@ -174,7 +174,7 @@ func (h *Setup) Page(c *gin.Context) {
 		"Exhausted":     user == nil && !pending && uninitialised,
 		"TokenRequired": user == nil && !pending && !uninitialised,
 		"Email":         "",
-		"Title":         "Set up Hark",
+		"Title":         "初始化 · 踪声",
 	}
 	if user != nil {
 		data["Email"] = user.Email

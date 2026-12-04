@@ -17,6 +17,8 @@ interface EntryListProps {
   openId: string | null
   onToggleUnreadOnly: () => void
   onRefresh: () => void
+  /** Reloads the current page after a failure. Same work as onRefresh, different affordance. */
+  onRetry: () => void
   onOpen: (entry: Entry) => void
   onMarkAllRead: () => void
   onLoadMore: () => void
@@ -46,6 +48,7 @@ export const EntryList = memo(function EntryList({
   openId,
   onToggleUnreadOnly,
   onRefresh,
+  onRetry,
   onOpen,
   onMarkAllRead,
   onLoadMore,
@@ -98,7 +101,15 @@ export const EntryList = memo(function EntryList({
       </div>
 
       <ScrollArea className="entry-list" onContextMenu={onAreaMenu}>
-        {error && <p className="error-text" style={{ padding: "8px 12px" }}>{error}</p>}
+        {error && (
+          <div className="center-state" style={{ height: "auto", paddingTop: 48 }} role="alert">
+            <span className="state-title">列表没能加载</span>
+            <span className="state-body">{error}</span>
+            <button className="btn btn-sm" onClick={onRetry} style={{ marginTop: 12 }}>
+              重试
+            </button>
+          </div>
+        )}
 
         {loading && entries.length === 0 && <ListSkeleton />}
 

@@ -4,14 +4,17 @@ import "html/template"
 
 // The onboarding and admin pages are plain server-rendered HTML on purpose.
 //
-// The React app is 27 MB of hashed assets. If it fails to load — wrong build copied into the
+// The React app is a bundle of hashed assets. If it fails to load — wrong build copied into the
 // image, an aggressive proxy rewriting paths — an administrator who can only reach the React app
 // is locked out of their own instance with no way back in. These pages depend on nothing.
+//
+// They are in Chinese because the product UI is: a first-run screen in a different language from
+// the app behind it reads as a different product.
 
 // setupTemplate covers both the sign-in-with-token step and the forced profile step; the data
 // decides which half renders.
 var setupTemplate = template.Must(template.New("setup").Parse(`<!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -44,6 +47,7 @@ var setupTemplate = template.Must(template.New("setup").Parse(`<!doctype html>
   h1 { margin: 0 0 6px; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
   .sub { margin: 0 0 22px; color: var(--text-2); font-size: 13.5px; }
   label { display: block; margin: 14px 0 6px; font-size: 13px; font-weight: 500; }
+  .field-hint { margin: 6px 0 0; color: var(--text-2); font-size: 12.5px; }
   input {
     width: 100%; padding: 10px 12px; font: inherit; color: var(--text);
     background: var(--canvas); border: 1px solid var(--border);
@@ -87,52 +91,73 @@ var setupTemplate = template.Must(template.New("setup").Parse(`<!doctype html>
 <body>
 <div class="card">
 {{if .NeedsSetup}}
-  <h1>Finish your account</h1>
-  <p class="sub">This instance created <code>admin@example.com</code> on first boot. Replace it and pick a password to continue.</p>
+  <h1>完善账号</h1>
+  <p class="sub">首次启动时创建了占位账号 <code>admin@example.com</code>。请换成你自己的邮箱并设置密码后继续。</p>
   <form id="profile">
-    <label for="email">Email</label>
+    <label for="email">邮箱</label>
     <input id="email" type="email" value="{{.Email}}" required>
-    <label for="password">New password</label>
+    <p class="field-hint">不能使用占位地址 <code>admin@example.com</code>。</p>
+    <label for="password">新密码</label>
     <input id="password" type="password" minlength="8" required autocomplete="new-password">
-    <label for="confirm">Confirm password</label>
+    <label for="confirm">确认密码</label>
     <input id="confirm" type="password" minlength="8" required autocomplete="new-password">
-    <button type="submit">Save and continue</button>
+    <button type="submit">保存并继续</button>
   </form>
 {{else if .HasUser}}
-  <h1>You are signed in</h1>
-  <p class="sub">Your account is ready.</p>
-  <button onclick="location.href='/'">Open Hark</button>
+  <h1>你已登录</h1>
+  <p class="sub">账号已就绪。</p>
+  <button onclick="location.href='/'">打开踪声</button>
 {{else if .Exhausted}}
-  <h1>Enrolment token expired</h1>
-  <p class="sub">No account on this instance has a password yet, and the one-time token from first boot has expired or was already used. Nothing can sign in until it is reissued.</p>
-  <p class="hint">The first-boot token is printed in the container log and expires after 24 hours by default:</p>
+  <h1>初始化令牌已失效</h1>
+  <p class="sub">本实例还没有任何可用密码登录的账号，而首次启动打印的一次性令牌已过期或已被使用。在重新签发之前，没有任何账号能登录。</p>
+  <p class="hint">首次启动令牌打印在容器日志里，默认 24 小时有效：</p>
   <p class="hint"><code class="cmd">docker compose logs hark | grep token</code></p>
-  <p class="hint">If it has expired, an administrator has to issue a fresh one for the account at <code>/admin/users</code>.</p>
+  <p class="hint">若已过期，需要管理员在 <code>/admin/users</code> 为该账号重新签发一个。</p>
 {{else if .TokenRequired}}
-  <h1>A token is required</h1>
-  <p class="sub">This page sets up an account from a one-time token. You do not have one yet, and there is nothing to sign in with here.</p>
-  <p class="hint">Already have an account? <a href="/">Sign in with your email and password</a>.</p>
-  <p class="hint">Need an account? An administrator creates it at <code>/admin/users</code> and hands you the token it prints.</p>
+  <h1>需要一次性令牌</h1>
+  <p class="sub">这个页面用一次性令牌完成账号初始化。你目前没有令牌，这里也没有可用于登录的凭据。</p>
+  <p class="hint">已有账号？<a href="/">用邮箱和密码登录</a>。</p>
+  <p class="hint">需要账号？由管理员在 <code>/admin/users</code> 创建，并把打印出的令牌交给你。</p>
 {{else}}
-  <h1>First run</h1>
-  <p class="sub">This instance was just deployed. Enter the one-time token from the container log, then choose the email address and password this account will use from now on.</p>
+  <h1>首次初始化</h1>
+  <p class="sub">本实例刚刚部署。填入容器日志里的一次性令牌，然后设置这个账号此后使用的邮箱和密码。</p>
   <form id="enrolform">
-    <label for="token">One-time token</label>
+    <label for="token">一次性令牌</label>
     <input id="token" autocomplete="off" placeholder="ABCD-EFGH-IJKL-MNOP">
-    <label for="email">Email</label>
+    <label for="email">邮箱</label>
     <input id="email" type="email" autocomplete="username" required>
-    <label for="password">Password</label>
+    <p class="field-hint">不能使用占位地址 <code>admin@example.com</code>，请填写你自己的邮箱。</p>
+    <label for="password">密码</label>
     <input id="password" type="password" minlength="8" autocomplete="new-password" required>
-    <label for="confirm">Confirm password</label>
+    <label for="confirm">确认密码</label>
     <input id="confirm" type="password" minlength="8" autocomplete="new-password" required>
-    <button type="submit">Set up account</button>
+    <button type="submit">完成初始化</button>
   </form>
-  <p class="hint">The token works once and expires after 24 hours. After this step you sign in with the email and password you set here.</p>
-  <p class="hint">Where is the token? <code class="cmd">docker compose logs hark | grep token</code></p>
+  <p class="hint">令牌只能用一次，24 小时内有效。完成之后用这里设置的邮箱和密码登录。</p>
+  <p class="hint">令牌在哪？<code class="cmd">docker compose logs hark | grep token</code></p>
 {{end}}
 <div class="msg" id="msg" hidden></div>
 </div>
 <script>
+const PLACEHOLDER_EMAIL = 'admin@example.com';
+
+// The API answers in English so both clients can share one contract; this page is the only
+// consumer that has no translation layer of its own, so it carries the map.
+const MESSAGES = {
+  'Choose an address other than the placeholder one': '不能使用占位地址，请填写你自己的邮箱。',
+  'A token, an email address and a password are required': '请填写令牌、邮箱和密码。',
+  'Enter a valid email address': '请输入有效的邮箱地址。',
+  'The one-time token is required': '请填写一次性令牌。',
+  'This token is invalid, used or expired. An administrator can issue a new one at /admin/users.':
+    '令牌无效、已被使用或已过期。请让管理员在 /admin/users 重新签发一个。',
+  'That email is already in use': '该邮箱已被占用。',
+  'password must be at least 8 characters': '密码至少 8 位。',
+  'password must be at most 200 characters': '密码最多 200 位。',
+  'Could not check the address': '无法检查该邮箱，请稍后重试。',
+  'Could not save the account': '无法保存账号，请稍后重试。',
+  'Current password is incorrect': '当前密码不正确。',
+};
+
 const msg = document.getElementById('msg');
 function say(text, kind) {
   msg.textContent = text;
@@ -148,9 +173,19 @@ async function post(url, body) {
   });
   let data = {};
   try { data = await res.json(); } catch (e) {}
-  if (!res.ok) throw new Error(data.message || ('HTTP ' + res.status));
+  if (!res.ok) throw new Error(MESSAGES[data.message] || data.message || ('HTTP ' + res.status));
   return data;
 }
+
+// Rejected before the round trip: the placeholder is guaranteed to fail, and letting the server
+// say so costs a request and one more confusing moment.
+function checkEmail(email) {
+  if (email.toLowerCase() === PLACEHOLDER_EMAIL) {
+    return '不能使用占位地址，请填写你自己的邮箱。';
+  }
+  return '';
+}
+
 const profile = document.getElementById('profile');
 if (profile) {
   profile.addEventListener('submit', async (e) => {
@@ -158,8 +193,10 @@ if (profile) {
     const email = document.getElementById('email').value.trim();
     const password = document.getElementById('password').value;
     const confirm = document.getElementById('confirm').value;
-    if (password !== confirm) return say('The two passwords do not match.');
-    if (password.length < 8) return say('Use at least 8 characters.');
+    const emailProblem = checkEmail(email);
+    if (emailProblem) return say(emailProblem);
+    if (password !== confirm) return say('两次输入的密码不一致。');
+    if (password.length < 8) return say('密码至少 8 位。');
     try {
       await post('/api/setup/profile', { email, newPassword: password });
       location.href = '/';
@@ -174,8 +211,10 @@ if (enrolform) {
     const email = document.getElementById('email').value.trim();
     const password = document.getElementById('password').value;
     const confirm = document.getElementById('confirm').value;
-    if (password !== confirm) return say('The two passwords do not match.');
-    if (password.length < 8) return say('Use at least 8 characters.');
+    const emailProblem = checkEmail(email);
+    if (emailProblem) return say(emailProblem);
+    if (password !== confirm) return say('两次输入的密码不一致。');
+    if (password.length < 8) return say('密码至少 8 位。');
     try {
       await post('/api/setup/enrol', { token, email, password });
       location.href = '/';
@@ -188,11 +227,11 @@ if (enrolform) {
 
 // usersTemplate is the administrator's account table.
 var usersTemplate = template.Must(template.New("users").Parse(`<!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Accounts · Hark</title>
+<title>账号 · 踪声</title>
 <style>
   :root {
     --canvas: #f7f7f7; --surface: #fff; --text: #0a0a0a; --text-2: #737373;
@@ -222,7 +261,7 @@ var usersTemplate = template.Must(template.New("users").Parse(`<!doctype html>
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th {
     text-align: left; padding: 12px 16px; font-size: 12px; font-weight: 600;
-    text-transform: uppercase; letter-spacing: .04em; color: var(--text-2);
+    letter-spacing: .04em; color: var(--text-2);
     border-bottom: 1px solid var(--border);
   }
   td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
@@ -258,32 +297,32 @@ var usersTemplate = template.Must(template.New("users").Parse(`<!doctype html>
 </head>
 <body>
 <div class="wrap">
-  <h1>Accounts</h1>
-  <p class="sub">Create a reader account and hand over its one-time token. There is no public sign-up.</p>
+  <h1>账号</h1>
+  <p class="sub">创建读者账号并把一次性令牌交给对方。本实例不开放注册。</p>
 
   <div class="card">
     <table>
       <thead>
-        <tr><th>Email</th><th>Name</th><th>Role</th><th>State</th><th>Created</th><th></th></tr>
+        <tr><th>邮箱</th><th>名称</th><th>角色</th><th>状态</th><th>创建时间</th><th></th></tr>
       </thead>
       <tbody>
       {{range .Users}}
         <tr>
           <td>{{.Email}}</td>
           <td>{{.Name}}</td>
-          <td><span class="tag {{.Role}}">{{.Role}}</span></td>
+          <td><span class="tag {{.Role}}">{{if eq .Role "admin"}}管理员{{else}}读者{{end}}</span></td>
           <td>
-            {{if .Disabled}}<span class="tag off">disabled</span>{{end}}
-            {{if .NeedsSetup}}<span class="tag user">needs setup</span>{{end}}
-            {{if not .HasPassword}}<span class="tag user">token only</span>{{end}}
+            {{if .Disabled}}<span class="tag off">已停用</span>{{end}}
+            {{if .NeedsSetup}}<span class="tag user">待初始化</span>{{end}}
+            {{if not .HasPassword}}<span class="tag user">仅令牌</span>{{end}}
           </td>
           <td>{{.CreatedAt}}</td>
           <td>
             <div class="row">
-              <button data-reset="{{.ID}}" data-email="{{.Email}}">Issue token</button>
+              <button data-reset="{{.ID}}" data-email="{{.Email}}">签发令牌</button>
               {{if ne .ID $.CurrentID}}
                 <button class="danger" data-toggle="{{.ID}}" data-disabled="{{.Disabled}}">
-                  {{if .Disabled}}Enable{{else}}Disable{{end}}
+                  {{if .Disabled}}启用{{else}}停用{{end}}
                 </button>
               {{end}}
             </div>
@@ -294,11 +333,11 @@ var usersTemplate = template.Must(template.New("users").Parse(`<!doctype html>
     </table>
     <div class="add">
       <input id="new-email" type="email" placeholder="reader@example.com" style="flex:1;min-width:220px">
-      <input id="new-name" placeholder="Display name" style="width:150px">
+      <input id="new-name" placeholder="显示名称" style="width:150px">
       <!-- Optional on purpose: with a password the account is usable immediately; without one it
            can only be entered by redeeming the token this form prints. -->
-      <input id="new-password" type="password" placeholder="Initial password (optional)" style="width:200px" autocomplete="new-password">
-      <button class="primary" id="create">Create account</button>
+      <input id="new-password" type="password" placeholder="初始密码（可选）" style="width:200px" autocomplete="new-password">
+      <button class="primary" id="create">创建账号</button>
     </div>
   </div>
   <div class="out" id="out" hidden></div>
@@ -322,20 +361,15 @@ document.getElementById('create').addEventListener('click', async () => {
   const email = document.getElementById('new-email').value.trim();
   const name = document.getElementById('new-name').value.trim();
   const password = document.getElementById('new-password').value;
-  if (!email) return show('An email address is required.');
-  if (password && password.length < 8) return show('The password must be at least 8 characters.');
+  if (!email) return show('请填写邮箱地址。');
+  if (password && password.length < 8) return show('密码至少 8 位。');
   try {
     const r = await call('/api/admin/users', 'POST', { email, name, password });
-    show('Account created.
-Email: ' + r.data.email + '
-Token: ' + r.data.token +
-         '
-
-' + (password
-           ? 'The account can sign in with the password you set. The token above is a reset credential.'
-           : 'No password was set: the holder has to open /setup and redeem the token above.') +
-         '
-The token expires in 7 days and works once.');
+    const tail = password
+      ? '该账号可以直接用你设置的密码登录；上面的令牌是重置凭据。'
+      : '未设置密码：对方需要打开 /setup 兑换上面的令牌。';
+    show('账号已创建。\n邮箱：' + r.data.email + '\n令牌：' + r.data.token + '\n\n' + tail +
+         '\n令牌 7 天内有效，且只能使用一次。');
     setTimeout(() => location.reload(), 100);
   } catch (e) { show(e.message); }
 });
@@ -343,7 +377,7 @@ document.querySelectorAll('[data-reset]').forEach((btn) => {
   btn.addEventListener('click', async () => {
     try {
       const r = await call('/api/admin/users/' + btn.dataset.reset + '/reset-password', 'POST', {});
-      show('Token for ' + r.data.email + ':\n' + r.data.token + '\n\n' + r.data.note);
+      show('账号 ' + r.data.email + ' 的令牌：\n' + r.data.token + '\n\n' + r.data.note);
     } catch (e) { show(e.message); }
   });
 });
@@ -362,12 +396,12 @@ document.querySelectorAll('[data-toggle]').forEach((btn) => {
 
 // feedsTemplate is the administrator's grab-status table.
 var feedsTemplate = template.Must(template.New("feeds").Parse(`<!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="30">
-<title>Feeds · Hark</title>
+<title>订阅源 · 踪声</title>
 <style>
   :root {
     --canvas: #f7f7f7; --surface: #fff; --text: #0a0a0a; --text-2: #737373;
@@ -397,7 +431,7 @@ var feedsTemplate = template.Must(template.New("feeds").Parse(`<!doctype html>
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   th {
     text-align: left; padding: 11px 14px; font-size: 11.5px; font-weight: 600;
-    text-transform: uppercase; letter-spacing: .04em; color: var(--text-2);
+    letter-spacing: .04em; color: var(--text-2);
     border-bottom: 1px solid var(--border); white-space: nowrap;
   }
   td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -425,17 +459,17 @@ var feedsTemplate = template.Must(template.New("feeds").Parse(`<!doctype html>
 </head>
 <body>
 <div class="wrap">
-  <h1>Feeds</h1>
-  <p class="sub">Polling status for every feed. The page refreshes every 30 seconds. Last check: {{.Now}}</p>
-  <div class="nav"><a href="/admin/users">Accounts</a><a href="/">Open the reader</a></div>
+  <h1>订阅源</h1>
+  <p class="sub">每个订阅源的抓取状态。页面每 30 秒刷新一次。最近检查：{{.Now}}</p>
+  <div class="nav"><a href="/admin/users">账号</a><a href="/">打开阅读器</a></div>
 
   <div class="card">
     {{if .Feeds}}
     <table>
       <thead>
         <tr>
-          <th>Feed</th><th>State</th><th class="num">Entries</th><th class="num">Readers</th>
-          <th>Last success</th><th>Next check</th><th class="num">Fails</th>
+          <th>订阅源</th><th>状态</th><th class="num">条目</th><th class="num">读者</th>
+          <th>上次成功</th><th>下次检查</th><th class="num">失败次数</th>
         </tr>
       </thead>
       <tbody>
@@ -447,13 +481,13 @@ var feedsTemplate = template.Must(template.New("feeds").Parse(`<!doctype html>
           </td>
           <td>
             {{if .BackingOff}}
-              <span class="tag wait">backing off</span>
+              <span class="tag wait">退避中</span>
               {{if .ErrorMessage}}<div class="err-msg" title="{{.ErrorMessage}}">{{.ErrorMessage}}</div>{{end}}
             {{else if .ErrorMessage}}
-              <span class="tag err">error</span>
+              <span class="tag err">失败</span>
               <div class="err-msg" title="{{.ErrorMessage}}">{{.ErrorMessage}}</div>
             {{else}}
-              <span class="tag ok">ok</span>
+              <span class="tag ok">正常</span>
             {{end}}
           </td>
           <td class="num">{{.EntryCount}}</td>
@@ -466,7 +500,7 @@ var feedsTemplate = template.Must(template.New("feeds").Parse(`<!doctype html>
       </tbody>
     </table>
     {{else}}
-    <div class="empty">No feeds yet. Subscribe to one from the reader.</div>
+    <div class="empty">还没有订阅源。在阅读器里添加一个。</div>
     {{end}}
   </div>
 </div>

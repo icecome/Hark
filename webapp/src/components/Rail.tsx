@@ -40,6 +40,8 @@ interface RailProps {
   groupFeedsBySite: boolean
   /** The timeline's view filter, or -1 for every view. */
   view: number
+  /** True until the first load settles; the empty state waits for it. */
+  loading: boolean
   query: string
   onViewChange: (view: number) => void
   onQueryChange: (value: string) => void
@@ -126,6 +128,7 @@ export const Rail = memo(function Rail({
   hideReadFeeds,
   groupFeedsBySite,
   view,
+  loading,
   query,
   onViewChange,
   onQueryChange,
@@ -374,7 +377,7 @@ export const Rail = memo(function Rail({
             onFeedMenu={onFeedMenu}
           />
 
-          {feeds.length === 0 && (
+          {!loading && feeds.length === 0 && (
             <p className="hint" style={{ padding: "8px 8px 0" }}>
               还没有订阅源。用右上角的加号添加，或在设置里导入 OPML。
             </p>

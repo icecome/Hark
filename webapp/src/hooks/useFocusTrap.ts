@@ -20,9 +20,9 @@ const TRAP_PORTAL = "[data-focus-trap-portal]"
  * page, but the keyboard still walks straight out of the dialog and lands on the list underneath
  * unless something stops it. This hook supplies that something.
  *
- * The listener lives on document, not on the panel: a popover portalled to <body> does not bubble
- * through the panel, so a panel-only listener would let Tab escape into the settings underneath.
- * A containment guard keeps other dialogs out of this trap.
+ * The listener lives on document, not on the panel: Tab has to be intercepted before the browser
+ * moves focus out, and a keydown on the panel would never fire for the last control in it. The
+ * containment guard keeps other dialogs out of this trap.
  *
  *   1. focus moves into the dialog on mount, preferring the element the caller marks `autoFocus`,
  *      then the first focusable child, then the panel itself;
