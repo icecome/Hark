@@ -5,7 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/riven/riven/internal/config"
+	"github.com/hark/hark/internal/config"
 )
 
 // Status answers the configuration probe.

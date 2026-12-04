@@ -14,9 +14,9 @@
  *   node scripts/inspect.mjs --sel ".some-el"   # detail for one selector
  *
  * Environment:
- *   RIVEN_ORIGIN   default http://127.0.0.1:8088
- *   RIVEN_EMAIL    default demo@localhost
- *   RIVEN_PASSWORD default Demo12345!
+ *   HARK_ORIGIN   default http://127.0.0.1:8088
+ *   HARK_EMAIL    default demo@localhost
+ *   HARK_PASSWORD default Demo12345!
  */
 
 import { createRequire } from "node:module"
@@ -35,9 +35,9 @@ try {
   process.exit(1)
 }
 
-const ORIGIN = process.env.RIVEN_ORIGIN || "http://127.0.0.1:8088"
-const EMAIL = process.env.RIVEN_EMAIL || "demo@localhost"
-const PASSWORD = process.env.RIVEN_PASSWORD || "Demo12345!"
+const ORIGIN = process.env.HARK_ORIGIN || "http://127.0.0.1:8088"
+const EMAIL = process.env.HARK_EMAIL || "demo@localhost"
+const PASSWORD = process.env.HARK_PASSWORD || "Demo12345!"
 
 const argv = process.argv.slice(2)
 const route = argValue("--route") || "/"
@@ -76,7 +76,7 @@ const report = await page.evaluate((sel) => {
       tag: el.tagName,
       id: el.id || undefined,
       cls: (el.className || "").toString().split(/\s+/).filter(Boolean).slice(0, 4).join(" ") || undefined,
-      marker: el.getAttribute("data-rv-col") || (el.hasAttribute("data-rv-shell") ? "shell" : undefined),
+      marker: el.getAttribute("data-hk-col") || (el.hasAttribute("data-hk-shell") ? "shell" : undefined),
       box: `${Math.round(rect.width)}x${Math.round(rect.height)}`,
       at: `${Math.round(rect.left)},${Math.round(rect.top)}`,
       display: cs.display,
@@ -92,10 +92,10 @@ const report = await page.evaluate((sel) => {
     title: document.title,
     viewport: `${window.innerWidth}x${window.innerHeight}`,
     markers: {
-      shell: !!document.querySelector("[data-rv-shell]"),
-      cols: document.querySelectorAll("[data-rv-col]").length,
+      shell: !!document.querySelector("[data-hk-shell]"),
+      cols: document.querySelectorAll("[data-hk-col]").length,
     },
-    columns: [...document.querySelectorAll("[data-rv-col]")].map(describe),
+    columns: [...document.querySelectorAll("[data-hk-col]")].map(describe),
   }
 
   if (sel) {

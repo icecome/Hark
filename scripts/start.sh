@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 一键构建并启动 Riven 本地实例（Linux / macOS / Git Bash）。
+# 一键构建并启动 Hark 本地实例（Linux / macOS / Git Bash）。
 #
 # 与 scripts/start.ps1 同一条流水线：编译后端、构建前端、挑端口、起服务、等健康、打印入口。
 # 产物新鲜时跳过对应步骤，重复执行只做剩下的事。
@@ -34,7 +34,7 @@ done
 # 脚本可能从任意目录被调用，一切相对路径都以仓库根为基准。
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="$ROOT/dist"
-BIN="$DIST_DIR/riven"
+BIN="$DIST_DIR/hark"
 WEB_DIR="$ROOT/webapp"
 WEB_DIST="$WEB_DIR/dist"
 THEME_DIR="$ROOT/theme"
@@ -117,7 +117,7 @@ fi
 if is_stale "$BIN" "$ROOT/cmd" "$ROOT/internal" "$ROOT/go.mod" "$ROOT/go.sum"; then
   step "编译后端"
   mkdir -p "$DIST_DIR"
-  ( cd "$ROOT" && go build -o "$BIN" ./cmd/riven ) || fail "go build 失败"
+  ( cd "$ROOT" && go build -o "$BIN" ./cmd/hark ) || fail "go build 失败"
   ok "dist/ 已更新（$(( $(wc -c <"$BIN") / 1048576 )) MB）"
 else
   ok "后端二进制是最新的，跳过编译"
@@ -149,17 +149,17 @@ DATA_DIR="$(cd "$DATA_DIR" && pwd)"
 # ---------------------------------------------------------------- 启动
 
 # 输出落盘：初始化令牌是 stdout 打印的一次性字符串，只出现一次，必须能被读到。
-LOG="$DATA_DIR/riven.log"
-ERRLOG="$DATA_DIR/riven.err.log"
+LOG="$DATA_DIR/hark.log"
+ERRLOG="$DATA_DIR/hark.err.log"
 : >"$LOG"
 : >"$ERRLOG"
 
 step "启动服务"
 
-export RIVEN_ADDR=":$PORT"
-export RIVEN_DATA_DIR="$DATA_DIR"
-export RIVEN_APP_DIR="$WEB_DIST"
-export RIVEN_THEME_DIR="$THEME_DIR"
+export HARK_ADDR=":$PORT"
+export HARK_DATA_DIR="$DATA_DIR"
+export HARK_APP_DIR="$WEB_DIST"
+export HARK_THEME_DIR="$THEME_DIR"
 
 "$BIN" >>"$LOG" 2>>"$ERRLOG" &
 PID=$!
@@ -208,7 +208,7 @@ TARGET="$BASE/"
 
 echo
 echo "===================================================================="
-echo "  Riven 已启动"
+echo "  Hark 已启动"
 echo
 echo "  地址      $TARGET"
 echo "  数据      $DATA_DIR"

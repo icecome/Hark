@@ -1,6 +1,6 @@
 # 项目定位与能力边界
 
-本文说明 riven 是什么、做到哪一步、哪些能力由本项目提供、哪些仍由外部系统决定。
+本文说明 hark 是什么、做到哪一步、哪些能力由本项目提供、哪些仍由外部系统决定。
 
 ## 覆盖范围与读者
 
@@ -10,19 +10,19 @@
 
 ## 定位
 
-riven 是一个自托管的 RSS 阅读器后端。它在一个 Go 二进制里提供三件事：
+hark 是一个自托管的 RSS 阅读器后端。它在一个 Go 二进制里提供三件事：
 
 1. 订阅源抓取与解析：客户端只提交 URL，抓取、解析、去重、入库全部在服务端完成。
 2. 兼容接口，让现成的第三方渲染层构建产物可以直接使用。
 3. 本项目自建的前端（`webapp/`）及其稳定接口 `/api/v1/*`。
 
-模块路径 `github.com/riven/riven`，二进制名 `riven`，环境变量前缀 `RIVEN_`。
+模块路径 `github.com/hark/hark`，二进制名 `hark`，环境变量前缀 `HARK_`。
 
 ## 为什么这样切分
 
 RSS 阅读器的核心工作量在服务端。把抓取与额度交给外部服务，订阅规模就受外部策略约束；把这几项职责收进自己的进程，约束只剩本机资源与配置。
 
-riven 把这四件事放在自己的进程里：
+hark 把这四件事放在自己的进程里：
 
 ```
 贴 URL → 本服务抓取 → 解析 RSS/Atom/JSON Feed → 按 GUID 去重 → 本地 SQLite → 时间线
@@ -58,7 +58,7 @@ riven 把这四件事放在自己的进程里：
 | 阅读偏好（隐藏已读源、隐藏私有源、按站点合并） | `internal/handlers/preferences.go`、`/api/v1/preferences` |
 | 主题层（独立目录，服务端注入） | `theme/` |
 | 自建前端 | `webapp/` |
-| 维护子命令（全文回填、ID 回填、统计） | `cmd/riven/subcommands.go` |
+| 维护子命令（全文回填、ID 回填、统计） | `cmd/hark/subcommands.go` |
 
 ### 本项目不提供
 
@@ -98,7 +98,7 @@ riven 把这四件事放在自己的进程里：
 
 | 命令 | 结果 |
 | --- | --- |
-| `go build -o dist/riven.exe ./cmd/riven` | 通过，产物约 28 MB |
+| `go build -o dist/hark.exe ./cmd/hark` | 通过，产物约 28 MB |
 | `go vet ./...` | 通过，无告警 |
 | `go test ./...` | 通过，5 个包共 66 个测试函数 |
 | `node scripts/verify.mjs` | 通过，86 项检查全绿 |

@@ -9,10 +9,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"github.com/riven/riven/internal/fetch"
-	"github.com/riven/riven/internal/middleware"
-	"github.com/riven/riven/internal/models"
-	"github.com/riven/riven/internal/store"
+	"github.com/hark/hark/internal/fetch"
+	"github.com/hark/hark/internal/middleware"
+	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/store"
 )
 
 // Subscription serves the subscribe and manage surface.

@@ -67,7 +67,7 @@ function Shell() {
       <section className="rail">
         <div className="rail-brand">
           <span className="brand-mark">{icon("IconRss", 20)}</span>
-          <span className="brand-text">Riven</span>
+          <span className="brand-text">Hark</span>
           <span className="brand-actions">
             {icon("IconPlus", 13)}
             {icon("IconLayers", 15)}

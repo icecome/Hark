@@ -1,4 +1,4 @@
-// Command riven is a self-hosted backend for the Folo reader.
+// Command hark is a self-hosted backend for the Folo reader.
 //
 // It serves three things from one process and one SQLite file: the bundled web renderer, the JSON
 // API that renderer expects, and the plain-HTML pages for first-run setup and account management.
@@ -16,16 +16,16 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/riven/riven/internal/auth"
-	"github.com/riven/riven/internal/config"
-	"github.com/riven/riven/internal/database"
-	"github.com/riven/riven/internal/fetch"
-	"github.com/riven/riven/internal/handlers"
-	"github.com/riven/riven/internal/icon"
-	"github.com/riven/riven/internal/models"
-	"github.com/riven/riven/internal/readability"
-	"github.com/riven/riven/internal/snowflake"
-	"github.com/riven/riven/internal/store"
+	"github.com/hark/hark/internal/auth"
+	"github.com/hark/hark/internal/config"
+	"github.com/hark/hark/internal/database"
+	"github.com/hark/hark/internal/fetch"
+	"github.com/hark/hark/internal/handlers"
+	"github.com/hark/hark/internal/icon"
+	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/readability"
+	"github.com/hark/hark/internal/snowflake"
+	"github.com/hark/hark/internal/store"
 )
 
 func main() {
@@ -47,7 +47,7 @@ func main() {
 		}
 	}
 	if err := run(); err != nil {
-		log.Fatalf("riven: %v", err)
+		log.Fatalf("hark: %v", err)
 	}
 }
 
@@ -56,7 +56,7 @@ func main() {
 // The listen address may be ":8080", which is not dialable, so the port is extracted and the
 // loopback address substituted.
 func probe() int {
-	addr := os.Getenv("RIVEN_ADDR")
+	addr := os.Getenv("HARK_ADDR")
 	if addr == "" {
 		addr = ":8080"
 	}
@@ -108,7 +108,7 @@ func run() error {
 			Retry:    time.Duration(cfg.IconRetryDays) * 24 * time.Hour,
 		})
 	} else {
-		log.Printf("icon: probing disabled by RIVEN_ICON_FETCH_ENABLED")
+		log.Printf("icon: probing disabled by HARK_ICON_FETCH_ENABLED")
 	}
 	scheduler := fetch.NewScheduler(db, fetchService, cfg.FetchInterval, cfg.FetchConcurrency)
 	scheduler.Start()

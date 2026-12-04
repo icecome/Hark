@@ -1,9 +1,9 @@
 {
-  "name": "riven-web",
+  "name": "hark-web",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Riven 的自建前端，不依赖 Folo 渲染层。",
+  "description": "Hark 的自建前端，不依赖 Folo 渲染层。",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

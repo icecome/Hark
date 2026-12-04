@@ -12,7 +12,7 @@
 ;(function () {
   "use strict"
 
-  var R = window.Riven
+  var R = window.Hark
   if (!R) return
 
   var P = R.PREFIX
@@ -72,11 +72,11 @@
     var tile = document.createElement("span")
     tile.setAttribute("data-" + P + "-brand-tile", "")
     tile.setAttribute("role", "img")
-    tile.setAttribute("aria-label", "Riven")
+    tile.setAttribute("aria-label", "Hark")
 
     var label = document.createElement("span")
     label.setAttribute("data-" + P + "-brand-name", "")
-    label.textContent = "Riven"
+    label.textContent = "Hark"
 
     block.appendChild(tile)
     block.appendChild(label)

@@ -87,35 +87,35 @@ const (
 // Load reads the environment and validates it.
 func Load() (*Config, error) {
 	cfg := &Config{
-		Addr:             env("RIVEN_ADDR", defaultAddr),
-		DataDir:          env("RIVEN_DATA_DIR", defaultDataDir),
-		WebDir:           env("RIVEN_WEB_DIR", defaultWebDir),
-		ThemeDir:         env("RIVEN_THEME_DIR", defaultThemeDir),
-		AppDir:           env("RIVEN_APP_DIR", defaultAppDir),
-		SessionDays:      envInt("RIVEN_SESSION_DAYS", defaultSessionDays),
-		SetupTokenTTL:    time.Duration(envInt("RIVEN_SETUP_TOKEN_HOURS", defaultSetupTokenHours)) * time.Hour,
-		FetchInterval:    time.Duration(envInt("RIVEN_FETCH_INTERVAL_MINUTES", int(defaultFetchInterval.Minutes()))) * time.Minute,
-		FetchTimeout:     time.Duration(envInt("RIVEN_FETCH_TIMEOUT_SECONDS", int(defaultFetchTimeout.Seconds()))) * time.Second,
-		FetchConcurrency: envInt("RIVEN_FETCH_CONCURRENCY", defaultConcurrency),
-		IconFetchEnabled: envBool("RIVEN_ICON_FETCH_ENABLED", true),
-		IconRetryDays:    envInt("RIVEN_ICON_RETRY_DAYS", defaultIconRetryDays),
-		RSSHubInstance:   strings.TrimRight(env("RIVEN_RSSHUB", defaultRSSHub), "/"),
-		TrustedProxies:   envList("RIVEN_TRUSTED_PROXIES"),
-		SecureCookies:    envBool("RIVEN_SECURE_COOKIES", false),
-		Debug:            envBool("RIVEN_DEBUG", false),
+		Addr:             env("HARK_ADDR", defaultAddr),
+		DataDir:          env("HARK_DATA_DIR", defaultDataDir),
+		WebDir:           env("HARK_WEB_DIR", defaultWebDir),
+		ThemeDir:         env("HARK_THEME_DIR", defaultThemeDir),
+		AppDir:           env("HARK_APP_DIR", defaultAppDir),
+		SessionDays:      envInt("HARK_SESSION_DAYS", defaultSessionDays),
+		SetupTokenTTL:    time.Duration(envInt("HARK_SETUP_TOKEN_HOURS", defaultSetupTokenHours)) * time.Hour,
+		FetchInterval:    time.Duration(envInt("HARK_FETCH_INTERVAL_MINUTES", int(defaultFetchInterval.Minutes()))) * time.Minute,
+		FetchTimeout:     time.Duration(envInt("HARK_FETCH_TIMEOUT_SECONDS", int(defaultFetchTimeout.Seconds()))) * time.Second,
+		FetchConcurrency: envInt("HARK_FETCH_CONCURRENCY", defaultConcurrency),
+		IconFetchEnabled: envBool("HARK_ICON_FETCH_ENABLED", true),
+		IconRetryDays:    envInt("HARK_ICON_RETRY_DAYS", defaultIconRetryDays),
+		RSSHubInstance:   strings.TrimRight(env("HARK_RSSHUB", defaultRSSHub), "/"),
+		TrustedProxies:   envList("HARK_TRUSTED_PROXIES"),
+		SecureCookies:    envBool("HARK_SECURE_COOKIES", false),
+		Debug:            envBool("HARK_DEBUG", false),
 	}
 
 	if cfg.SessionDays < 1 {
-		return nil, fmt.Errorf("RIVEN_SESSION_DAYS must be at least 1, got %d", cfg.SessionDays)
+		return nil, fmt.Errorf("HARK_SESSION_DAYS must be at least 1, got %d", cfg.SessionDays)
 	}
 	if cfg.FetchInterval < time.Minute {
-		return nil, fmt.Errorf("RIVEN_FETCH_INTERVAL_MINUTES must be at least 1, got %s", cfg.FetchInterval)
+		return nil, fmt.Errorf("HARK_FETCH_INTERVAL_MINUTES must be at least 1, got %s", cfg.FetchInterval)
 	}
 	if cfg.FetchConcurrency < 1 || cfg.FetchConcurrency > 64 {
-		return nil, fmt.Errorf("RIVEN_FETCH_CONCURRENCY must be 1..64, got %d", cfg.FetchConcurrency)
+		return nil, fmt.Errorf("HARK_FETCH_CONCURRENCY must be 1..64, got %d", cfg.FetchConcurrency)
 	}
 	if cfg.IconRetryDays < 1 {
-		return nil, fmt.Errorf("RIVEN_ICON_RETRY_DAYS must be at least 1, got %d", cfg.IconRetryDays)
+		return nil, fmt.Errorf("HARK_ICON_RETRY_DAYS must be at least 1, got %d", cfg.IconRetryDays)
 	}
 
 	// Resolve to absolute paths once so every log line and error names the same file.
@@ -146,7 +146,7 @@ func (c *Config) AddrPort() string {
 
 // DBPath is the SQLite file inside DataDir.
 func (c *Config) DBPath() string {
-	return filepath.Join(c.DataDir, "riven.db")
+	return filepath.Join(c.DataDir, "hark.db")
 }
 
 func env(key, fallback string) string {

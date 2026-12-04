@@ -83,7 +83,7 @@ export function AddFeedSheet({ categories, onClose, onAdded }: AddFeedSheetProps
             <span className="state-mark" style={{ width: 34, height: 34, flexShrink: 0 }}>
               <IconRss size={17} />
             </span>
-            <p style={{ margin: 0, fontSize: 12, color: "var(--rs-ink-3)", lineHeight: 1.5 }}>
+            <p style={{ margin: 0, fontSize: 12, color: "var(--hs-ink-3)", lineHeight: 1.5 }}>
               粘贴站点的 RSS 或 Atom 地址。也可以直接填网站首页，服务器会自己找到订阅源。
               支持 <code>rsshub://</code> 开头的路径。
             </p>

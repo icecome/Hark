@@ -5,7 +5,7 @@
  * shadow falling below. That single relationship does most of the visual work, and it is why the
  * surface tokens separate by warmth rather than by contrast alone.
  *
- * Every selector keys off a data-rv-* attribute written by layout.js, which resolves them through
+ * Every selector keys off a data-hk-* attribute written by layout.js, which resolves them through
  * theme/contracts.js. None of them depends on the renderer's own class names.
  */
 
@@ -15,10 +15,10 @@
  * texture — the depth comes from the elevation ramp, which is a standard model rather than a
  * decorative effect.
  */
-[data-rv-shell] {
-  padding: var(--rv-shell-padding);
-  gap: var(--rv-shell-gap);
-  background-color: var(--rv-canvas);
+[data-hk-shell] {
+  padding: var(--hk-shell-padding);
+  gap: var(--hk-shell-gap);
+  background-color: var(--hk-canvas);
   height: 100vh;
   box-sizing: border-box;
   align-items: stretch;
@@ -26,34 +26,34 @@
 
 /* ---------------------------------------------------------------- cards
  *
- * One card treatment for every column. The lit top edge is part of --rv-elev-1, so a card is raised
+ * One card treatment for every column. The lit top edge is part of --hk-elev-1, so a card is raised
  * by its own tokens and nothing here restates a shadow.
  */
-[data-rv-shell] [data-rv-col="sidebar"],
-[data-rv-shell] [data-rv-col="main-pane"],
-[data-rv-shell] [data-rv-split] {
+[data-hk-shell] [data-hk-col="sidebar"],
+[data-hk-shell] [data-hk-col="main-pane"],
+[data-hk-shell] [data-hk-split] {
   /* MD3 tone step: the list column is level 1, tinted 5% with the primary hue. The reading column
    * sits at level 0, untinted, so the two side by side show the tint relationship directly. */
-  background: var(--rv-tint-1);
-  border: 1px solid var(--rv-border-hairline);
-  border-radius: var(--rv-radius-lg);
-  box-shadow: var(--rv-elev-1);
+  background: var(--hk-tint-1);
+  border: 1px solid var(--hk-border-hairline);
+  border-radius: var(--hk-radius-lg);
+  box-shadow: var(--hk-elev-1);
   overflow: hidden;
   min-height: 0;
   box-sizing: border-box;
 }
 
 /* The reading column is the page's "paper": level 0, no tint. */
-[data-rv-shell] [data-rv-split] {
-  background: var(--rv-tint-0);
+[data-hk-shell] [data-hk-split] {
+  background: var(--hk-tint-0);
 }
 
 /* The sidebar sits one step back: it is navigation, not content, so it is the recessed tone rather
  * than the raised one. */
-[data-rv-shell] [data-rv-col="sidebar"] {
+[data-hk-shell] [data-hk-col="sidebar"] {
   /* Navigation is level 2: one tint step deeper than the list, so the three columns read as three
    * depths rather than three boxes. */
-  background: var(--rv-tint-2);
+  background: var(--hk-tint-2);
   box-shadow: none;
   border-color: transparent;
 }
@@ -65,14 +65,14 @@
  * sibling reserving the same space twice — the blank band that appeared between the sidebar and the
  * list. layout.js marks the sibling; it is removed here.
  */
-[data-rv-shell] [data-rv-col="sidebar"] {
+[data-hk-shell] [data-hk-col="sidebar"] {
   position: static !important;
   inset: auto !important;
   height: auto !important;
   flex: 0 0 auto;
 }
 
-[data-rv-spacer] {
+[data-hk-spacer] {
   display: none !important;
   width: 0 !important;
 }
@@ -83,13 +83,13 @@
  * with a gap put a radius on each inner edge facing the other, which reads as two objects that
  * happen to touch; a divider is how a list-detail layout is drawn.
  */
-[data-rv-shell] [data-rv-split] {
+[data-hk-shell] [data-hk-split] {
   display: flex;
   gap: 0;
 }
 
-[data-rv-shell] [data-rv-split] [data-rv-col="list"],
-[data-rv-shell] [data-rv-split] [data-rv-col="content"] {
+[data-hk-shell] [data-hk-split] [data-hk-col="list"],
+[data-hk-shell] [data-hk-split] [data-hk-col="content"] {
   background-color: transparent;
   border: 0;
   border-radius: 0;
@@ -101,12 +101,12 @@
 
 /* Drawn on the list's trailing edge, not the pane's leading one: the reading pane is the element
  * that disappears when nothing is selected. */
-[data-rv-shell] [data-rv-split] [data-rv-col="list"] {
-  border-inline-end: 1px solid var(--rv-border-hairline);
+[data-hk-shell] [data-hk-split] [data-hk-col="list"] {
+  border-inline-end: 1px solid var(--hk-border-hairline);
 }
 
 /* The cards hold scrolling lists; their children must not inherit the card radius. */
-[data-rv-shell] [data-rv-col] > * {
+[data-hk-shell] [data-hk-col] > * {
   border-radius: 0;
 }
 
@@ -114,8 +114,8 @@
 
 /* Article body: set in the text face at a comfortable measure, with the display face reserved for the
  * heading the renderer draws above it. */
-[data-rv-content] {
-  padding: var(--rv-space-8) var(--rv-space-6);
+[data-hk-content] {
+  padding: var(--hk-space-8) var(--hk-space-6);
   max-width: 720px;
   margin: 0 auto;
 }
@@ -126,39 +126,39 @@
  * headings; everything functional stays in the sans, which is what keeps the product from reading as
  * a word processor.
  */
-[data-rv-page-title] {
-  font-family: var(--rv-font-display);
-  font-size: var(--rv-text-page);
+[data-hk-page-title] {
+  font-family: var(--hk-font-display);
+  font-size: var(--hk-text-page);
   font-weight: 600;
-  letter-spacing: var(--rv-tracking-page);
+  letter-spacing: var(--hk-tracking-page);
   line-height: 1.18;
-  color: var(--rv-text);
+  color: var(--hk-text);
 }
 
 /* Section headings inside the reading column, and the list column's own header. */
-[data-rv-col="content"] h2,
-[data-rv-col="list"] > header h1,
-[data-rv-col="list"] > header h2 {
-  font-family: var(--rv-font-display);
-  font-size: var(--rv-text-section);
+[data-hk-col="content"] h2,
+[data-hk-col="list"] > header h1,
+[data-hk-col="list"] > header h2 {
+  font-family: var(--hk-font-display);
+  font-size: var(--hk-text-section);
   font-weight: 600;
-  letter-spacing: var(--rv-tracking-section);
-  color: var(--rv-text);
+  letter-spacing: var(--hk-tracking-section);
+  color: var(--hk-text);
 }
 
 /* Article headings inside the reader keep the display face and gain a measure limit. */
-[data-rv-col="content"] article h1 {
-  font-family: var(--rv-font-display);
-  font-size: var(--rv-text-display);
+[data-hk-col="content"] article h1 {
+  font-family: var(--hk-font-display);
+  font-size: var(--hk-text-display);
   font-weight: 600;
-  letter-spacing: var(--rv-tracking-display);
+  letter-spacing: var(--hk-tracking-display);
   line-height: 1.14;
 }
 
 /* Counts are figures: tabular, and in the mono face where they sit in a column. */
-[data-rv-stat] {
-  font-family: var(--rv-font-mono);
-  font-size: var(--rv-text-stat);
+[data-hk-stat] {
+  font-family: var(--hk-font-mono);
+  font-size: var(--hk-text-stat);
   font-weight: 600;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -171,17 +171,17 @@
  * two panes.
  */
 @media (max-width: 900px) {
-  [data-rv-shell] {
+  [data-hk-shell] {
     padding: 0;
     gap: 0;
   }
-  [data-rv-shell] [data-rv-col],
-  [data-rv-shell] [data-rv-split] {
+  [data-hk-shell] [data-hk-col],
+  [data-hk-shell] [data-hk-split] {
     border-radius: 0;
     border: 0;
     box-shadow: none;
   }
-  [data-rv-shell] [data-rv-split] [data-rv-col="list"] {
-    border-inline-end: 1px solid var(--rv-border-hairline);
+  [data-hk-shell] [data-hk-split] [data-hk-col="list"] {
+    border-inline-end: 1px solid var(--hk-border-hairline);
   }
 }

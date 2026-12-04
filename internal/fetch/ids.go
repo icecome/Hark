@@ -3,7 +3,7 @@ package fetch
 import (
 	"net/url"
 
-	"github.com/riven/riven/internal/snowflake"
+	"github.com/hark/hark/internal/snowflake"
 )
 
 // newID returns an id for a new feed row.

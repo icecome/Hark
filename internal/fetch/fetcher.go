@@ -17,9 +17,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/riven/riven/internal/feed"
-	"github.com/riven/riven/internal/snowflake"
-	"github.com/riven/riven/internal/models"
+	"github.com/hark/hark/internal/feed"
+	"github.com/hark/hark/internal/snowflake"
+	"github.com/hark/hark/internal/models"
 )
 
 // maxBody caps a feed download. Some podcast feeds ship megabytes of show notes; 32 MB is far more
@@ -28,7 +28,7 @@ const maxBody = 32 << 20
 
 // userAgent identifies this service. Some hosts serve different content to unknown agents or
 // reject requests without one outright.
-const userAgent = "Riven/1.0 (+https://github.com/riven/riven)"
+const userAgent = "Hark/1.0 (+https://github.com/hark/hark)"
 
 // Fetcher performs HTTP requests.
 type Fetcher struct {
@@ -105,7 +105,7 @@ func (f *Fetcher) ResolveURL(raw string) (string, error) {
 // A URL that points at the configured RSSHub instance is stored as `rsshub://<route>` so the
 // instance can be moved later without editing every row. Imported OPML is where this matters: a
 // file exported from a client that hardcodes one instance would otherwise pin this account to
-// that host forever, and changing RIVEN_RSSHUB would silently do nothing.
+// that host forever, and changing HARK_RSSHUB would silently do nothing.
 //
 // Only the configured host is rewritten. A URL pointing at some other RSSHub deployment is a
 // different service and is kept as written.

@@ -198,7 +198,7 @@ export const Rail = memo(function Rail({
           <span className="brand-mark" aria-hidden>
             <IconRss size={15} />
           </span>
-          <span className="brand-name">Riven</span>
+          <span className="brand-name">Hark</span>
         </div>
         <button className="icon-btn" onClick={onAddFeed} title="添加订阅" aria-label="添加订阅">
           <IconPlus size={17} />

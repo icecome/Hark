@@ -59,8 +59,8 @@
 | --- | --- |
 | 调度器 | `internal/fetch/service.go:288` `Scheduler`，启动后 10 秒首轮，之后每分钟 `tick` 一次 |
 | 到期判定 | `Service.DueFeeds`（`service.go:275`）按 `last_fetched_at + interval` 与 `next_retry_at` 过滤 |
-| 并发 | `Scheduler.workers`，来自 `RIVEN_FETCH_CONCURRENCY`，默认 8，取值 1..64 |
-| 超时 | `Fetcher.client.Timeout`，来自 `RIVEN_FETCH_TIMEOUT_SECONDS`，默认 15 秒 |
+| 并发 | `Scheduler.workers`，来自 `HARK_FETCH_CONCURRENCY`，默认 8，取值 1..64 |
+| 超时 | `Fetcher.client.Timeout`，来自 `HARK_FETCH_TIMEOUT_SECONDS`，默认 15 秒 |
 | 手动触发 | `POST /feeds/refresh`（单源）、`POST /api/v1/refresh`（本账号全部），都走 `Scheduler.RefreshNow` |
 | 失败退避 | `Service.recordFailure`（`service.go:259`），指数退避写入 `feeds.fail_count` / `next_retry_at` |
 
@@ -71,7 +71,7 @@
 | 层 | 现状 |
 | --- | --- |
 | 数据库 | `feeds.image` 存 URL 字符串，不存图片字节 |
-| 内存缓存 | 只有 `internal/readability` 的正文缓存（`readability.go:127` 的 `Cache`，TTL 见 `:150`，容量在 `cmd/riven/main.go:121` 传入 1000），图标没有缓存 |
+| 内存缓存 | 只有 `internal/readability` 的正文缓存（`readability.go:127` 的 `Cache`，TTL 见 `:150`，容量在 `cmd/hark/main.go:121` 传入 1000），图标没有缓存 |
 | 静态文件 | 无。项目不落盘图片，也不提供图片代理端点 |
 | 更新时机 | `Poll` 成功时，若 feed 声明了新的 `Image` 就覆盖（`service.go:189`） |
 
@@ -95,7 +95,7 @@ feeds.image (DB)
 
 ### 1.7 实测覆盖率
 
-在 34 个真实订阅上统计（`.testdata/final-verify/riven.db`）：
+在 34 个真实订阅上统计（`.testdata/final-verify/hark.db`）：
 
 | 指标 | 数值 |
 | --- | --- |
@@ -200,7 +200,7 @@ func (r *Resolver) Resolve(ctx context.Context, siteURL string) (Result, error)
 | --- | --- | --- |
 | 方法 | `GET` | 站点普遍不接受 HEAD 返回完整头 |
 | UA | 与 `internal/readability` 一致（`readability.go:28` 的浏览器 UA） | 部分站点对未知 UA 返回精简页面 |
-| 超时 | 复用 `RIVEN_FETCH_TIMEOUT_SECONDS`，默认 15 秒 | 与 feed 抓取同一预算，运维只需理解一个旋钮 |
+| 超时 | 复用 `HARK_FETCH_TIMEOUT_SECONDS`，默认 15 秒 | 与 feed 抓取同一预算，运维只需理解一个旋钮 |
 | 大小上限 | 2 MB（`maxHTML` 同款 `io.LimitReader`） | 只需读 `<head>`，超限即截断 |
 | 重定向 | 跟随，上限 10 跳 | 与 `Fetcher.CheckRedirect` 一致 |
 | 压缩 | 默认接受 gzip | `http.Transport` 默认行为 |
@@ -340,10 +340,10 @@ return <span className="feed-mark feed-mark-text" aria-hidden>{initialOf(feed.ti
 
 | 变量 | 默认 | 取值 | 作用 |
 | --- | --- | --- | --- |
-| `RIVEN_ICON_FETCH_ENABLED` | `true` | 布尔 | 关掉后完全不做图标探测，用于出站请求敏感的环境 |
-| `RIVEN_ICON_RETRY_DAYS` | `30` | 整数，≥1 | `missing` 状态多少天后重新探测 |
+| `HARK_ICON_FETCH_ENABLED` | `true` | 布尔 | 关掉后完全不做图标探测，用于出站请求敏感的环境 |
+| `HARK_ICON_RETRY_DAYS` | `30` | 整数，≥1 | `missing` 状态多少天后重新探测 |
 
-超时与并发不新增变量：复用 `RIVEN_FETCH_TIMEOUT_SECONDS` 与 `RIVEN_FETCH_CONCURRENCY`。理由：图标探测与 feed 抓取争的是同一个出站预算，拆成两套旋钮只会让运维困惑。
+超时与并发不新增变量：复用 `HARK_FETCH_TIMEOUT_SECONDS` 与 `HARK_FETCH_CONCURRENCY`。理由：图标探测与 feed 抓取争的是同一个出站预算，拆成两套旋钮只会让运维困惑。
 
 ### 2.7 数据流
 
@@ -402,9 +402,9 @@ return <span className="feed-mark feed-mark-text" aria-hidden>{initialOf(feed.ti
 | 图片地址返回非 `image/*` | 试下一个候选；全不行则 missing | 同上，带 content-type |
 | 同一源重复触发 | `iconDue` 按 `icon_status` 与 `icon_checked_at` 判断，同一结论在窗口内不会重复发起 | 不记录 |
 | 站点重定向到别的主机 | 以最终 URL 为 base 解析相对路径 | 不记录 |
-| 服务被关闭（`RIVEN_ICON_FETCH_ENABLED=false`） | 完全不探测，`icon_status` 保持空 | 启动时 `log.Printf("icon: probing disabled")` |
+| 服务被关闭（`HARK_ICON_FETCH_ENABLED=false`） | 完全不探测，`icon_status` 保持空 | 启动时 `log.Printf("icon: probing disabled")` |
 
-**可观测性**：`./riven stats` 增加图标统计，与现有「表格计数 + 警告」的风格一致。下面是一次真实导入后的输出：
+**可观测性**：`./hark stats` 增加图标统计，与现有「表格计数 + 警告」的风格一致。下面是一次真实导入后的输出：
 
 ```
   feeds          34
@@ -416,7 +416,7 @@ return <span className="feed-mark feed-mark-text" aria-hidden>{initialOf(feed.ti
 
 `icon unprobed` 只在还有从未探测的行时出现：刚升级完、后台补齐尚未跑完时会有，跑完后消失。
 
-实现位置：`cmd/riven/subcommands.go` 的 `stats`，在表计数循环之后按 `icon_status` 分组统计。与现有的 `withMarkup` 警告并列，不改变既有输出。
+实现位置：`cmd/hark/subcommands.go` 的 `stats`，在表计数循环之后按 `icon_status` 分组统计。与现有的 `withMarkup` 警告并列，不改变既有输出。
 
 **为什么不做 Prometheus 指标**：项目没有指标端点，也不引入依赖。`stats` 子命令是现有的运维观察入口，加三行与既有风格一致。
 
@@ -431,12 +431,12 @@ return <span className="feed-mark feed-mark-text" aria-hidden>{initialOf(feed.ti
 | 抓取 | `internal/fetch/service.go` | `Scheduler` 加 `backfillIcons()`，在 `Start` 的首轮前调用 | 必做 |
 | 抓取 | `internal/fetch/service.go` | `Subscribe` 返回后异步触发一次（不阻塞响应） | 必做 |
 | 配置 | `internal/config/config.go` | `IconFetchEnabled`、`IconRetryDays` 两个字段 + 默认值 + `Load` + `Validate` | 必做 |
-| 装配 | `cmd/riven/main.go` | 构造 `icon.NewResolver(cfg.FetchTimeout)` 并注入 `fetch.Service` | 必做 |
+| 装配 | `cmd/hark/main.go` | 构造 `icon.NewResolver(cfg.FetchTimeout)` 并注入 `fetch.Service` | 必做 |
 | 接口 | `internal/handlers/api_v1.go` | `APIFeed` 加 `IconStatus`（可选字段） | 可选 |
 | 前端 | `webapp/src/components/FeedAvatar.tsx` | 新增：`<img>` + `onError` 回退 | 必做 |
 | 前端 | `webapp/src/components/Rail.tsx`、`EntryList.tsx`、`SettingsPage.tsx` | 改用 `FeedAvatar` | 必做 |
 | 前端 | `webapp/src/styles/app.css` | 无改动，复用 `.feed-mark` | — |
-| 运维 | `cmd/riven/subcommands.go` | `stats` 加三行图标统计 | 必做 |
+| 运维 | `cmd/hark/subcommands.go` | `stats` 加三行图标统计 | 必做 |
 | 依赖 | `go.mod` | `golang.org/x/net` 从 indirect 提升为直接依赖 | 必做 |
 | 文档 | `docs/operations/configuration.md` | 两个新环境变量 | 必做 |
 | 文档 | `docs/architecture/data-model.md` | `feeds` 三个新列 | 必做 |
@@ -536,7 +536,7 @@ check("a missing icon leaves the image empty", ...)
 | 新增依赖 `x/net/html` | 二进制体积增加约 200 KB | 已在间接依赖里，非新增供应链风险 |
 | 探测阻塞抓取 | 图标任务与 feed 抓取抢 worker | 图标任务排在 `Poll` 之后、同一 pool，不会插队到 feed 之前；`missing` 不重试降低长期占用 |
 | 存 URL 而非字节，站点挂掉后无图 | 离线不可用 | 明确取舍，见 2.5 对比表；将来单独立项 |
-| `site_url` 可能是 RSSHub 地址 | 探测的是 RSSHub 而不是原始站点 | `feeds.site_url` 对 RSSHub 源是实例地址，探测会失败 → `missing`，不影响功能。可以在探测前判断 host 是否等于 `RIVEN_RSSHUB`，是则跳过 |
+| `site_url` 可能是 RSSHub 地址 | 探测的是 RSSHub 而不是原始站点 | `feeds.site_url` 对 RSSHub 源是实例地址，探测会失败 → `missing`，不影响功能。可以在探测前判断 host 是否等于 `HARK_RSSHUB`，是则跳过 |
 
 **最后一个风险的处理，以及实测中发现的第二个形状**：34 个源里有 3 个的 `site_url` 是 RSSHub 实例地址。对这些源探测只会拿到实例自己的图标，写进库里就是错的，所以加了前置判断：
 

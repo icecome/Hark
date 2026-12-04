@@ -11,7 +11,7 @@ import {
 import { IconCheck } from "./icons"
 import { useToast } from "./Toast"
 
-const STORAGE_PROBE = "riven.accent-probe"
+const STORAGE_PROBE = "hark.accent-probe"
 
 function currentTheme(): "light" | "dark" {
   const theme = document.documentElement.dataset.theme
@@ -201,7 +201,7 @@ export function AccentPicker({
             className="accent-custom"
             aria-label="自定义强调色"
             aria-expanded={expanded}
-            aria-controls="riven-accent-spectrum"
+            aria-controls="hark-accent-spectrum"
             onClick={() => setExpanded((open) => !open)}
           >
             <span className="accent-ring" aria-hidden="true" />
@@ -212,7 +212,7 @@ export function AccentPicker({
         </span>
       </div>
 
-      <div className="accent-spectrum" id="riven-accent-spectrum" hidden={!expanded}>
+      <div className="accent-spectrum" id="hark-accent-spectrum" hidden={!expanded}>
         <div
           ref={trackRef}
           className="accent-spectrum-track"

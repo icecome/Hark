@@ -1,12 +1,12 @@
 # 命令行参考
 
-`riven` 二进制有三种运行方式：正常服务、容器探活、维护子命令。本文列出每种方式的参数与行为。
+`hark` 二进制有三种运行方式：正常服务、容器探活、维护子命令。本文列出每种方式的参数与行为。
 
 ## 覆盖范围与读者
 
 - 覆盖：服务模式、`-health` 探针、三个维护子命令、退出码约定。
 - 读者：要运维或排查数据问题的维护者。
-- 定义位置：`cmd/riven/main.go`、`cmd/riven/subcommands.go`。
+- 定义位置：`cmd/hark/main.go`、`cmd/hark/subcommands.go`。
 
 ## 1. 运行方式判定
 
@@ -23,14 +23,14 @@
 ## 2. 正常服务
 
 ```bash
-./riven
+./hark
 ```
 
 全部行为由环境变量决定，见 [docs/operations/configuration.md](../operations/configuration.md)。
 
 | 行为 | 说明 |
 | --- | --- |
-| 监听 | `RIVEN_ADDR`，默认 `:8080` |
+| 监听 | `HARK_ADDR`，默认 `:8080` |
 | 首次启动 | 创建 `admin@example.com`，生成一次性令牌并打印到日志 |
 | 抓取调度 | 启动后立即进入调度循环 |
 | 关闭 | 收到 SIGINT 或 SIGTERM 后优雅关闭 |
@@ -38,13 +38,13 @@
 ## 3. -health 探针
 
 ```bash
-./riven -health
+./hark -health
 ```
 
 | 项目 | 说明 |
 | --- | --- |
 | 作用 | 向本机监听端口发一个请求，判断服务是否可达 |
-| 地址来源 | 读 `RIVEN_ADDR`；为 `:8080` 这类不可拨号形式时，提取端口并用回环地址替换 |
+| 地址来源 | 读 `HARK_ADDR`；为 `:8080` 这类不可拨号形式时，提取端口并用回环地址替换 |
 | 是否触碰数据库 | 否 |
 | 退出码 | 0 表示健康，非 0 表示不可达 |
 
@@ -54,7 +54,7 @@
 
 ```yaml
 healthcheck:
-  test: ["CMD", "/riven", "-health"]
+  test: ["CMD", "/hark", "-health"]
   interval: 30s
   timeout: 5s
   retries: 3
@@ -66,7 +66,7 @@ healthcheck:
 ## 4. backfill-text
 
 ```bash
-./riven backfill-text [--dry-run]
+./hark backfill-text [--dry-run]
 ```
 
 | 参数 | 类型 | 默认 | 说明 |
@@ -85,7 +85,7 @@ healthcheck:
 ## 5. backfill-ids
 
 ```bash
-./riven backfill-ids [--dry-run]
+./hark backfill-ids [--dry-run]
 ```
 
 | 参数 | 类型 | 默认 | 说明 |
@@ -106,7 +106,7 @@ healthcheck:
 ## 6. stats
 
 ```bash
-./riven stats
+./hark stats
 ```
 
 无参数。
@@ -128,19 +128,19 @@ healthcheck:
 镜像没有 shell，子命令的调用方式是让容器直接运行二进制：
 
 ```bash
-docker compose exec riven /riven stats
-docker compose exec riven /riven backfill-text --dry-run
+docker compose exec hark /hark stats
+docker compose exec hark /hark backfill-text --dry-run
 ```
 
 需要写库的命令先停服务：
 
 ```bash
-docker compose stop riven
-docker compose run --rm riven /riven backfill-ids
-docker compose start riven
+docker compose stop hark
+docker compose run --rm hark /hark backfill-ids
+docker compose start hark
 ```
 
-`--data-dir` 不是二进制参数：数据目录来自 `RIVEN_DATA_DIR` 环境变量，镜像里已设为 `/data`。
+`--data-dir` 不是二进制参数：数据目录来自 `HARK_DATA_DIR` 环境变量，镜像里已设为 `/data`。
 
 ## 8. 退出码
 
@@ -149,12 +149,12 @@ docker compose start riven
 | 0 | 正常退出或探活成功 |
 | 非 0 | 配置校验失败、数据库打开失败、子命令执行失败、探活不可达 |
 
-失败信息以 `riven: <错误>` 形式打印到标准错误。配置校验失败的常见原因见 [docs/operations/troubleshooting.md](../operations/troubleshooting.md)。
+失败信息以 `hark: <错误>` 形式打印到标准错误。配置校验失败的常见原因见 [docs/operations/troubleshooting.md](../operations/troubleshooting.md)。
 
 ## 9. 本地调试可执行文件的构建
 
 ```bash
-go build -o dist/riven.exe ./cmd/riven
+go build -o dist/hark.exe ./cmd/hark
 ```
 
 注意 `dist/` 不入版本控制。构建产物约 28 MB（含调试符号）；容器内的构建加了 `-trimpath -ldflags="-s -w"`，体积更小。

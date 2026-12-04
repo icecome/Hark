@@ -13,10 +13,10 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/riven/riven/internal/feed"
-	"github.com/riven/riven/internal/feedtext"
-	"github.com/riven/riven/internal/icon"
-	"github.com/riven/riven/internal/models"
+	"github.com/hark/hark/internal/feed"
+	"github.com/hark/hark/internal/feedtext"
+	"github.com/hark/hark/internal/icon"
+	"github.com/hark/hark/internal/models"
 )
 
 // backoffSteps are the waits after consecutive failures, in minutes. After the last step the wait
@@ -44,7 +44,7 @@ type Service struct {
 	interval time.Duration
 
 	// Icon probing. A nil resolver disables it, which is what every test that does not care about
-	// icons gets, and what RIVEN_ICON_FETCH_ENABLED=false produces at run time.
+	// icons gets, and what HARK_ICON_FETCH_ENABLED=false produces at run time.
 	icons      *icon.Resolver
 	iconRSSHub string
 	iconRetry  time.Duration

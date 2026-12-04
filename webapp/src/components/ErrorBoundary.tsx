@@ -44,7 +44,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
    */
   private resetLocal = () => {
     try {
-      localStorage.removeItem("riven.appearance")
+      localStorage.removeItem("hark.appearance")
     } catch {
       // Private mode may refuse writes; the reload below is still worth attempting.
     }

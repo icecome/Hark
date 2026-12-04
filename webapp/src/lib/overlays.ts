@@ -4,7 +4,7 @@
  * Created lazily because SSR/test environments have no document until mount, and kept as a single
  * node so the focus trap can find every portalled control with one selector.
  */
-export const POPOVER_ROOT_ID = "riven-popover-root"
+export const POPOVER_ROOT_ID = "hark-popover-root"
 
 export function getPopoverRoot(): HTMLElement {
   const existing = document.getElementById(POPOVER_ROOT_ID)

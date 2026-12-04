@@ -1,17 +1,17 @@
-# riven
+# hark
 
 自托管的 RSS 阅读器后端，单 Go 二进制加 SQLite，网页访问，自带抓取引擎。
 
 ![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg?style=flat-square)
 
-riven 把 RSS 订阅的抓取、解析、去重、入库全部放在自己的进程里完成。浏览器只提交订阅地址，服务端负责把内容取回来并整理成时间线。一个进程、一个数据库文件、一个容器，不需要外部账号，也不需要额外的抓取服务。
+hark 把 RSS 订阅的抓取、解析、去重、入库全部放在自己的进程里完成。浏览器只提交订阅地址，服务端负责把内容取回来并整理成时间线。一个进程、一个数据库文件、一个容器，不需要外部账号，也不需要额外的抓取服务。
 
 它同时提供两套界面与两套接口：
 
 | 界面 | 位置 | 接口面 | 默认 |
 | --- | --- | --- | --- |
 | 自建前端 | `webapp/`，React 19 + Vite 6 | `/api/v1/*`，本项目定义的稳定契约 | 镜像默认启用 |
-| 兼容前端 | 第三方渲染层产物，目录由 `RIVEN_WEB_DIR` 指定 | 根级路径，由该渲染层的既有契约决定 | 可选回退路径，仓库不自带 |
+| 兼容前端 | 第三方渲染层产物，目录由 `HARK_WEB_DIR` 指定 | 根级路径，由该渲染层的既有契约决定 | 可选回退路径，仓库不自带 |
 
 两套界面共用同一批数据表，切换只改一个环境变量，不需要重新构建镜像。
 
@@ -28,7 +28,7 @@ riven 把 RSS 订阅的抓取、解析、去重、入库全部放在自己的进
 
 RSS 阅读器的核心工作量不在界面，而在服务端的四件事：按间隔抓取订阅源、解析多种feed格式、按条目标识去重、把结果组织成可翻页的时间线。这些工作与界面无关，却决定了阅读器能不能长期稳定运行。
 
-riven 把这四件事拆成独立的模块：抓取调度器按退避策略轮询，解析器在标准库上实现，去重靠数据库唯一索引，时间线查询由订阅关系联表得到。界面层因此可以换，服务端不必跟着改——这也是它能同时支撑两套前端的原因。
+hark 把这四件事拆成独立的模块：抓取调度器按退避策略轮询，解析器在标准库上实现，去重靠数据库唯一索引，时间线查询由订阅关系联表得到。界面层因此可以换，服务端不必跟着改——这也是它能同时支撑两套前端的原因。
 
 设计上有三个刻意的减法，都写在代码注释里：
 
@@ -55,7 +55,7 @@ riven 把这四件事拆成独立的模块：抓取调度器按退避策略轮�
 
 ```sh
 docker compose up -d --build
-docker compose logs riven | grep token
+docker compose logs hark | grep token
 ```
 
 首次启动自动创建管理员账号 `admin@example.com`，**没有默认密码**。进入实例的唯一凭据是日志里的一次性令牌，默认 24 小时有效、只能用一次。
@@ -96,10 +96,10 @@ SQLite 驱动是纯 Go 实现，不需要 CGO，也不需要本地 C 编译器�
 ### 部署与首次初始化
 
 ```sh
-scp -r riven/ user@server:~/    # 仓库根即完整部署单元
-cd ~/riven
+scp -r hark/ user@server:~/    # 仓库根即完整部署单元
+cd ~/hark
 docker compose up -d --build
-docker compose logs riven | grep token
+docker compose logs hark | grep token
 ```
 
 打开 `/setup` 完成初始化。初始化完成前，未登录访客会被直接引导到 `/setup`（`GET /api/setup/status` 的 `enrolRequired`），登录接口对没有密码的账号返回 403 并说明需要先初始化。
@@ -119,11 +119,11 @@ docker compose logs riven | grep token
 ### 本地编译运行
 
 ```sh
-go build -o dist/riven.exe ./cmd/riven
+go build -o dist/hark.exe ./cmd/hark
 
-RIVEN_ADDR=":8099" RIVEN_DATA_DIR="./.testdata/a" \
-RIVEN_APP_DIR="./webapp/dist" RIVEN_WEB_DIR="./web" RIVEN_THEME_DIR="./theme" \
-./dist/riven.exe
+HARK_ADDR=":8099" HARK_DATA_DIR="./.testdata/a" \
+HARK_APP_DIR="./webapp/dist" HARK_WEB_DIR="./web" HARK_THEME_DIR="./theme" \
+./dist/hark.exe
 ```
 
 自建前端产物需要先构建：
@@ -139,19 +139,19 @@ npm run build
 二进制带三个维护子命令与一个容器探针：
 
 ```sh
-./riven -health                        # 自探活，退出码 0 表示健康，不触碰数据库
-./riven stats                          # 各表行数与数据健康告警
-./riven backfill-text --dry-run        # 摘要里残留 HTML 标签时的修复
-./riven backfill-ids --dry-run         # 打开文章报 not found 时的 ID 修复，执行前必须停服务
+./hark -health                        # 自探活，退出码 0 表示健康，不触碰数据库
+./hark stats                          # 各表行数与数据健康告警
+./hark backfill-text --dry-run        # 摘要里残留 HTML 标签时的修复
+./hark backfill-ids --dry-run         # 打开文章报 not found 时的 ID 修复，执行前必须停服务
 ```
 
 容器内调用：
 
 ```sh
-docker compose exec riven /riven stats
-docker compose stop riven
-docker compose run --rm riven /riven backfill-ids --dry-run
-docker compose restart riven
+docker compose exec hark /hark stats
+docker compose stop hark
+docker compose run --rm hark /hark backfill-ids --dry-run
+docker compose restart hark
 ```
 
 参数与输出说明见 [docs/reference/cli.md](docs/reference/cli.md)。
@@ -173,7 +173,7 @@ node scripts/verify.mjs
 终端一，后端固定 8099：
 
 ```sh
-RIVEN_ADDR=":8099" RIVEN_DATA_DIR="./.demo" ./dist/riven.exe
+HARK_ADDR=":8099" HARK_DATA_DIR="./.demo" ./dist/hark.exe
 ```
 
 终端二，前端开发服务器默认 5273：
@@ -182,7 +182,7 @@ RIVEN_ADDR=":8099" RIVEN_DATA_DIR="./.demo" ./dist/riven.exe
 cd webapp && npm run dev
 ```
 
-开发服务器的代理目标写死在 `webapp/vite.config.ts`，指向 `127.0.0.1:8099`。改端口时两处要一起改：`vite.config.ts` 的 `server.proxy` 与这里的 `RIVEN_ADDR`，否则前端拿到的是代理连不上的 502。
+开发服务器的代理目标写死在 `webapp/vite.config.ts`，指向 `127.0.0.1:8099`。改端口时两处要一起改：`vite.config.ts` 的 `server.proxy` 与这里的 `HARK_ADDR`，否则前端拿到的是代理连不上的 502。
 
 ### 实现概要
 
@@ -219,29 +219,29 @@ cd webapp && npm run dev
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `RIVEN_ADDR` | `:8080` | 监听地址 |
-| `RIVEN_DATA_DIR` | `/data` | 数据库目录，备份单位 |
-| `RIVEN_APP_DIR` | `/app` | 自建前端产物，置空则回退到 `RIVEN_WEB_DIR` |
-| `RIVEN_WEB_DIR` | `/web` | 兼容前端产物；只有挂载外部准备的目录时才需要 |
-| `RIVEN_THEME_DIR` | `/theme` | 主题包，置空则不注入 |
-| `RIVEN_SECURE_COOKIES` | `false` | 走 HTTPS 后设为 `true` |
-| `RIVEN_TRUSTED_PROXIES` | 空 | 反向代理地址，逗号分隔，用于取回真实客户端 IP |
-| `RIVEN_FETCH_INTERVAL_MINUTES` | `120` | 新建订阅的默认抓取间隔 |
-| `RIVEN_FETCH_CONCURRENCY` | `8` | 抓取并发，取值 1 至 64 |
+| `HARK_ADDR` | `:8080` | 监听地址 |
+| `HARK_DATA_DIR` | `/data` | 数据库目录，备份单位 |
+| `HARK_APP_DIR` | `/app` | 自建前端产物，置空则回退到 `HARK_WEB_DIR` |
+| `HARK_WEB_DIR` | `/web` | 兼容前端产物；只有挂载外部准备的目录时才需要 |
+| `HARK_THEME_DIR` | `/theme` | 主题包，置空则不注入 |
+| `HARK_SECURE_COOKIES` | `false` | 走 HTTPS 后设为 `true` |
+| `HARK_TRUSTED_PROXIES` | 空 | 反向代理地址，逗号分隔，用于取回真实客户端 IP |
+| `HARK_FETCH_INTERVAL_MINUTES` | `120` | 新建订阅的默认抓取间隔 |
+| `HARK_FETCH_CONCURRENCY` | `8` | 抓取并发，取值 1 至 64 |
 
 完整清单、取值约束与校验失败时的报错原文见 [docs/operations/configuration.md](docs/operations/configuration.md)。
 
 ### 数据与备份
 
-全部持久状态在 `RIVEN_DATA_DIR` 一个目录里：`riven.db` 及其 WAL、SHM 文件。备份单位就是整个目录。
+全部持久状态在 `HARK_DATA_DIR` 一个目录里：`hark.db` 及其 WAL、SHM 文件。备份单位就是整个目录。
 
 ```sh
-docker compose stop riven
-docker cp riven:/data ./backup-$(date +%Y%m%d-%H%M%S)
-docker compose start riven
+docker compose stop hark
+docker cp hark:/data ./backup-$(date +%Y%m%d-%H%M%S)
+docker compose start hark
 ```
 
-只拷贝 `riven.db` 会丢掉 WAL 里尚未合并的最近写入。在线备份不做一致性保证，写入频率低时多数时间点可用，但不构成承诺。
+只拷贝 `hark.db` 会丢掉 WAL 里尚未合并的最近写入。在线备份不做一致性保证，写入频率低时多数时间点可用，但不构成承诺。
 
 恢复、换主机迁移与保留策略见 [docs/operations/backup-restore.md](docs/operations/backup-restore.md)。
 
@@ -331,7 +331,7 @@ docker compose start riven
 本地验证的最小闭环：
 
 ```sh
-go build -o dist/riven.exe ./cmd/riven && go vet ./... && go test ./... && node scripts/verify.mjs
+go build -o dist/hark.exe ./cmd/hark && go vet ./... && go test ./... && node scripts/verify.mjs
 ```
 
 文档的目录约定与写作规范见 [docs/governance/doc-conventions.md](docs/governance/doc-conventions.md)，文档入口见 [docs/README.md](docs/README.md)。

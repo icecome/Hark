@@ -11,11 +11,11 @@
 ;(function () {
   "use strict"
 
-  var R = window.Riven
+  var R = window.Hark
   if (!R) return
 
   var FROM = "Folo"
-  var TO = "Riven"
+  var TO = "Hark"
 
   // ---------------------------------------------------------------- product name
 

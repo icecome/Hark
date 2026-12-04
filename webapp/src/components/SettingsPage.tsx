@@ -312,9 +312,9 @@ function AccountPane({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: "var(--rs-space-3)" }}>
+      <div className="card" style={{ marginTop: "var(--hs-space-3)" }}>
         <form className="account-form" onSubmit={submit}>
-          <div className="row-main" style={{ paddingBottom: "var(--rs-space-2)" }}>
+          <div className="row-main" style={{ paddingBottom: "var(--hs-space-2)" }}>
             <div className="row-title">修改密码</div>
             <div className="row-sub">改完会用新密码重新登录一次，其他设备上的登录同时失效。</div>
           </div>
@@ -369,7 +369,7 @@ function AccountPane({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         </form>
       </div>
 
-      <div className="card" style={{ marginTop: "var(--rs-space-3)" }}>
+      <div className="card" style={{ marginTop: "var(--hs-space-3)" }}>
         <div className="row-between">
           <div className="row-main">
             <div className="row-title">退出登录</div>
@@ -494,7 +494,7 @@ function AboutPane() {
     <div className="card">
       <div className="row-between">
         <div className="row-main">
-          <div className="row-title">Riven</div>
+          <div className="row-title">Hark</div>
           <div className="row-sub">自托管的 RSS 阅读器，前端与后端同一仓库</div>
         </div>
       </div>
@@ -953,7 +953,7 @@ function FeedsPane({
                       <button
                         className="icon-btn"
                         data-on={feed.isPrivate ? "true" : "false"}
-                        style={feed.isPrivate ? { color: "var(--rs-ink-1)" } : undefined}
+                        style={feed.isPrivate ? { color: "var(--hs-ink-1)" } : undefined}
                         title={feed.isPrivate ? "取消私密" : "设为私密"}
                         aria-label={feed.isPrivate ? "取消私密" : "设为私密"}
                         aria-pressed={feed.isPrivate}
@@ -965,7 +965,7 @@ function FeedsPane({
                       <button
                         className="icon-btn"
                         data-on={feed.hideFromTimeline ? "true" : "false"}
-                        style={feed.hideFromTimeline ? { color: "var(--rs-ink-1)" } : undefined}
+                        style={feed.hideFromTimeline ? { color: "var(--hs-ink-1)" } : undefined}
                         title={feed.hideFromTimeline ? "恢复到时间线" : "从时间线隐藏"}
                         aria-label={feed.hideFromTimeline ? "恢复到时间线" : "从时间线隐藏"}
                         aria-pressed={feed.hideFromTimeline}
@@ -1157,8 +1157,8 @@ function ListsPane({
               style={{
                 maxHeight: 320,
                 overflowY: "auto",
-                border: "1px solid var(--rs-line)",
-                borderRadius: "var(--rs-radius-sm)",
+                border: "1px solid var(--hs-line)",
+                borderRadius: "var(--hs-radius-sm)",
               }}
             >
               {feeds.length === 0 && (
@@ -1229,7 +1229,7 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
       const url = URL.createObjectURL(new Blob([xml], { type: "text/x-opml" }))
       const anchor = document.createElement("a")
       anchor.href = url
-      anchor.download = "riven-subscriptions.opml"
+      anchor.download = "hark-subscriptions.opml"
       anchor.click()
       URL.revokeObjectURL(url)
       toast.notify("已导出订阅文件")

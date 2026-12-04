@@ -13,9 +13,9 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/riven/riven/internal/feed"
-	"github.com/riven/riven/internal/icon"
-	"github.com/riven/riven/internal/models"
+	"github.com/hark/hark/internal/feed"
+	"github.com/hark/hark/internal/icon"
+	"github.com/hark/hark/internal/models"
 )
 
 const testRSS = `<?xml version="1.0"?>

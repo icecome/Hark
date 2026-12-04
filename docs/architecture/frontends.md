@@ -1,6 +1,6 @@
 # 两套前端的并存与切换
 
-本文说明 riven 同时支持的两套前端：本项目自建的 `webapp/`，以及兼容前端的构建产物 `web/`。包括选择规则、请求落到哪一套、切换方法以及各自的约束。
+本文说明 hark 同时支持的两套前端：本项目自建的 `webapp/`，以及兼容前端的构建产物 `web/`。包括选择规则、请求落到哪一套、切换方法以及各自的约束。
 
 ## 覆盖范围与读者
 
@@ -13,10 +13,10 @@
 服务启动时按固定顺序探测，只有一处判断：
 
 ```
-RIVEN_APP_DIR 存在且其中有 index.html
+HARK_APP_DIR 存在且其中有 index.html
         ├── 是 → 使用自建前端，mountApp()，探测到此结束
         └── 否 → 继续
-RIVEN_WEB_DIR 存在且其中有 index.html
+HARK_WEB_DIR 存在且其中有 index.html
         ├── 是 → 使用兼容前端，由 NoRoute 兜底服务
         └── 否 → 返回 503，页面提示缺少构建产物
 ```
@@ -25,8 +25,8 @@ RIVEN_WEB_DIR 存在且其中有 index.html
 
 | 配置 | 实际界面 |
 | --- | --- |
-| `RIVEN_APP_DIR=/app`（镜像默认） | 自建前端 |
-| `RIVEN_APP_DIR=""` 且 `RIVEN_WEB_DIR=/web` | 兼容前端 + `theme/` |
+| `HARK_APP_DIR=/app`（镜像默认） | 自建前端 |
+| `HARK_APP_DIR=""` 且 `HARK_WEB_DIR=/web` | 兼容前端 + `theme/` |
 | 两者都不可用 | HTTP 503 |
 
 镜像里两者都在，Dockerfile 构建阶段编译 `webapp/` 并把产物放到 `/app`，同时把 `web/` 复制到 `/web`。因此镜像默认启用自建前端，回退到旧界面只需改一个环境变量，不用重新构建镜像。
@@ -71,19 +71,19 @@ npm run build
 
 ```bash
 # 终端 1：后端
-RIVEN_ADDR=":8080" ./dist/riven.exe
+HARK_ADDR=":8080" ./dist/hark.exe
 
 # 终端 2：前端
 cd webapp && npm run dev
 ```
 
-访问 `http://127.0.0.1:5273`。改了 `RIVEN_ADDR` 时同步修改 `webapp/vite.config.ts` 的 `server.proxy` 目标。
+访问 `http://127.0.0.1:5273`。改了 `HARK_ADDR` 时同步修改 `webapp/vite.config.ts` 的 `server.proxy` 目标。
 
 ## 3. 兼容前端 web（可选）
 
 | 项目 | 取值 |
 | --- | --- |
-| 位置 | 任意目录，由 `RIVEN_WEB_DIR` 指定；默认值 `/web` 只在镜像或外部挂载里才有 |
+| 位置 | 任意目录，由 `HARK_WEB_DIR` 指定；默认值 `/web` 只在镜像或外部挂载里才有 |
 | 来源 | 第三方渲染层仓库的纯 Web 构建输出，在本仓库之外准备 |
 | 更新方式 | 本仓库不提供脚本；产物由使用者自行构建与更新 |
 | 外观改造 | 通过 `theme/` 注入，不改构建产物 |
@@ -107,8 +107,8 @@ cd webapp && npm run dev
 
 | 目标 | 操作 | 是否需要重新构建 |
 | --- | --- | --- |
-| 默认用自建前端 | 保持 `RIVEN_APP_DIR` 指向编译产物目录 | 否 |
-| 切回兼容前端 | 设置 `RIVEN_APP_DIR=""`，确认 `RIVEN_WEB_DIR` 指向 `web/` | 否 |
+| 默认用自建前端 | 保持 `HARK_APP_DIR` 指向编译产物目录 | 否 |
+| 切回兼容前端 | 设置 `HARK_APP_DIR=""`，确认 `HARK_WEB_DIR` 指向 `web/` | 否 |
 | 同时维护两套 | 两处目录都存在，靠环境变量切换 | 否 |
 | 彻底移除旧界面 | 删除 `web/`，镜像体积减少约 27 MB | 需要重新构建镜像 |
 
@@ -139,4 +139,4 @@ curl -s http://127.0.0.1:8080/ | head -5
 | 构建时机 | Dockerfile 的 `webapp` 阶段每次构建都编译 | 本仓库之外自行准备 |
 | 更新频率 | 每次改前端代码 | 只在同步外部渲染层版本时 |
 
-镜像只打包 `webapp` 的产物。兼容前端需要时用 `RIVEN_WEB_DIR` 指到外部目录，缺省情况下服务端直接使用自建前端。
+镜像只打包 `webapp` 的产物。兼容前端需要时用 `HARK_WEB_DIR` 指到外部目录，缺省情况下服务端直接使用自建前端。

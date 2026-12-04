@@ -19,7 +19,7 @@ function parse(pathname: string): Route {
 }
 
 /** Marks history entries this app pushed for the settings window. */
-const SETTINGS_STATE = { rivenSettings: true }
+const SETTINGS_STATE = { harkSettings: true }
 
 export function useRoute(): {
   route: Route
@@ -47,7 +47,7 @@ export function useRoute(): {
   // A reload on /settings has no entry of ours behind it, so closing has to replace instead of
   // going back — otherwise Escape would leave the app.
   const canGoBackToReader = useCallback(
-    () => Boolean((window.history.state as { rivenSettings?: boolean } | null)?.rivenSettings),
+    () => Boolean((window.history.state as { harkSettings?: boolean } | null)?.harkSettings),
     [],
   )
 

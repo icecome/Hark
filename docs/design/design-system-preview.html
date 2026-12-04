@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>riven · 界面设计方案预览</title>
+<title>hark · 界面设计方案预览</title>
 <style>
 /* ============================================================================
-   riven redesign preview — a static rendering of docs/design/design-system.md.
+   hark redesign preview — a static rendering of docs/design/design-system.md.
    Not the app. No build step, no dependency. Values mirror the token table so the
    two can be diffed line by line.
 
@@ -243,7 +243,7 @@ html[data-vp=phone] .reader{display:none}
    品牌色只表示未读，正文出现蓝色斑块会稀释该语义。外部原文链接（.article-foot 的 .btn）
    走墨色按钮，不走这里。 */
 .body a{color:var(--ink-1);text-decoration:underline;text-decoration-color:var(--ink-4);text-underline-offset:2px}
-/* 24px（--rs-text-24）而非 22px：规范 §1.3 明确排除 MD3 的 title-large 22，字号阶梯无此档 */
+/* 24px（--hs-text-24）而非 22px：规范 §1.3 明确排除 MD3 的 title-large 22，字号阶梯无此档 */
 .body h2{font-size:24px;line-height:1.3;margin:1.6em 0 .6em;letter-spacing:-.021em}
 .body blockquote{margin:1.2em 0;padding:2px 0 2px 16px;border-left:2px solid var(--brand);
   color:var(--ink-3)}
@@ -452,7 +452,7 @@ html[data-vp=phone] .thumb{width:56px;height:56px}
 
 
 <div class="preview-bar">
-  <h1>riven · 界面设计方案预览</h1>
+  <h1>hark · 界面设计方案预览</h1>
   <div class="seg" role="group" aria-label="视图">
     <button data-panel="app" aria-pressed="true">主界面</button>
     <button data-panel="gallery" aria-pressed="false">组件与色板</button>
@@ -479,7 +479,7 @@ html[data-vp=phone] .thumb{width:56px;height:56px}
         <div class="rail-head">
           <div class="brand">
             <span class="brand-mark" aria-hidden><svg class="ic" style="--s:15px"><use href="#i-rss"/></svg></span>
-            <span class="brand-name">Riven</span>
+            <span class="brand-name">Hark</span>
           </div>
           <button class="ibtn" aria-label="添加订阅"><svg class="ic" style="--s:16px"><use href="#i-add"/></svg></button>
         </div>
@@ -654,9 +654,9 @@ html[data-vp=phone] .thumb{width:56px;height:56px}
               <blockquote>一个靠 0.03 通过的对比度判据，在任何一次色彩管理或 gamma 差异后都会变成幻觉。</blockquote>
               <h2>前端部分</h2>
               <p>前端用 React 与 Vite，和后端同源部署，接口全部相对路径。设计上只做一件事：让文章成为屏幕上唯一响亮的东西。</p>
-              <pre><code>RIVEN_ADDR=":8099" \
-RIVEN_DATA_DIR="./data" \
-./riven</code></pre>
+              <pre><code>HARK_ADDR=":8099" \
+HARK_DATA_DIR="./data" \
+./hark</code></pre>
               <p>完整的部署说明与配置项在仓库的 <a href="#">docs/operations/</a> 目录里。</p>
             </div>
 

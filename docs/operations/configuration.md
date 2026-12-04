@@ -1,11 +1,11 @@
 # 配置参考
 
-riven 的全部配置来自环境变量。本文列出每个变量的默认值、取值约束与影响范围。
+hark 的全部配置来自环境变量。本文列出每个变量的默认值、取值约束与影响范围。
 
 ## 覆盖范围与读者
 
 - 覆盖：15 个环境变量的完整清单、校验规则、部署场景下的推荐配置。
-- 读者：部署与维护 riven 实例的人。
+- 读者：部署与维护 hark 实例的人。
 - 定义位置：`internal/config/config.go`。
 - 部署步骤见 [docs/operations/deploy-docker.md](deploy-docker.md)。
 
@@ -13,26 +13,26 @@ riven 的全部配置来自环境变量。本文列出每个变量的默认值�
 
 | 变量 | 默认 | 类型 | 说明 |
 | --- | --- | --- | --- |
-| `RIVEN_ADDR` | `:8080` | string | 监听地址 |
-| `RIVEN_DATA_DIR` | `/data` | 路径 | SQLite 所在目录，备份单位 |
-| `RIVEN_WEB_DIR` | `/web` | 路径 | 兼容前端构建产物 |
-| `RIVEN_APP_DIR` | `/app` | 路径 | 自建前端构建产物；留空则回退到 `RIVEN_WEB_DIR` |
-| `RIVEN_THEME_DIR` | `/theme` | 路径 | 主题包目录 |
-| `RIVEN_SESSION_DAYS` | `30` | 整数，最小 1 | 登录有效期（天） |
-| `RIVEN_SETUP_TOKEN_HOURS` | `24` | 整数 | 一次性令牌有效期（小时） |
-| `RIVEN_FETCH_INTERVAL_MINUTES` | `120` | 整数，最小 1 | 订阅源默认抓取间隔（分钟） |
-| `RIVEN_FETCH_TIMEOUT_SECONDS` | `15` | 整数 | 单次抓取超时（秒） |
-| `RIVEN_FETCH_CONCURRENCY` | `8` | 整数，取值 1 至 64 | 抓取并发 worker 数 |
-| `RIVEN_ICON_FETCH_ENABLED` | `true` | 布尔 | 是否为没有声明图标的订阅探测站点图标 |
-| `RIVEN_ICON_RETRY_DAYS` | `30` | 整数，最小 1 | 站点明确没有图标后，多少天内不再重试 |
-| `RIVEN_RSSHUB` | `https://rsshub.app` | URL | `rsshub://` 路由前缀展开使用的实例 |
-| `RIVEN_TRUSTED_PROXIES` | 空 | 逗号分隔 | 可信反向代理地址，用于取回真实客户端 IP |
-| `RIVEN_SECURE_COOKIES` | `false` | 布尔 | 会话 cookie 是否加 Secure 标记 |
-| `RIVEN_DEBUG` | `false` | 布尔 | 打印 SQL 日志 |
+| `HARK_ADDR` | `:8080` | string | 监听地址 |
+| `HARK_DATA_DIR` | `/data` | 路径 | SQLite 所在目录，备份单位 |
+| `HARK_WEB_DIR` | `/web` | 路径 | 兼容前端构建产物 |
+| `HARK_APP_DIR` | `/app` | 路径 | 自建前端构建产物；留空则回退到 `HARK_WEB_DIR` |
+| `HARK_THEME_DIR` | `/theme` | 路径 | 主题包目录 |
+| `HARK_SESSION_DAYS` | `30` | 整数，最小 1 | 登录有效期（天） |
+| `HARK_SETUP_TOKEN_HOURS` | `24` | 整数 | 一次性令牌有效期（小时） |
+| `HARK_FETCH_INTERVAL_MINUTES` | `120` | 整数，最小 1 | 订阅源默认抓取间隔（分钟） |
+| `HARK_FETCH_TIMEOUT_SECONDS` | `15` | 整数 | 单次抓取超时（秒） |
+| `HARK_FETCH_CONCURRENCY` | `8` | 整数，取值 1 至 64 | 抓取并发 worker 数 |
+| `HARK_ICON_FETCH_ENABLED` | `true` | 布尔 | 是否为没有声明图标的订阅探测站点图标 |
+| `HARK_ICON_RETRY_DAYS` | `30` | 整数，最小 1 | 站点明确没有图标后，多少天内不再重试 |
+| `HARK_RSSHUB` | `https://rsshub.app` | URL | `rsshub://` 路由前缀展开使用的实例 |
+| `HARK_TRUSTED_PROXIES` | 空 | 逗号分隔 | 可信反向代理地址，用于取回真实客户端 IP |
+| `HARK_SECURE_COOKIES` | `false` | 布尔 | 会话 cookie 是否加 Secure 标记 |
+| `HARK_DEBUG` | `false` | 布尔 | 打印 SQL 日志 |
 
 ## 2. 路径类变量
 
-### RIVEN_ADDR
+### HARK_ADDR
 
 | 项目 | 说明 |
 | --- | --- |
@@ -41,42 +41,42 @@ riven 的全部配置来自环境变量。本文列出每个变量的默认值�
 | 影响 | `-health` 探针从该值提取端口并改用回环地址 |
 | 修改后注意 | 同步修改 `webapp/vite.config.ts` 的开发代理目标 |
 
-### RIVEN_DATA_DIR
+### HARK_DATA_DIR
 
 | 项目 | 说明 |
 | --- | --- |
 | 默认 | `/data`，镜像内已声明 `VOLUME` |
-| 内容 | `riven.db` 与 WAL 文件 |
-| 备份方式 | 备份整个目录，不能只拷 `riven.db` |
+| 内容 | `hark.db` 与 WAL 文件 |
+| 备份方式 | 备份整个目录，不能只拷 `hark.db` |
 
-### RIVEN_APP_DIR 与 RIVEN_WEB_DIR
+### HARK_APP_DIR 与 HARK_WEB_DIR
 
 两者决定服务哪套前端，探测顺序：
 
-1. `RIVEN_APP_DIR/index.html` 存在 → 用自建前端。
-2. 否则 `RIVEN_WEB_DIR/index.html` 存在 → 用兼容前端。
+1. `HARK_APP_DIR/index.html` 存在 → 用自建前端。
+2. 否则 `HARK_WEB_DIR/index.html` 存在 → 用兼容前端。
 3. 都不存在 → 返回 503。
 
 | 目标 | 配置 |
 | --- | --- |
-| 自建前端（默认） | `RIVEN_APP_DIR=/app` |
-| 切回兼容前端 | `RIVEN_APP_DIR=""`，保证 `RIVEN_WEB_DIR=/web` |
+| 自建前端（默认） | `HARK_APP_DIR=/app` |
+| 切回兼容前端 | `HARK_APP_DIR=""`，保证 `HARK_WEB_DIR=/web` |
 
-### RIVEN_THEME_DIR
+### HARK_THEME_DIR
 
 指向 `theme/` 目录，服务在 `/theme/` 路径静态提供。置空则不注入主题，兼容前端按原样显示。对自建前端无影响。
 
 ## 3. 会话与账号
 
-### RIVEN_SESSION_DAYS
+### HARK_SESSION_DAYS
 
 | 项目 | 说明 |
 | --- | --- |
 | 默认 | 30 |
-| 约束 | 小于 1 时启动失败，报错 `RIVEN_SESSION_DAYS must be at least 1, got N` |
+| 约束 | 小于 1 时启动失败，报错 `HARK_SESSION_DAYS must be at least 1, got N` |
 | 影响 | 会话过期时间 |
 
-### RIVEN_SETUP_TOKEN_HOURS
+### HARK_SETUP_TOKEN_HOURS
 
 | 项目 | 说明 |
 | --- | --- |
@@ -86,7 +86,7 @@ riven 的全部配置来自环境变量。本文列出每个变量的默认值�
 
 ## 4. 抓取
 
-### RIVEN_FETCH_INTERVAL_MINUTES
+### HARK_FETCH_INTERVAL_MINUTES
 
 | 项目 | 说明 |
 | --- | --- |
@@ -95,22 +95,22 @@ riven 的全部配置来自环境变量。本文列出每个变量的默认值�
 | 含义 | 新建订阅的默认抓取间隔；单个源可以在订阅里覆盖 |
 | 调度粒度 | 调度器每分钟扫描一次到期源 |
 
-### RIVEN_FETCH_TIMEOUT_SECONDS
+### HARK_FETCH_TIMEOUT_SECONDS
 
 | 项目 | 说明 |
 | --- | --- |
 | 默认 | 15 |
 | 影响 | 单次 HTTP 请求超时；超时计入失败并触发退避 |
 
-### RIVEN_FETCH_CONCURRENCY
+### HARK_FETCH_CONCURRENCY
 
 | 项目 | 说明 |
 | --- | --- |
 | 默认 | 8 |
-| 约束 | 小于 1 或大于 64 时启动失败，报错 `RIVEN_FETCH_CONCURRENCY must be 1..64, got N` |
+| 约束 | 小于 1 或大于 64 时启动失败，报错 `HARK_FETCH_CONCURRENCY must be 1..64, got N` |
 | 影响 | 同时抓取的源数量；过高会给小内存机器带来压力，也更容易触发目标站限流 |
 
-### RIVEN_ICON_FETCH_ENABLED
+### HARK_ICON_FETCH_ENABLED
 
 | 项目 | 说明 |
 | --- | --- |
@@ -118,16 +118,16 @@ riven 的全部配置来自环境变量。本文列出每个变量的默认值�
 | 影响 | 关闭后完全不探测图标，侧边栏与列表继续用标题首字符兜底，不产生任何额外出站请求 |
 | 何时关闭 | 出站请求受限的环境，或不想让实例向每个订阅站点发请求 |
 
-### RIVEN_ICON_RETRY_DAYS
+### HARK_ICON_RETRY_DAYS
 
 | 项目 | 说明 |
 | --- | --- |
 | 默认 | 30 |
-| 约束 | 小于 1 时启动失败，报错 `RIVEN_ICON_RETRY_DAYS must be at least 1, got N` |
+| 约束 | 小于 1 时启动失败，报错 `HARK_ICON_RETRY_DAYS must be at least 1, got N` |
 | 含义 | 探测结论为「站点没有图标」后，隔多少天才再问一次 |
 | 与失败的区别 | 网络失败或站点 5xx 走抓取退避重试，不受这个值约束；连续失败 5 次后同样转为「没有图标」 |
 
-### RIVEN_RSSHUB
+### HARK_RSSHUB
 
 | 项目 | 说明 |
 | --- | --- |
@@ -138,7 +138,7 @@ riven 的全部配置来自环境变量。本文列出每个变量的默认值�
 
 ## 5. 网络与安全
 
-### RIVEN_TRUSTED_PROXIES
+### HARK_TRUSTED_PROXIES
 
 | 项目 | 说明 |
 | --- | --- |
@@ -147,7 +147,7 @@ riven 的全部配置来自环境变量。本文列出每个变量的默认值�
 | 何时必需 | 部署在 Caddy、nginx、Traefik 之后 |
 | 空值的后果 | 所有请求的来源 IP 都是代理地址，不利于审计 |
 
-### RIVEN_SECURE_COOKIES
+### HARK_SECURE_COOKIES
 
 | 项目 | 说明 |
 | --- | --- |
@@ -155,7 +155,7 @@ riven 的全部配置来自环境变量。本文列出每个变量的默认值�
 | 何时改为 true | 通过 HTTPS 提供服务时 |
 | 只配代理未配此项的后果 | cookie 缺 Secure 标记，明文传输阶段可被截获 |
 
-### RIVEN_DEBUG
+### HARK_DEBUG
 
 | 项目 | 说明 |
 | --- | --- |
@@ -169,14 +169,14 @@ riven 的全部配置来自环境变量。本文列出每个变量的默认值�
 
 | 变量 | 规则 | 失败信息 |
 | --- | --- | --- |
-| `RIVEN_SESSION_DAYS` | 至少 1 | `RIVEN_SESSION_DAYS must be at least 1, got N` |
-| `RIVEN_FETCH_INTERVAL_MINUTES` | 至少 1 | `RIVEN_FETCH_INTERVAL_MINUTES must be at least 1, got N` |
-| `RIVEN_FETCH_CONCURRENCY` | 1 至 64 | `RIVEN_FETCH_CONCURRENCY must be 1..64, got N` |
+| `HARK_SESSION_DAYS` | 至少 1 | `HARK_SESSION_DAYS must be at least 1, got N` |
+| `HARK_FETCH_INTERVAL_MINUTES` | 至少 1 | `HARK_FETCH_INTERVAL_MINUTES must be at least 1, got N` |
+| `HARK_FETCH_CONCURRENCY` | 1 至 64 | `HARK_FETCH_CONCURRENCY must be 1..64, got N` |
 
 完整性检查：
 
 ```bash
-grep -oE 'RIVEN_[A-Z_]+' internal/config/config.go | sort -u
+grep -oE 'HARK_[A-Z_]+' internal/config/config.go | sort -u
 ```
 
 输出应为 15 个变量，与第 1 节表格一一对应。有差异说明本文或代码有一方过期。
@@ -186,32 +186,32 @@ grep -oE 'RIVEN_[A-Z_]+' internal/config/config.go | sort -u
 ### 7.1 本机快速验证
 
 ```bash
-RIVEN_ADDR=":8099" \
-RIVEN_DATA_DIR="./.testdata/a" \
-RIVEN_APP_DIR="./webapp/dist" \
-RIVEN_WEB_DIR="./web" \
-RIVEN_THEME_DIR="./theme" \
-./dist/riven.exe
+HARK_ADDR=":8099" \
+HARK_DATA_DIR="./.testdata/a" \
+HARK_APP_DIR="./webapp/dist" \
+HARK_WEB_DIR="./web" \
+HARK_THEME_DIR="./theme" \
+./dist/hark.exe
 ```
 
 ### 7.2 Docker 单机
 
 ```yaml
 environment:
-  RIVEN_FETCH_INTERVAL_MINUTES: "120"
-  RIVEN_SESSION_DAYS: "30"
-  RIVEN_SECURE_COOKIES: "false"
-  RIVEN_TRUSTED_PROXIES: ""
-  RIVEN_RSSHUB: "https://rsshub.app"
+  HARK_FETCH_INTERVAL_MINUTES: "120"
+  HARK_SESSION_DAYS: "30"
+  HARK_SECURE_COOKIES: "false"
+  HARK_TRUSTED_PROXIES: ""
+  HARK_RSSHUB: "https://rsshub.app"
 ```
 
 ### 7.3 反向代理后 + HTTPS
 
 ```yaml
 environment:
-  RIVEN_SECURE_COOKIES: "true"
-  RIVEN_TRUSTED_PROXIES: "172.18.0.1"
-  RIVEN_RSSHUB: "https://rsshub.example.com"
+  HARK_SECURE_COOKIES: "true"
+  HARK_TRUSTED_PROXIES: "172.18.0.1"
+  HARK_RSSHUB: "https://rsshub.example.com"
 ```
 
 代理侧需要转发 `Host`、`X-Forwarded-For`、`X-Forwarded-Proto`，并把请求体转发到容器 8080 端口。完整代理配置见 [docs/operations/deploy-docker.md](deploy-docker.md#5-反向代理)。
@@ -220,10 +220,10 @@ environment:
 
 | 场景 | 建议 |
 | --- | --- |
-| 订阅数超过数百 | 提高 `RIVEN_FETCH_CONCURRENCY` 到 16，同时观察内存 |
-| 更新频率要求高 | 降低 `RIVEN_FETCH_INTERVAL_MINUTES`，配合目标站限流情况 |
-| 网络慢或目标站响应慢 | 提高 `RIVEN_FETCH_TIMEOUT_SECONDS` 到 30 |
-| 用户按共享终端使用 | 降低 `RIVEN_SESSION_DAYS` |
+| 订阅数超过数百 | 提高 `HARK_FETCH_CONCURRENCY` 到 16，同时观察内存 |
+| 更新频率要求高 | 降低 `HARK_FETCH_INTERVAL_MINUTES`，配合目标站限流情况 |
+| 网络慢或目标站响应慢 | 提高 `HARK_FETCH_TIMEOUT_SECONDS` 到 30 |
+| 用户按共享终端使用 | 降低 `HARK_SESSION_DAYS` |
 
 ## 8. 修改配置后的生效方式
 

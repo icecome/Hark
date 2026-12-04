@@ -138,7 +138,7 @@ export const Reader = memo(function Reader({
             {html ? (
               <div className="article-body" dangerouslySetInnerHTML={{ __html: html }} />
             ) : (
-              <p className="article-body" style={{ color: "var(--rs-ink-3)" }}>
+              <p className="article-body" style={{ color: "var(--hs-ink-3)" }}>
                 这篇文章没有附正文。可以试试「抓取全文」，或者直接阅读原文。
               </p>
             )}
@@ -152,7 +152,7 @@ export const Reader = memo(function Reader({
                 className="btn"
                 onClick={onStar}
                 data-on={entry.starred ? "true" : "false"}
-                style={entry.starred ? { color: "var(--rs-ink-1)" } : undefined}
+                style={entry.starred ? { color: "var(--hs-ink-1)" } : undefined}
               >
                 <IconStar size={14} filled={entry.starred} />
                 {entry.starred ? "已收藏" : "收藏"}

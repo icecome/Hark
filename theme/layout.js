@@ -1,20 +1,20 @@
 /* Turns the renderer's three columns into cards on a canvas.
  *
  * The work is small — tag a row, tag its columns, tag the split inside the main column — but every
- * lookup goes through Riven.contracts, so a renderer upgrade that moves a structure breaks one
+ * lookup goes through Hark.contracts, so a renderer upgrade that moves a structure breaks one
  * declared contract instead of silently breaking the layout.
  *
  * Markers written here, all read by theme/layout.css:
  *
- *   data-rv-shell       the row that holds the columns; it becomes the padded canvas
- *   data-rv-col="..."   a column: sidebar, list, content, or main-pane
- *   data-rv-split       the main column is split into a list and a reading pane
- *   data-rv-spacer      an empty box the renderer uses to reserve the sidebar's width
+ *   data-hk-shell       the row that holds the columns; it becomes the padded canvas
+ *   data-hk-col="..."   a column: sidebar, list, content, or main-pane
+ *   data-hk-split       the main column is split into a list and a reading pane
+ *   data-hk-spacer      an empty box the renderer uses to reserve the sidebar's width
  */
 ;(function () {
   "use strict"
 
-  var R = window.Riven
+  var R = window.Hark
   if (!R) return
 
   var P = R.PREFIX

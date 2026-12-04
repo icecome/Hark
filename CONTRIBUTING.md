@@ -16,7 +16,7 @@
 ## 提交前必须通过的检查
 
 ```bash
-go build -o dist/riven.exe ./cmd/riven
+go build -o dist/hark.exe ./cmd/hark
 go vet ./...
 go test ./...
 node scripts/verify.mjs
@@ -75,6 +75,6 @@ git diff --cached --stat
 
 ## 提问与反馈
 
-Bug 报告请包含：复现步骤、预期结果、实际结果、`docker compose logs --tail=200 riven` 的输出片段、版本或提交号。
+Bug 报告请包含：复现步骤、预期结果、实际结果、`docker compose logs --tail=200 hark` 的输出片段、版本或提交号。
 
 故障排查可先对照 [docs/operations/troubleshooting.md](docs/operations/troubleshooting.md) 的错误信息速查表，能解决的不必再提 Issue。

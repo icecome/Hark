@@ -13,11 +13,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/riven/riven/internal/config"
-	"github.com/riven/riven/internal/database"
-	"github.com/riven/riven/internal/feedtext"
-	"github.com/riven/riven/internal/models"
-	"github.com/riven/riven/internal/snowflake"
+	"github.com/hark/hark/internal/config"
+	"github.com/hark/hark/internal/database"
+	"github.com/hark/hark/internal/feedtext"
+	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/snowflake"
 	"gorm.io/gorm"
 )
 
@@ -295,7 +295,7 @@ func mustExit(err error) {
 		return
 	}
 	msg := err.Error()
-	if os.Getenv("RIVEN_DEBUG") == "1" {
+	if os.Getenv("HARK_DEBUG") == "1" {
 		msg = fmt.Sprintf("%s", msg)
 	}
 	fmt.Fprintln(os.Stderr, strings.TrimSpace(msg))

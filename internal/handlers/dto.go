@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/riven/riven/internal/models"
+	"github.com/hark/hark/internal/models"
 )
 
 // iso renders a time the way Folo expects: RFC3339 with milliseconds.
@@ -166,7 +166,7 @@ func DefaultStatusConfigs(aiChatEnabled bool) StatusConfigs {
 		AIChatEnabled:          aiChatEnabled,
 		AIShortcuts:            []AIShortcut{},
 		Announcement:           "",
-		ImportingTitle:         "Riven",
+		ImportingTitle:         "Hark",
 		InvitationEnabled:      false,
 		InvitationIntervalDays: 0,
 		MaxActions:             unlimited,
@@ -179,7 +179,7 @@ func DefaultStatusConfigs(aiChatEnabled bool) StatusConfigs {
 		PaymentEnabled:         false,
 		PaymentPlanList: []PaymentPlan{
 			{
-				PlanID:               "riven-pro",
+				PlanID:               "hark-pro",
 				Name:                 "Pro",
 				Tier:                 1,
 				PriceInDollars:       0,

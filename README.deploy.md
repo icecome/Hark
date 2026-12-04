@@ -19,7 +19,7 @@
 ```sh
 # 仓库根就是完整部署单元，前端产物已在其中
 docker compose up -d --build
-docker compose logs riven | grep token
+docker compose logs hark | grep token
 ```
 
 浏览器打开 `http://<服务器>:8080/setup`，粘贴令牌，填写邮箱、设定密码。
@@ -53,7 +53,7 @@ docker compose logs riven | grep token
 | `webapp/` | 本项目自建前端，使用 `/api/v1` 契约；镜像构建时自动编译到 `/app` |
 | `web/` | 第三方渲染层构建产物，配合 `theme/` 主题包；作为回退保留 |
 
-`RIVEN_APP_DIR` 指向的目录里有 `index.html` 时优先服务自建前端，否则回退到 `web/`。切回兼容界面只需把 `RIVEN_APP_DIR` 置空，不需要重新构建镜像。
+`HARK_APP_DIR` 指向的目录里有 `index.html` 时优先服务自建前端，否则回退到 `web/`。切回兼容界面只需把 `HARK_APP_DIR` 置空，不需要重新构建镜像。
 
 ### 本地构建自建前端
 
@@ -63,11 +63,11 @@ npm install
 npm run build   # 先 tsc 类型检查，再 vite build，产物在 webapp/dist
 ```
 
-`npm run dev` 会把接口请求代理到 `127.0.0.1:8080`，也就是服务端默认端口。改了 `RIVEN_ADDR` 就同步改 `webapp/vite.config.ts` 的 proxy。
+`npm run dev` 会把接口请求代理到 `127.0.0.1:8080`，也就是服务端默认端口。改了 `HARK_ADDR` 就同步改 `webapp/vite.config.ts` 的 proxy。
 
 ### 兼容前端（可选）
 
-本项目只自带一个前端：`webapp/` 编译出的产物。旧渲染层是可选的回退路径，仓库不提供检出或刷新它的脚本，也不把它的产物纳入版本控制。需要时自行准备产物目录，并把 `RIVEN_WEB_DIR` 指过去；`RIVEN_APP_DIR` 有 `index.html` 时优先用它。
+本项目只自带一个前端：`webapp/` 编译出的产物。旧渲染层是可选的回退路径，仓库不提供检出或刷新它的脚本，也不把它的产物纳入版本控制。需要时自行准备产物目录，并把 `HARK_WEB_DIR` 指过去；`HARK_APP_DIR` 有 `index.html` 时优先用它。
 
 ## 接口
 
@@ -93,7 +93,7 @@ npm run build   # 先 tsc 类型检查，再 vite build，产物在 webapp/dist
 | 去重 | `(feed_id, guid)` 唯一索引，冲突忽略 |
 | 退避 | 失败后 5、15、30、60、120、240、480 分钟，到顶后不再增长 |
 | 调度 | 每分钟扫描一次到期源，默认 8 个并发 worker |
-| RSSHub 路由 | `rsshub://` 前缀按 `RIVEN_RSSHUB` 展开为完整地址 |
+| RSSHub 路由 | `rsshub://` 前缀按 `HARK_RSSHUB` 展开为完整地址 |
 | 全文提取 | `go-readability`，提取后回写数据库，二次打开不重复下载 |
 
 ## 主题
@@ -102,7 +102,7 @@ npm run build   # 先 tsc 类型检查，再 vite build，产物在 webapp/dist
 
 | 文件 | 职责 |
 | --- | --- |
-| `contracts.js` | DOM 契约与自检 `Riven.check()` |
+| `contracts.js` | DOM 契约与自检 `Hark.check()` |
 | `layout.js`、`nav.js`、`session.js`、`content.js` | 按契约给结构节点打标记、做页面级处理 |
 | `theme.js` | 统一调度，一个 `MutationObserver` 驱动全部模块 |
 | `tokens.css` | 设计令牌，改配色只改这个文件 |
@@ -115,20 +115,20 @@ npm run build   # 先 tsc 类型检查，再 vite build，产物在 webapp/dist
 
 | 位置 | 规则 |
 | --- | --- |
-| 模块路径 | `github.com/riven/riven` |
-| 环境变量 | `RIVEN_*` |
-| 数据库文件 | `data/riven.db` |
-| 会话 cookie | `riven_session` |
-| 主题变量前缀 | `--rv-*` |
-| DOM 结构标记 | `data-rv-*` |
-| 二进制 | `riven` |
+| 模块路径 | `github.com/hark/hark` |
+| 环境变量 | `HARK_*` |
+| 数据库文件 | `data/hark.db` |
+| 会话 cookie | `hark_session` |
+| 主题变量前缀 | `--hk-*` |
+| DOM 结构标记 | `data-hk-*` |
+| 二进制 | `hark` |
 
 兼容接口沿用既有渲染层的字段写法（`view`、`feeds` 等），这部分是契约而非本项目命名，不能改。完整规则见 [docs/reference/naming.md](docs/reference/naming.md)。
 
 ## 开发与验证
 
 ```sh
-go build -o dist/riven.exe ./cmd/riven
+go build -o dist/hark.exe ./cmd/hark
 go vet ./...
 go test ./...                    # 5 个包共 66 个测试函数
 
@@ -140,24 +140,24 @@ node scripts/verify.mjs          # 端到端验收，86 项检查，自带假源
 跑本地实例：
 
 ```sh
-RIVEN_ADDR=":8099" RIVEN_DATA_DIR="./.testdata/a" \
-RIVEN_APP_DIR="./webapp/dist" RIVEN_WEB_DIR="./web" RIVEN_THEME_DIR="./theme" \
-./dist/riven.exe
+HARK_ADDR=":8099" HARK_DATA_DIR="./.testdata/a" \
+HARK_APP_DIR="./webapp/dist" HARK_WEB_DIR="./web" HARK_THEME_DIR="./theme" \
+./dist/hark.exe
 ```
 
 维护子命令：
 
 ```sh
-./dist/riven.exe stats                      # 行数与数据健康告警
-./dist/riven.exe backfill-text --dry-run    # 摘要里的 HTML 标签
-./dist/riven.exe backfill-ids --dry-run     # 打开文章报 not found 时的 ID 修复
+./dist/hark.exe stats                      # 行数与数据健康告警
+./dist/hark.exe backfill-text --dry-run    # 摘要里的 HTML 标签
+./dist/hark.exe backfill-ids --dry-run     # 打开文章报 not found 时的 ID 修复
 ```
 
 参数见 [docs/reference/cli.md](docs/reference/cli.md)。
 
 ## 备份
 
-一个目录：`RIVEN_DATA_DIR`。整体拷贝即可（WAL 文件一起带上），只拷 `riven.db` 会丢掉最近写入。流程见 [docs/operations/backup-restore.md](docs/operations/backup-restore.md)。
+一个目录：`HARK_DATA_DIR`。整体拷贝即可（WAL 文件一起带上），只拷 `hark.db` 会丢掉最近写入。流程见 [docs/operations/backup-restore.md](docs/operations/backup-restore.md)。
 
 ## 配置
 

@@ -6,10 +6,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/riven/riven/internal/auth"
-	"github.com/riven/riven/internal/middleware"
-	"github.com/riven/riven/internal/models"
-	"github.com/riven/riven/internal/store"
+	"github.com/hark/hark/internal/auth"
+	"github.com/hark/hark/internal/middleware"
+	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/store"
 )
 
 // Setup drives the first-run flow: the account created on first boot is enrolled with the token
@@ -159,7 +159,7 @@ func (h *Setup) Page(c *gin.Context) {
 		"Exhausted":     user == nil && !pending && uninitialised,
 		"TokenRequired": user == nil && !pending && !uninitialised,
 		"Email":         "",
-		"Title":         "Set up Riven",
+		"Title":         "Set up Hark",
 	}
 	if user != nil {
 		data["Email"] = user.Email

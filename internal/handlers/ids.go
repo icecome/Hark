@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/riven/riven/internal/snowflake"
-	"github.com/riven/riven/internal/store"
+	"github.com/hark/hark/internal/snowflake"
+	"github.com/hark/hark/internal/store"
 )
 
 // newID returns an id for a new row.

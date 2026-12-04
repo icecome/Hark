@@ -21,14 +21,14 @@ SQLite 驱动是纯 Go 实现，因此不需要 CGO、不需要本地 C 编译�
 ## 2. 编译
 
 ```bash
-go build -o dist/riven.exe ./cmd/riven
+go build -o dist/hark.exe ./cmd/hark
 ```
 
 | 项目 | 说明 |
 | --- | --- |
-| 产物 | `dist/riven.exe`，约 28 MB |
+| 产物 | `dist/hark.exe`，约 28 MB |
 | 版本控制 | `dist/` 已在 `.gitignore` 中排除 |
-| 交叉编译 | `GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o riven ./cmd/riven` |
+| 交叉编译 | `GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o hark ./cmd/hark` |
 
 `-trimpath -ldflags="-s -w"` 去掉构建路径与调试符号，容器镜像使用这一组参数。
 
@@ -37,20 +37,20 @@ go build -o dist/riven.exe ./cmd/riven
 最小可运行命令：
 
 ```bash
-RIVEN_ADDR=":8099" \
-RIVEN_DATA_DIR="./.testdata/a" \
-RIVEN_APP_DIR="./webapp/dist" \
-RIVEN_THEME_DIR="./theme" \
-./dist/riven.exe
+HARK_ADDR=":8099" \
+HARK_DATA_DIR="./.testdata/a" \
+HARK_APP_DIR="./webapp/dist" \
+HARK_THEME_DIR="./theme" \
+./dist/hark.exe
 ```
 
 | 变量 | 作用 |
 | --- | --- |
-| `RIVEN_ADDR` | 监听端口，避免与已有服务冲突 |
-| `RIVEN_DATA_DIR` | 数据目录；指向工作区内便于删除重建 |
-| `RIVEN_APP_DIR` | 自建前端产物；不存在时自动回退 |
-| `RIVEN_WEB_DIR` | 兼容前端产物；只在本仓库之外准备好该目录时才需要设置 |
-| `RIVEN_THEME_DIR` | 主题包 |
+| `HARK_ADDR` | 监听端口，避免与已有服务冲突 |
+| `HARK_DATA_DIR` | 数据目录；指向工作区内便于删除重建 |
+| `HARK_APP_DIR` | 自建前端产物；不存在时自动回退 |
+| `HARK_WEB_DIR` | 兼容前端产物；只在本仓库之外准备好该目录时才需要设置 |
+| `HARK_THEME_DIR` | 主题包 |
 
 首次启动会打印初始化令牌，浏览器打开 `http://127.0.0.1:8099/setup` 完成初始化。
 
@@ -68,7 +68,7 @@ npm run build
 
 ### 4.2 兼容前端（可选）
 
-本项目只自带一个前端：`webapp/` 编译出的 `webapp/dist`。若还要挂载旧渲染层，需要在本仓库之外准备好它的构建产物目录，然后把 `RIVEN_WEB_DIR` 指过去。仓库不再提供检出或刷新该产物的脚本，也不把产物纳入版本控制。
+本项目只自带一个前端：`webapp/` 编译出的 `webapp/dist`。若还要挂载旧渲染层，需要在本仓库之外准备好它的构建产物目录，然后把 `HARK_WEB_DIR` 指过去。仓库不再提供检出或刷新该产物的脚本，也不把产物纳入版本控制。
 
 ## 5. 开发模式
 
@@ -76,7 +76,7 @@ npm run build
 
 ```bash
 # 终端 1：后端，固定 8080
-RIVEN_ADDR=":8080" RIVEN_DATA_DIR="./.demo" ./dist/riven.exe
+HARK_ADDR=":8080" HARK_DATA_DIR="./.demo" ./dist/hark.exe
 
 # 终端 2：前端开发服务器
 cd webapp && npm run dev
@@ -90,12 +90,12 @@ cd webapp && npm run dev
 
 | 检查项 | 命令 | 通过判据 |
 | --- | --- | --- |
-| 编译 | `go build -o dist/riven.exe ./cmd/riven` | 退出码 0 |
+| 编译 | `go build -o dist/hark.exe ./cmd/hark` | 退出码 0 |
 | 静态检查 | `go vet ./...` | 无输出 |
 | 单元测试 | `go test ./...` | 全部 `ok` |
 | 端到端验收 | `node scripts/verify.mjs` | 输出 `verified — 86 checks passed` |
 | 服务可达 | `curl -sI http://127.0.0.1:8099/health` | 200 |
-| 探针 | `RIVEN_ADDR=":8099" ./dist/riven.exe -health` | 退出码 0 |
+| 探针 | `HARK_ADDR=":8099" ./dist/hark.exe -health` | 退出码 0 |
 
 `verify.mjs` 会自己起进程与假源，不需要手工启动服务，也不访问外网。
 
@@ -104,8 +104,8 @@ cd webapp && npm run dev
 | 目标 | 操作 |
 | --- | --- |
 | 正常停止 | Ctrl+C，进程优雅关闭 |
-| 清空数据重来 | 停止后删除 `RIVEN_DATA_DIR` 目录 |
-| 只切回旧界面 | `RIVEN_APP_DIR=""` 且 `RIVEN_WEB_DIR` 指向外部准备的产物目录，重启 |
+| 清空数据重来 | 停止后删除 `HARK_DATA_DIR` 目录 |
+| 只切回旧界面 | `HARK_APP_DIR=""` 且 `HARK_WEB_DIR` 指向外部准备的产物目录，重启 |
 
 删除数据目录前确认绝对路径是本机工作区内的目录，不要对生产数据执行。
 
@@ -115,6 +115,6 @@ cd webapp && npm run dev
 | --- | --- | --- |
 | 编译报 `go.mod requires go >= 1.26` | Go 版本过低 | 升级 Go |
 | 启动报 `migrate: ...` | 数据库结构与代码不匹配 | 备份后查看错误详情，参见 [docs/operations/troubleshooting.md](troubleshooting.md) |
-| 访问首页 503 | 没有可用的前端构建产物 | 在 `webapp/` 下执行 `npm run build`，或把 `RIVEN_APP_DIR` 指向已有的产物目录 |
+| 访问首页 503 | 没有可用的前端构建产物 | 在 `webapp/` 下执行 `npm run build`，或把 `HARK_APP_DIR` 指向已有的产物目录 |
 | 前端页面能开但接口 404 | 开发服务器代理未覆盖该路径 | 补充 `webapp/vite.config.ts` 的代理配置 |
 | `npm run build` 报类型错误 | TypeScript 严格模式未通过 | 修类型，不要放宽 `tsconfig.json` |

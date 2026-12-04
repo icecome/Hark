@@ -8,16 +8,16 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/riven/riven/internal/auth"
-	"github.com/riven/riven/internal/models"
-	"github.com/riven/riven/internal/store"
+	"github.com/hark/hark/internal/auth"
+	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/store"
 )
 
 // SessionCookieName is the cookie holding the opaque session token.
-const SessionCookieName = "riven_session"
+const SessionCookieName = "hark_session"
 
 // contextUserKey is where the resolved account is parked for handlers.
-const contextUserKey = "riven.user"
+const contextUserKey = "hark.user"
 
 // Session reads the cookie on every request and attaches the account when it is valid.
 //

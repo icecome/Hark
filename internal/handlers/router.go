@@ -8,10 +8,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/riven/riven/internal/config"
-	"github.com/riven/riven/internal/fetch"
-	"github.com/riven/riven/internal/middleware"
-	"github.com/riven/riven/internal/store"
+	"github.com/hark/hark/internal/config"
+	"github.com/hark/hark/internal/fetch"
+	"github.com/hark/hark/internal/middleware"
+	"github.com/hark/hark/internal/store"
 )
 
 // Router assembles every route.
@@ -260,7 +260,7 @@ func mountTheme(r *gin.Engine, cfg *config.Config) {
 //	webapp/  this project's own frontend, served when it exists
 //
 // The self-built one wins when both are present, so switching is a matter of which directory the
-// image contains. Setting RIVEN_APP_DIR to an empty value keeps the Folo build, which is the
+// image contains. Setting HARK_APP_DIR to an empty value keeps the Folo build, which is the
 // fallback if the new frontend ever regresses.
 func mountShell(r *gin.Engine, cfg *config.Config) {
 	// Prefer the self-built frontend when it was built into the image.
@@ -472,7 +472,7 @@ func mountApp(r *gin.Engine, appDir string) {
 
 // missingWebPage explains a missing build instead of showing a blank screen.
 const missingWebPage = `<!doctype html>
-<html><head><meta charset="utf-8"><title>Riven · no web build</title>
+<html><head><meta charset="utf-8"><title>Hark · no web build</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f7f7;
 color:#0a0a0a;font:15px/1.6 -apple-system,"Segoe UI",system-ui,sans-serif}
 .c{max-width:560px;padding:32px;background:#fff;border:1px solid #ebebeb;border-radius:16px}
@@ -481,7 +481,7 @@ code{background:#f7f7f7;padding:1px 5px;border-radius:5px;font:12.5px ui-monospa
 </head><body><div class="c">
 <h1>The web build is missing</h1>
 <p>The API is running, but no <code>index.html</code> was found in the web directory.</p>
-<p>Build the Folo renderer and point <code>RIVEN_WEB_DIR</code> at it, or use the bundled image
+<p>Build the Folo renderer and point <code>HARK_WEB_DIR</code> at it, or use the bundled image
 which includes the build.</p>
 <p>Meanwhile the account pages work: <a href="/setup">/setup</a></p>
 </div></body></html>`

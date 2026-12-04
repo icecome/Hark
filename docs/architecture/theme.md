@@ -1,6 +1,6 @@
 # 主题层结构
 
-本文说明 `theme/` 目录的设计：契约机制、模块划分、注入顺序与验证方式。主题层只影响兼容前端（由 `RIVEN_WEB_DIR` 指定的外部产物），对自建前端（`webapp/`）不生效。
+本文说明 `theme/` 目录的设计：契约机制、模块划分、注入顺序与验证方式。主题层只影响兼容前端（由 `HARK_WEB_DIR` 指定的外部产物），对自建前端（`webapp/`）不生效。
 
 ## 覆盖范围与读者
 
@@ -30,7 +30,7 @@
 | 无 fallback 必须写理由 | 保持可追溯 |
 | 契约版本号 | `R.CONTRACT_VERSION`，仅当条目含义变化时递增 |
 
-标记前缀统一为 `rv`，写入的 DOM 属性形如 `data-rv-col`、`data-rv-shell`、`data-rv-split`、`data-rv-spacer`。
+标记前缀统一为 `rv`，写入的 DOM 属性形如 `data-hk-col`、`data-hk-shell`、`data-hk-split`、`data-hk-spacer`。
 
 教训来源：项目早期用盒模型尺寸判断「哪一栏是哪一栏」，产生过三次独立缺陷。契约里因此明确要求优先用渲染层发布的信号，而非宽度或 DOM 深度。
 
@@ -39,7 +39,7 @@
 渲染层结构变化后，在浏览器控制台执行：
 
 ```js
-Riven.check()
+Hark.check()
 ```
 
 逐条报告每个契约是否解析成功，以及命中主选择器还是 fallback。某项失败时，对应样式失效就是该条契约的问题，不需要猜。
@@ -48,7 +48,7 @@ Riven.check()
 
 | 文件 | 职责 | 依赖 |
 | --- | --- | --- |
-| `contracts.js` | DOM 契约声明、`select()`、`Riven.check()` | 无 |
+| `contracts.js` | DOM 契约声明、`select()`、`Hark.check()` | 无 |
 | `layout.js` | 列识别（只读契约）：三栏转动到卡片布局所需的结构信号 | `contracts` |
 | `nav.js` | 选中行标记、品牌标记 | `contracts` |
 | `session.js` | 登录表单默认态、登出后清理本地库 | `contracts` |
@@ -83,10 +83,10 @@ Riven.check()
 渲染层把用户选择的强调色写到 `document.documentElement` 的 `--fo-a`（HSL 三元组）。主题层直接绑定：
 
 ```css
---rv-primary: hsl(var(--fo-a, 250 100% 32%));
+--hk-primary: hsl(var(--fo-a, 250 100% 32%));
 ```
 
-改强调色时，`--rv-accent`、surface tint、选中态一起变化，不需要额外同步。
+改强调色时，`--hk-accent`、surface tint、选中态一起变化，不需要额外同步。
 
 ### 4.3 与渲染层变量的衔接
 
@@ -119,18 +119,18 @@ curl -s http://127.0.0.1:8080/ | grep -o '/theme/[a-z]*\.\(css\|js\)'
 | --- | --- | --- |
 | 主题文件可访问 | `node scripts/verify.mjs` 中的主题相关检查 | 十个文件全部返回 200 |
 | 注入顺序正确 | `curl -s http://127.0.0.1:8080/ \| grep '/theme/'` | 顺序与第 5 节一致 |
-| 契约全部命中 | 浏览器控制台 `Riven.check()` | 每条报告 ok |
+| 契约全部命中 | 浏览器控制台 `Hark.check()` | 每条报告 ok |
 | 列宽 | 1680 px 视口下测量 | 三栏宽度符合当前设计（256 / 450 / 940） |
 
 `verify.mjs` 的 86 项检查中包含主题文件的可访问性与注入顺序，改动注入逻辑后必须重跑。
 
 ## 7. 修改主题的正确顺序
 
-1. 先跑 `Riven.check()`，确认当前契约全部命中。
+1. 先跑 `Hark.check()`，确认当前契约全部命中。
 2. 需要新结构信号时，先在 `contracts.js` 增加一条契约并写 `fallback` 与理由。
 3. 在对应模块里通过 `select()` 使用新契约，不直接写选择器。
 4. 样式改动落在对应层的文件里。
-5. 重跑 `node scripts/verify.mjs` 与 `Riven.check()`。
+5. 重跑 `node scripts/verify.mjs` 与 `Hark.check()`。
 6. 更新本文的模块表或分层表（若职责有变）。
 
 ## 8. 已知限制

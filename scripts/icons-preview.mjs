@@ -73,7 +73,7 @@ const html = `<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>Riven icon sheet — Material Symbols Rounded, weight 300</title>
+<title>Hark icon sheet — Material Symbols Rounded, weight 300</title>
 <style>
   :root { color-scheme: light dark; --ink:#1d1d1f; --dim:#6e6e73; --line:rgb(0 0 0 / .08); --bg:#fff; --bg2:#f5f5f7; }
   @media (prefers-color-scheme: dark) {

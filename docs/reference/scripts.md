@@ -47,7 +47,7 @@ pwsh -File scripts/start.ps1 -Port 8100 -Rebuild      # 换端口、强制重建
 | 新鲜度判据 | 产物 mtime 与源目录 mtime 比较，源更新才重建 |
 | 端口占用 | 直接报错退出，不静默换端口：本地调试时端口漂移比报错更难查 |
 | 首次启动 | 从进程输出中提取一次性初始化令牌并打印；已有账号时不打印 |
-| 日志 | `<数据目录>/riven.log` 与 `riven.err.log` |
+| 日志 | `<数据目录>/hark.log` 与 `hark.err.log` |
 | 停止 | `Ctrl+C`；PowerShell 用 `Stop-Process`，Bash 用 `SIGTERM` 后超时 `SIGKILL` |
 
 **为什么产物判定用 mtime 而不是哈希**：改一行业务代码不该触发前端重新打包，而全量哈希每次启动都要扫一遍 `node_modules` 之外的所有源文件。mtime 的失效场景是「改回旧内容但时间戳变新」，那只会多构建一次，代价可以接受。
@@ -63,9 +63,9 @@ node scripts/verify.mjs
 | 项目 | 说明 |
 | --- | --- |
 | 作用 | 起真实进程与本地假源，用 HTTP 驱动整个产品 |
-| 二进制路径 | 默认 `dist/riven.exe`，可用 `RIVEN_BIN` 覆盖 |
-| 服务端口 | 默认 8094，可用 `RIVEN_TEST_PORT` 覆盖 |
-| 假源端口 | 默认 4456，可用 `RIVEN_FEED_PORT` 覆盖 |
+| 二进制路径 | 默认 `dist/hark.exe`，可用 `HARK_BIN` 覆盖 |
+| 服务端口 | 默认 8094，可用 `HARK_TEST_PORT` 覆盖 |
+| 假源端口 | 默认 4456，可用 `HARK_FEED_PORT` 覆盖 |
 | 数据目录 | 一次性临时目录，跑完不保留 |
 | 网络 | 不需要，假源是本机 HTTP 服务 |
 
@@ -91,9 +91,9 @@ node scripts/inspect.mjs --sel ".some-el"     # 单个选择器的详情
 | --- | --- | --- |
 | `--route` | `/` | 要测量的页面路径 |
 | `--sel` | 空 | 只报告该选择器的详情 |
-| `RIVEN_ORIGIN` | `http://127.0.0.1:8088` | 目标实例地址 |
-| `RIVEN_EMAIL` | `demo@localhost` | 登录邮箱 |
-| `RIVEN_PASSWORD` | `Demo12345!` | 登录密码 |
+| `HARK_ORIGIN` | `http://127.0.0.1:8088` | 目标实例地址 |
+| `HARK_EMAIL` | `demo@localhost` | 登录邮箱 |
+| `HARK_PASSWORD` | `Demo12345!` | 登录密码 |
 | `PLAYWRIGHT_HOME` | `<仓库根>/repo` | 用于解析 Playwright 的目录 |
 
 | 项目 | 说明 |

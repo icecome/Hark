@@ -1,4 +1,4 @@
-# riven 前端设计系统
+# hark 前端设计系统
 
 > 本文是 `webapp/` 自建前端的**唯一设计入口**。三份分阶段规范合并于此，冲突时以本文为准。
 >
@@ -7,9 +7,9 @@
 > - 落地与迁移：Phase 3（本文件第 9 章）
 > - 裁决记录：本文件第 10 章
 >
-> 状态：**设计规范，尚未实施**。当前代码仍是旧视觉（蓝灰底、rail 玻璃材质、`--rs-accent` 系列）。本文描述的取值一律尚未进入 `tokens.css`。
+> 状态：**设计规范，尚未实施**。当前代码仍是旧视觉（蓝灰底、rail 玻璃材质、`--hs-accent` 系列）。本文描述的取值一律尚未进入 `tokens.css`。
 >
-> **实施者须知**：本文里的 `--rs-*` 多数**尚不存在**。实施时必须同时对照两份：`webapp/src/styles/tokens.css`（现值）与本文（目标值），按第 9 章三批迁移。**只读本文无法实施，只读 tokens.css 无法知道目标**——这不是文档缺陷，是「设计先于实现」的固有状态。实施完成后，本文应取代 [tokens.md](tokens.md)。
+> **实施者须知**：本文里的 `--hs-*` 多数**尚不存在**。实施时必须同时对照两份：`webapp/src/styles/tokens.css`（现值）与本文（目标值），按第 9 章三批迁移。**只读本文无法实施，只读 tokens.css 无法知道目标**——这不是文档缺陷，是「设计先于实现」的固有状态。实施完成后，本文应取代 [tokens.md](tokens.md)。
 >
 > 事实来源：`AGENTS.md`、`docs/api/v1.md`、`webapp/src/styles/tokens.css`、`app.css`（2855 行）、`webapp/src/components/*.tsx`。所有对比度数值由 `node .testdata/contrast3.mjs` 按 WCAG 2.1 相对亮度公式实测得出，不是估算。
 
@@ -19,7 +19,7 @@
 
 ### 1.1 一句话定位
 
-**riven 看起来像一份排过版的报纸，用起来像一个邮箱：灰、静、有秩序，只有文章和「未读」是响的。**
+**hark 看起来像一份排过版的报纸，用起来像一个邮箱：灰、静、有秩序，只有文章和「未读」是响的。**
 
 这不是「现代简洁」这类空话，它由三条产品事实推出来：
 
@@ -42,7 +42,7 @@
 | 层面 | 主采纳 | 交叉校验 | 取舍理由 |
 | --- | --- | --- | --- |
 | 色彩与表面 | **MD3**：一套中性 tone 阶 + 单一色相的 container/on-container 成对角色 | Fluent 2 `NeutralBackground1..6` 层级命名 | 取 MD3 角色结构，但中性阶用可读语义名（`surface`/`surface-2`/`surface-3`）而非 tone 编号；深色按 MD3 的「提亮品牌色」逻辑，不做简单反色 |
-| 结构 | **Fluent 2**：描边是结构边界、焦点环外置、控件尺寸阶梯 | Apple 发丝线；MD3 shape scale | riven 是桌面级 Web 应用（三栏、可拖拽、右键菜单），Fluent 2 的结构语言最贴合；但圆角取 MD3 + Apple 连续曲率，因为 Fluent 的 4px 圆角偏企业软件 |
+| 结构 | **Fluent 2**：描边是结构边界、焦点环外置、控件尺寸阶梯 | Apple 发丝线；MD3 shape scale | hark 是桌面级 Web 应用（三栏、可拖拽、右键菜单），Fluent 2 的结构语言最贴合；但圆角取 MD3 + Apple 连续曲率，因为 Fluent 的 4px 圆角偏企业软件 |
 | 类型 | **Apple** 光学字号阶梯（11/12/13/15/17/20/24/32） | MD3 typescale 做角色命名 | MD3 的 label-large 14 / title-large 22 会插进 Apple 阶梯变成两档，本项目不采纳这两个数值，只借角色名 |
 | 动效 | **Fluent 2** 时长带 + **MD3** emphasized-decelerate 曲线 | Apple 重力感 | 曲线值已固化在现有 token，改动成本大于收益 |
 | 触摸目标 | **Apple HIG** 44pt 为尺，**MD3** 48dp 为上限 | WCAG 2.2 SC 2.5.8 的 24px 下限 | 见 6.5：绘制尺寸 28/32，热区优先 44，行内受行高约束 |
@@ -67,21 +67,21 @@
 
 | Token | HEX | HSL | 用途 |
 | --- | --- | --- | --- |
-| `--rs-ground` | `#F3F3F3` | 0,0,95 | 窗口底板、滚动条槽 |
-| `--rs-surface` | `#FFFFFF` | 0,0,100 | 内容栏纸面：列表、阅读栏、设置面板、对话框 |
-| `--rs-surface-2` | `#F7F7F7` | 0,0,97 | rail 整列底色；行内凹槽（搜索框、图标底、代码块） |
-| `--rs-surface-3` | `#F0F0F0` | 0,0,94 | 控件填充（segmented 轨道、开关关态轨道、禁用底板） |
+| `--hs-ground` | `#F3F3F3` | 0,0,95 | 窗口底板、滚动条槽 |
+| `--hs-surface` | `#FFFFFF` | 0,0,100 | 内容栏纸面：列表、阅读栏、设置面板、对话框 |
+| `--hs-surface-2` | `#F7F7F7` | 0,0,97 | rail 整列底色；行内凹槽（搜索框、图标底、代码块） |
+| `--hs-surface-3` | `#F0F0F0` | 0,0,94 | 控件填充（segmented 轨道、开关关态轨道、禁用底板） |
 
 深色：
 
 | Token | HEX | HSL | 用途 |
 | --- | --- | --- | --- |
-| `--rs-ground` | `#1C1C1C` | 0,0,11 | 窗口底板 |
-| `--rs-surface` | `#252525` | 0,0,15 | 内容栏纸面 |
-| `--rs-surface-2` | `#2D2D2D` | 0,0,18 | rail 整列；行内凹槽 |
-| `--rs-surface-3` | `#333333` | 0,0,20 | 控件填充、开关关态轨道 |
+| `--hs-ground` | `#1C1C1C` | 0,0,11 | 窗口底板 |
+| `--hs-surface` | `#252525` | 0,0,15 | 内容栏纸面 |
+| `--hs-surface-2` | `#2D2D2D` | 0,0,18 | rail 整列；行内凹槽 |
+| `--hs-surface-3` | `#333333` | 0,0,20 | 控件填充、开关关态轨道 |
 
-**`--rs-surface-4` 取消，合并进 `surface-3`。** 理由：现有 `#e2e2e7` 与 `#ececf0` 之间只差 1.03:1，肉眼看不出区别，多一档只多一次「该用 3 还是 4」的争论。
+**`--hs-surface-4` 取消，合并进 `surface-3`。** 理由：现有 `#e2e2e7` 与 `#ececf0` 之间只差 1.03:1，肉眼看不出区别，多一档只多一次「该用 3 还是 4」的争论。
 
 **ground 与 surface 只差 1.11:1，是刻意的。** ground 只在拖拽窗口或不拖拽时露出，三栏本身已由 rail 的 `surface-2` 与两列白纸面区分。现网 ground `#e8e8ed` 与白纸差 1.24，窗口像一个深色相框把内容「装」进去，与「并排纸张」的语义相反。
 
@@ -91,15 +91,15 @@
 
 | 角色 | 浅色 | 深色 | 用途 | 验收条件 |
 | --- | --- | --- | --- | --- |
-| `--rs-brand`（ink） | `#005A9E` | `#79B8F2` | 文字、图标、未读点、焦点环 | 在**全部**文字表面 ≥ 4.5:1 |
-| `--rs-brand-fill` | `#005A9E` | `#79B8F2` | 主按钮填充、品牌方块、开关开态轨道 | 其上只放 `--rs-on-brand`，≥ 4.5:1 |
-| `--rs-brand-fill-hover` | `#004F8B` | `#8CC5F5` | 主按钮 hover | 白在 `#004F8B` 上 8.43；`#0A0A0A` 在 `#8CC5F5` 上 10.77 |
-| `--rs-brand-fill-press` | `#004578` | `#A0D0F8` | 主按钮 press | 白在 `#004578` 上 9.89；`#0A0A0A` 在 `#A0D0F8` 上 12.14 |
-| `--rs-on-brand` | `#FFFFFF` | `#0A0A0A` | 填充块上的文字/图标 | 7.10 / 9.38 |
-| `--rs-brand-container` | `#E8F1FB` | `#27384A` | 品牌色淡底（选中态容器、Toast 图标底） | 其上文字走 `--rs-brand` 或 ink |
-| `--rs-on-brand-container` | `#005A9E` | `#79B8F2` | 容器上的品牌文字 | 6.23 / 5.68 |
+| `--hs-brand`（ink） | `#005A9E` | `#79B8F2` | 文字、图标、未读点、焦点环 | 在**全部**文字表面 ≥ 4.5:1 |
+| `--hs-brand-fill` | `#005A9E` | `#79B8F2` | 主按钮填充、品牌方块、开关开态轨道 | 其上只放 `--hs-on-brand`，≥ 4.5:1 |
+| `--hs-brand-fill-hover` | `#004F8B` | `#8CC5F5` | 主按钮 hover | 白在 `#004F8B` 上 8.43；`#0A0A0A` 在 `#8CC5F5` 上 10.77 |
+| `--hs-brand-fill-press` | `#004578` | `#A0D0F8` | 主按钮 press | 白在 `#004578` 上 9.89；`#0A0A0A` 在 `#A0D0F8` 上 12.14 |
+| `--hs-on-brand` | `#FFFFFF` | `#0A0A0A` | 填充块上的文字/图标 | 7.10 / 9.38 |
+| `--hs-brand-container` | `#E8F1FB` | `#27384A` | 品牌色淡底（选中态容器、Toast 图标底） | 其上文字走 `--hs-brand` 或 ink |
+| `--hs-on-brand-container` | `#005A9E` | `#79B8F2` | 容器上的品牌文字 | 6.23 / 5.68 |
 
-**为什么 ink 与 fill 要分开命名（即使当前取值相同）：** 两者验收条件不同——ink 的失败点是「压在灰底上的小字」，fill 的失败点是「其上的文字」。现网 `--rs-accent`(#005cb8) 与 `--rs-accent-fill`(#0066cc) 是两支不同的蓝，界面上同时出现会产生「两个品牌色」的错觉，这正是没分角色导致的。
+**为什么 ink 与 fill 要分开命名（即使当前取值相同）：** 两者验收条件不同——ink 的失败点是「压在灰底上的小字」，fill 的失败点是「其上的文字」。现网 `--hs-accent`(#005cb8) 与 `--hs-accent-fill`(#0066cc) 是两支不同的蓝，界面上同时出现会产生「两个品牌色」的错觉，这正是没分角色导致的。
 
 **为什么不用更亮的 `#005cb8`：** 它在 `#F0F0F0` 上是 5.53、在 `#E8F1FB` 上只有 5.4；而 `#005A9E` 在品牌容器上仍有 6.23。RSS 阅读器里品牌色最常出现在灰底上的 8px 未读点与 11px 计数，不是白底主按钮，必须留余量。
 
@@ -111,9 +111,9 @@
 
 | 角色 | 用途 | 判据 |
 | --- | --- | --- |
-| `--rs-{semantic}` | ink：文字、图标、描边 | 在全部文字表面 ≥ 4.5:1 |
-| `--rs-{semantic}-fill` | fill：实心按钮底、强提示底 | 其上只放 `-on-*`，≥ 4.5:1 |
-| `--rs-{semantic}-container` | 淡底：Toast、横幅、行内提示 | 其上放 `-on-container`，≥ 4.5:1 |
+| `--hs-{semantic}` | ink：文字、图标、描边 | 在全部文字表面 ≥ 4.5:1 |
+| `--hs-{semantic}-fill` | fill：实心按钮底、强提示底 | 其上只放 `-on-*`，≥ 4.5:1 |
+| `--hs-{semantic}-container` | 淡底：Toast、横幅、行内提示 | 其上放 `-on-container`，≥ 4.5:1 |
 
 | 语义 | ink 浅/深 | fill 浅/深 | on-fill 浅/深 | container 浅/深 | on-container 浅/深 | 实测（fill / container） |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -121,48 +121,48 @@
 | success | `#0B6A2F` / `#7ED6A2` | 同 ink | `#FFFFFF` / `#0A0A0A` | `#E4F3E9` / `#22352A` | `#0B5D2A` / `#A6E3BD` | — / 7.08 / 9.21 |
 | warning | `#6B4400` / `#F0C674` | 同 ink | `#FFFFFF` / `#0A0A0A` | `#FCF0DC` / `#3A3226` | `#5C3C00` / `#F5CF85` | — / 9.08 / 8.83 |
 
-**为什么 danger 在深色必须拆 fill：** 深色 `--rs-danger` 是 `#F2B8B5`（浅粉），白字在其上只有 **1.71**；而现网深色值 `#ff6961` 白字也只有 **2.82**。同一个 token 在浅色能当底（`#d70015` 白字 5.38）、在深色不能当底，**角色必须分开命名，否则深色一用就静默踩坑**（对比度低不会报错，只是看不清）。
+**为什么 danger 在深色必须拆 fill：** 深色 `--hs-danger` 是 `#F2B8B5`（浅粉），白字在其上只有 **1.71**；而现网深色值 `#ff6961` 白字也只有 **2.82**。同一个 token 在浅色能当底（`#d70015` 白字 5.38）、在深色不能当底，**角色必须分开命名，否则深色一用就静默踩坑**（对比度低不会报错，只是看不清）。
 
 **fill 与 container 的分工判据**：**用户主动进入的操作点用 fill**（`PromptDialog` 的「确认删除」，此时高饱和底在说「这一步不可逆」）；**被动出现的通知用 container**（错误 Toast，浮层已靠阴影与页面分离，不需要再用高饱和底抢焦点）。语义色同样受「一屏 brand-fill 最多 1 处」的同源原则约束——语义色也不该成为视觉焦点，它只需被看见。
 
-**Toast 不用反色实底（本次修订）**：早期稿让 Toast 背景取 `--rs-ink-1`（浅色下 `#242424`），文字取 `--rs-surface`。对比度 15.52 确实是全表最高，但**这是把"对比度达标"误当成了"视觉正确"**——在一个底色全是 `#FFF–#F0F0F0` 中性灰、文字全是 `#242424–#676767` 的界面里，一块几乎纯黑的圆角块是整屏最响的元素，而它承载的只是「已收藏」这种轻确认。它抢走了正文的注意力，也和整体的灰阶语言断裂。
+**Toast 不用反色实底（本次修订）**：早期稿让 Toast 背景取 `--hs-ink-1`（浅色下 `#242424`），文字取 `--hs-surface`。对比度 15.52 确实是全表最高，但**这是把"对比度达标"误当成了"视觉正确"**——在一个底色全是 `#FFF–#F0F0F0` 中性灰、文字全是 `#242424–#676767` 的界面里，一块几乎纯黑的圆角块是整屏最响的元素，而它承载的只是「已收藏」这种轻确认。它抢走了正文的注意力，也和整体的灰阶语言断裂。
 
-改为与 `.ctx-menu` / `.sheet` 同一套浮层语言：**`--rs-surface` 底 + 1px `--rs-line` 描边 + `--rs-elevation-1` 阴影**。对比度仍全部达标（15.52 / 14.06），但重量从"最黑的块"降到"一张纸浮起来"。错误项与成功项**形状完全一致**，差异只由**图标着色 + 文字**承担，**底色不跟着变**——这是底色铁律的延伸：语义色不做大面积填充。
+改为与 `.ctx-menu` / `.sheet` 同一套浮层语言：**`--hs-surface` 底 + 1px `--hs-line` 描边 + `--hs-elevation-1` 阴影**。对比度仍全部达标（15.52 / 14.06），但重量从"最黑的块"降到"一张纸浮起来"。错误项与成功项**形状完全一致**，差异只由**图标着色 + 文字**承担，**底色不跟着变**——这是底色铁律的延伸：语义色不做大面积填充。
 
-> **订正记录**：本节曾写"错误项保留左侧 3px `--rs-danger` 竖条"。该竖条压在 `--rs-radius-lg`（12px）圆角上会切出括号形缺口，既破形又与边框重复表达，已删除。现以 `design-system-preview.html` 的 `.toast` 为准：两种 Toast 形状一致，只靠图标着色区分。
+> **订正记录**：本节曾写"错误项保留左侧 3px `--hs-danger` 竖条"。该竖条压在 `--hs-radius-lg`（12px）圆角上会切出括号形缺口，既破形又与边框重复表达，已删除。现以 `design-system-preview.html` 的 `.toast` 为准：两种 Toast 形状一致，只靠图标着色区分。
 
 > 判断一个浮层该用哪种底，看的不是对比度，是**它承载的信息重量**。轻确认（已收藏、已复制）= 表面抬高；需要立即处理（操作失败、不可逆警告）= 才值得加语义色。两者都不该用纯反色。
 
-**`--rs-danger` 与 `--rs-danger-on-container` 禁止互换使用：**
+**`--hs-danger` 与 `--hs-danger-on-container` 禁止互换使用：**
 
 | 互换 | 实测 | 结论 |
 | --- | --- | --- |
-| `--rs-danger` `#B3261E` 当 container 上的字 | 5.55 | 技术上过，但语义错——它是 ink，用在淡底上会偏离「淡底承载提示」的层级 |
-| `--rs-danger-on-container` `#8C1D18` 当白底正文 | 9.11 | 过，但过深，读起来像标题 |
+| `--hs-danger` `#B3261E` 当 container 上的字 | 5.55 | 技术上过，但语义错——它是 ink，用在淡底上会偏离「淡底承载提示」的层级 |
+| `--hs-danger-on-container` `#8C1D18` 当白底正文 | 9.11 | 过，但过深，读起来像标题 |
 
 **「ink 放在自己的 fill 上」要分两种理由写，不能合并成一个「禁止」：**
 
 | 组合 | 实测 | 理由 |
 | --- | --- | --- |
-| 浅 `--rs-danger #B3261E` on `--rs-danger-fill #B3261E` | **1.00** | **对比度禁止**——同一色值叠同一色值，字完全消失 |
-| 深 `--rs-danger #F2B8B5` on `--rs-danger-fill #93000A` | 5.48 | **语义禁止**——对比度达标，但 ink 不该出现在 fill 上（fill 之上只放 `--rs-on-danger`）。混写会让评审者拿 5.48 反驳整条禁令 |
+| 浅 `--hs-danger #B3261E` on `--hs-danger-fill #B3261E` | **1.00** | **对比度禁止**——同一色值叠同一色值，字完全消失 |
+| 深 `--hs-danger #F2B8B5` on `--hs-danger-fill #93000A` | 5.48 | **语义禁止**——对比度达标，但 ink 不该出现在 fill 上（fill 之上只放 `--hs-on-danger`）。混写会让评审者拿 5.48 反驳整条禁令 |
 
 一个达标组合被写成「禁止」，会让整条禁令失去可信度。**禁止的理由必须与实测对得上。**
 
-**现状有四个语义色 token 定义了却零引用**：`--rs-success`、`--rs-success-container`、`--rs-success-text`、`--rs-warning-container`。这说明「成功/警告态」从来没有真正实现——`Toast.tsx` 里的成功提示用的是 `IconCheck` + 普通墨色。这四个 token 在本次迁移中**删除**，不留空壳。
+**现状有四个语义色 token 定义了却零引用**：`--hs-success`、`--hs-success-container`、`--hs-success-text`、`--hs-warning-container`。这说明「成功/警告态」从来没有真正实现——`Toast.tsx` 里的成功提示用的是 `IconCheck` + 普通墨色。这四个 token 在本次迁移中**删除**，不留空壳。
 
 ### 2.5 文字墨色
 
 | Token | 浅色 | 深色 | 用途 |
 | --- | --- | --- | --- |
-| `--rs-ink-1` | `#242424` | `#F5F5F5` | 正文、文章标题、栏目标题 |
-| `--rs-ink-2` | `#424242` | `#D6D6D6` | 列表标题、次级界面文字 |
-| `--rs-ink-3` | `#616161` | `#B0B0B0` | 摘要、说明、图标默认色 |
-| `--rs-ink-4` | `#676767` | `#A3A3A3` | 来源名、相对时间、占位符、未读计数 |
-| `--rs-ink-title-read` | `#4A4A4A` | `#B8B8B8` | **已读条目标题专用**（状态色，非层级色） |
-| `--rs-ink-quiet-action` | `var(--rs-ink-4)` | 同 | 行尾「更多」按钮静息色 |
+| `--hs-ink-1` | `#242424` | `#F5F5F5` | 正文、文章标题、栏目标题 |
+| `--hs-ink-2` | `#424242` | `#D6D6D6` | 列表标题、次级界面文字 |
+| `--hs-ink-3` | `#616161` | `#B0B0B0` | 摘要、说明、图标默认色 |
+| `--hs-ink-4` | `#676767` | `#A3A3A3` | 来源名、相对时间、占位符、未读计数 |
+| `--hs-ink-title-read` | `#4A4A4A` | `#B8B8B8` | **已读条目标题专用**（状态色，非层级色） |
+| `--hs-ink-quiet-action` | `var(--hs-ink-4)` | 同 | 行尾「更多」按钮静息色 |
 
-**为什么需要独立的 `--rs-ink-title-read`：** 「未读 → 已读」的墨色落差必须能被察觉。实测现有落差：浅色 1.54:1、**深色只有 1.33:1**。15px 中文标题上 1.33 几乎看不出已读。用 `#4A4A4A` / `#B8B8B8` 后落差变为 1.75 / 1.82，两套主题接近。
+**为什么需要独立的 `--hs-ink-title-read`：** 「未读 → 已读」的墨色落差必须能被察觉。实测现有落差：浅色 1.54:1、**深色只有 1.33:1**。15px 中文标题上 1.33 几乎看不出已读。用 `#4A4A4A` / `#B8B8B8` 后落差变为 1.75 / 1.82，两套主题接近。
 
 **层级契约（量化判据）：相邻两级对比度比值 ≥ 1.5，且深浅两套同一对层级的比值差 ≤ 0.3。**
 
@@ -173,7 +173,7 @@
 | 未读标题 → 已读标题（用 ink-2） | 1.54 / **1.33** | ≥1.5 且差 ≤0.3 | 深色不足，两套差 0.21 |
 | 已读标题 → 摘要 | **1.35 / 1.20** | ≥1.5 且差 ≤0.3 | 两级都不足 |
 
-这就是为什么 `--rs-ink-title-read` 不能复用 `ink-2`——复用了第二级只有 1.35。**注意：即使修好未读↔已读，第二级（已读→摘要）在原方案下也不成立，必须用专用值。**
+这就是为什么 `--hs-ink-title-read` 不能复用 `ink-2`——复用了第二级只有 1.35。**注意：即使修好未读↔已读，第二级（已读→摘要）在原方案下也不成立，必须用专用值。**
 
 ### 2.6 对比度实测全表
 
@@ -192,28 +192,28 @@
 | rail 未读计数 | rest | surface-2 | ink-4 `#676767` on `#F7F7F7` = 5.28 |
 | rail 未读计数 | **选中** | `#E7E7E7` | **禁用 ink-4**：on `#E7E7E7` = **4.57**（不足 4.5）；升 ink-3 `#616161` = 5.01。**这是 rail 侧专有的约束**。注意：升档后的 5.01 **低于**未选中时的 5.28——升墨色等级的净效果是略降，只是从破线改善到合规 |
 | 列表标题 | 未读 | surface `#FFFFFF` | ink-1 on `#FFFFFF` = 15.52 |
-| 列表标题 | 已读 | surface | `--rs-ink-title-read #4A4A4A` on `#FFFFFF` = 8.86 |
+| 列表标题 | 已读 | surface | `--hs-ink-title-read #4A4A4A` on `#FFFFFF` = 8.86 |
 | 列表摘要 | 任意 | surface | ink-3 `#616161` on `#FFFFFF` = 6.19 |
 | 列表来源名 / 时间 | 任意 | surface | ink-4 on `#FFFFFF` = 5.66 |
 | 列表来源名 / 时间 | **选中** | `#EEEEEE` | ink-4 = **4.88，达标**（列表侧不禁用）；ink-3 = 5.34 |
 | `.rail-search input` 文字 | rest | surface-2 + row-hover → `#EDEDED`；迁移后 s3 `#F0F0F0` | ink-4 on `#F0F0F0` = 4.96 |
 | `.rail-search input` 文字 | focus | surface `#FFFFFF` | ink-4 on `#FFFFFF` = 5.66 |
-| 开关轨道 | 关 | surface（设置面板） | `#F0F0F0` on `#FFFFFF` = 1.14 → **靠 `--rs-stroke` 描边 3.95 界定** |
+| 开关轨道 | 关 | surface（设置面板） | `#F0F0F0` on `#FFFFFF` = 1.14 → **靠 `--hs-stroke` 描边 3.95 界定** |
 | 开关滑块 | 关 / 开 | 轨道 | 关 浅 `#676767` on `#F0F0F0` = 4.96 / 深 `#A3A3A3` on `#333333` = 5.01；开 浅白 on `#005A9E` = 7.10 / 深 `#1C1C1C` on `#79B8F2` = 8.08 |
 | Toast 文字 | 普通 | surface（浮层，抬高 + 阴影） | 浅 ink-1 `#242424` on `#FFFFFF` = **15.52** / 深 ink-1 `#F5F5F5` on `#252525` = **14.06** |
 | Toast 文字 | 错误 | surface + 左侧 danger 竖条 | 浅 danger `#B3261E` on `#FFFFFF` = 6.54 / 深 danger `#F2B8B5` on `#252525` = 8.98 |
 | 右键菜单文字 | 任意 | surface（浮层，不受父容器影响） | ink-1 on `#FFFFFF` = 15.52 |
-| 控件描边 | 任意 | 所在容器 | `--rs-stroke #808080` on surface = 3.95；on s2 = 3.69；on s3 = 3.47；on `#E7E7E7` = 3.40 |
+| 控件描边 | 任意 | 所在容器 | `--hs-stroke #808080` on surface = 3.95；on s2 = 3.69；on s3 = 3.47；on `#E7E7E7` = 3.40 |
 | `::selection` 文字 | 选中 | brand-container `#E8F1FB` | ink-1 on `#E8F1FB` = **13.61**（文字本身没问题）；**不达标的是选中底对纸面 1.14**，见 9.5 |
 
 **两条读表规则：**
 
 1. **主键是「元素 × 状态」，不是「元素」**。`.rail-search input` 在 rest 与 focus 落在两个不同表面（`#F0F0F0` / `#FFFFFF`），必须按更差的那个验算。
-2. **alpha 叠底色（`--rs-row-hover` / `--rs-row-selected`）的解析值按 ±0.05 理解**，因为浏览器在 sRGB 逐通道合成，与线性混合在低 alpha 下可能差 1 阶。其余格可精确到两位小数。
+2. **alpha 叠底色（`--hs-row-hover` / `--hs-row-selected`）的解析值按 ±0.05 理解**，因为浏览器在 sRGB 逐通道合成，与线性混合在低 alpha 下可能差 1 阶。其余格可精确到两位小数。
 
 > **订正记录**：本节曾收到一份外部附表的 9 个数值，复算后 4 个不符（`9.12`→9.38、`4.63`→4.57、`8.99`→8.86、`11.80`→13.61）。其中第 19 行最值得记：那份表用 `11.80` 论证「选中文字不达标」，真实值是 13.61（完全达标）——它把「文字可读性」和「选中底对纸面的区分度」混成了一个数，结论碰巧对、理由完全错。`::selection` 真正的问题是 1.14 的底色区分度，不是文字对比度。
 
-**`.rail-search input` 是唯一一处「同一元素的两个状态落在两个不同表面」**：rest 时 `background: var(--rs-row-hover)` 叠在 rail 的 `--rs-surface-2` 上（解析约 `#EEEEEE`），focus 时改成 `--rs-surface` 白底。所以它的 13px 文本在两个状态下对比度不同，必须按**更差的那个**验算。
+**`.rail-search input` 是唯一一处「同一元素的两个状态落在两个不同表面」**：rest 时 `background: var(--hs-row-hover)` 叠在 rail 的 `--hs-surface-2` 上（解析约 `#EEEEEE`），focus 时改成 `--hs-surface` 白底。所以它的 13px 文本在两个状态下对比度不同，必须按**更差的那个**验算。
 
 **浅色口径**：ground `#F3F3F3`、surface `#FFFFFF`、s2 `#F7F7F7`、s3 `#F0F0F0`、brandContainer `#E8F1FB`
 
@@ -252,32 +252,32 @@
 | brand ink 在 container（浅） | 6.23 | 4.5 | 通过 |
 | brand ink 在 container（深） | 5.68 | 4.5 | 通过 |
 
-**非文字图形（阈值 3:1）** —— `--rs-stroke` **保持双值**（浅 `#8A8A8A` / 深 `#808080`）。
+**非文字图形（阈值 3:1）** —— `--hs-stroke` **保持双值**（浅 `#8A8A8A` / 深 `#808080`）。
 
 **结构约束（本节真正的解法）：**
 
-> **选中行内的 1px 描边一律用 `--rs-ink-3`（浅 `#616161` / 深 `#B0B0B0`），不用 `--rs-stroke`。**
+> **选中行内的 1px 描边一律用 `--hs-ink-3`（浅 `#616161` / 深 `#B0B0B0`），不用 `--hs-stroke`。**
 
 四格实测（阈值 3:1，实际全部 ≥4.9）：
 
-| 侧 | 选中行底 | `--rs-stroke` | `#808080` | **`--rs-ink-3`** |
+| 侧 | 选中行底 | `--hs-stroke` | `#808080` | **`--hs-ink-3`** |
 | --- | --- | --- | --- | --- |
 | 浅 rail | `#E7E7E7` | `#8A8A8A` 2.7917 ✗ | 3.1938 ✓ | **`#616161` 5.008** |
 | 浅 pane | `#EEEEEE` | `#8A8A8A` 2.9755 ✗ | 3.4040 ✓ | **`#616161` 5.338** |
 | 深 pane | `#363636` | `#808080` 3.0598 ⚠ | — | **`#B0B0B0` 5.572** |
 | 深 rail | `#3E3E3E` | `#808080` 2.7081 ✗ | `#8A8A8A` 3.0982 ⚠ | **`#B0B0B0` 4.932** |
 
-**为什么用 ink-3 而不是找一个新的描边灰**：`--rs-stroke` 的职责是「结构边界」——它回答「这里有个控件」。而选中行内需要的是「在当前底色上划出边界」，那是**前景层的事**，本来就该用墨色而不是描边色。**换层，不是换值。**
+**为什么用 ink-3 而不是找一个新的描边灰**：`--hs-stroke` 的职责是「结构边界」——它回答「这里有个控件」。而选中行内需要的是「在当前底色上划出边界」，那是**前景层的事**，本来就该用墨色而不是描边色。**换层，不是换值。**
 
 连带验证：`#B0B0B0` 在深色未选中 rail `#2D2D2D` 上是 6.350，所以同一值在两种状态下都能用，无需按状态切换。
 
 **现状核对**：`.nav-item` 选中行内的「更多」按钮是纯字形无描边；`.btn` / `.input` / `.kbd` 都不在选中行内。**零实现成本。**
 
-> **订正记录**：这条经历四次反复。① 早期「选中行禁用 `--rs-stroke`」——只禁不给出路。② 一度主张「统一 `#808080`」——实测深色 rail 仍 2.7081，且会让 4 个已达标表面无谓变重。③ 再主张「按侧换值」——浅侧有解、深侧无解，规则复杂且深色 rail 真无解。④ 最终：**换层而非换值**，用 `--rs-ink-3`，四格全部 ≥4.9。
+> **订正记录**：这条经历四次反复。① 早期「选中行禁用 `--hs-stroke`」——只禁不给出路。② 一度主张「统一 `#808080`」——实测深色 rail 仍 2.7081，且会让 4 个已达标表面无谓变重。③ 再主张「按侧换值」——浅侧有解、深侧无解，规则复杂且深色 rail 真无解。④ 最终：**换层而非换值**，用 `--hs-ink-3`，四格全部 ≥4.9。
 >
 > **四次反复的同一个根因：一直在「描边色」这一层里找答案。** 直到把它当成「前景层的事」才解开——这是「换维度」的又一个实例，和数据上无解时该换维度是同一条。
 
-`--rs-stroke` 全矩阵（本轮实测）：
+`--hs-stroke` 全矩阵（本轮实测）：
 
 | 表面 | 浅 `#8A8A8A` | 深 `#808080` |
 | --- | --- | --- |
@@ -305,7 +305,7 @@
 | s3 | 3.0293 | 3.4656 | +0.44 |
 | ground | 3.1112 | 3.5593 | +0.45 |
 
-`--rs-stroke` 的职责是「让控件能被认出是控件」，过 3:1 就够。**多出来的对比度不产生可识别性，只产生视觉重量**——与「层级用色阶与发丝线表达、不用重描边」的总原则反方向。
+`--hs-stroke` 的职责是「让控件能被认出是控件」，过 3:1 就够。**多出来的对比度不产生可识别性，只产生视觉重量**——与「层级用色阶与发丝线表达、不用重描边」的总原则反方向。
 
 > **订正记录**：本节经历三次反复——① 最初基于 `#8A8A8A` 得出「品牌容器与选中行都禁用」；② 曾主张统一 `#808080` 并写「全部表面 ≥3.40」（实测深色选中行 2.7081，把浅色值套到了双侧）；③ 统一方案被证明「修好浅色侧、未恶化深色侧」，但会让 4 个达标表面无谓变重。**最终：双值 + 结构约束。前两次反复的根因都是「只算了一侧的收益」**——一次只算浅色，一次只算选中行。
 
@@ -318,29 +318,29 @@
 
 > **为什么不换算成「相对亮度百分比」**：曾有人把 0.5 个对比度点换算成亮度差百分比写进规范，两次都算错了——把「对比度对应的前景亮度值」（如 18.33%）当成了「亮度差」（实为 2.33%）。即使算对，这个百分比在 4.5–7.9 区间内从约 2.33% 收窄到约 0.90%（缩 2.6 倍），**没有独立判断价值**，只是对比度的从属结果。写「约定 + 需重判」就够了。
 
-**渐变背景不承担描边职责。** 登录页的 `radial-gradient` 是背景，背景不需要满足 3:1；需要满足 3:1 的只有「被识别为控件」的 1px 边框。把这两件事分开，`.signin` 的渐变色无论如何调整都不会落入描边的对比度考核——因为它上面不放任何描边。若将来有人想在品牌容器里放输入框，输入框走填充方案（5.2）的 rest 态是无描边的 `--rs-surface-3`，同样不构成描边问题。
+**渐变背景不承担描边职责。** 登录页的 `radial-gradient` 是背景，背景不需要满足 3:1；需要满足 3:1 的只有「被识别为控件」的 1px 边框。把这两件事分开，`.signin` 的渐变色无论如何调整都不会落入描边的对比度考核——因为它上面不放任何描边。若将来有人想在品牌容器里放输入框，输入框走填充方案（5.2）的 rest 态是无描边的 `--hs-surface-3`，同样不构成描边问题。
 
 > **订正记录**：早期稿说 `#8A8A8A` 在品牌容器上是 2.99，那是按旧值 `#E5F0FA` 算的；定稿容器改为 `#E8F1FB` 后实测 3.026。两次都低于或贴近 3:1，结论同为「不可用」，只是理由从「不达标」变为「余量不足，不设临界」。
 
 ### 2.7 发丝线与控件描边（分离）
 
-现有实现用一个 `--rs-line-2`（12% 黑）同时承担「结构分隔」与「控件边界」两件事，后者在白底上只有 1.36:1，控件会「看不见」。本次拆成两个角色：
+现有实现用一个 `--hs-line-2`（12% 黑）同时承担「结构分隔」与「控件边界」两件事，后者在白底上只有 1.36:1，控件会「看不见」。本次拆成两个角色：
 
 | 角色 | 浅色 | 深色 | 用途 | 阈值 |
 | --- | --- | --- | --- | --- |
-| `--rs-line` | `rgb(0 0 0 / 0.08)` | `rgb(255 255 255 / 0.10)` | 结构分隔（栏与栏、行与行） | 无 |
-| `--rs-line-2` | `rgb(0 0 0 / 0.12)` | `rgb(255 255 255 / 0.16)` | 边界性描边（卡槽、分隔） | 无 |
-| `--rs-line-strong` | `rgb(0 0 0 / 0.18)` | `rgb(255 255 255 / 0.24)` | 滚动条拇指 | 无 |
-| **`--rs-stroke`** | `#808080` | `#808080` | **控件可被识别为控件**的 1px 边框 | 3:1 |
+| `--hs-line` | `rgb(0 0 0 / 0.08)` | `rgb(255 255 255 / 0.10)` | 结构分隔（栏与栏、行与行） | 无 |
+| `--hs-line-2` | `rgb(0 0 0 / 0.12)` | `rgb(255 255 255 / 0.16)` | 边界性描边（卡槽、分隔） | 无 |
+| `--hs-line-strong` | `rgb(0 0 0 / 0.18)` | `rgb(255 255 255 / 0.24)` | 滚动条拇指 | 无 |
+| **`--hs-stroke`** | `#808080` | `#808080` | **控件可被识别为控件**的 1px 边框 | 3:1 |
 
 **选中态与状态层**（alpha 叠在底上，解析值用于肉眼对照）
 
 | Token | 浅色 | 解析在白 | 解析在 s2 | 深色 | 解析在 surface | 解析在 s2 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `--rs-row-hover` | `rgb(0 0 0 / 0.04)` | `#F5F5F5` | `#EDEDED` | `rgb(255 255 255 / 0.05)` | `#303030` | `#383838` |
-| `--rs-row-selected` | `rgb(0 0 0 / 0.065)` | `#EEEEEE` | `#E7E7E7` | `rgb(255 255 255 / 0.08)` | `#363636` | `#3E3E3E` |
+| `--hs-row-hover` | `rgb(0 0 0 / 0.04)` | `#F5F5F5` | `#EDEDED` | `rgb(255 255 255 / 0.05)` | `#303030` | `#383838` |
+| `--hs-row-selected` | `rgb(0 0 0 / 0.065)` | `#EEEEEE` | `#E7E7E7` | `rgb(255 255 255 / 0.08)` | `#363636` | `#3E3E3E` |
 
-**对比度陷阱（必须写进代码注释）**：`--rs-row-selected` 是 alpha，解析值取决于它叠在哪个表面上，所以「选中行能不能用 ink-4」**两侧答案不同**：
+**对比度陷阱（必须写进代码注释）**：`--hs-row-selected` 是 alpha，解析值取决于它叠在哪个表面上，所以「选中行能不能用 ink-4」**两侧答案不同**：
 
 | 侧 | 选中底解析值 | ink-4 | 结论 |
 | --- | --- | --- | --- |
@@ -351,7 +351,7 @@
 
 **原因**：rail 的底本来就是 `surface-2`，再叠一层选中，比白纸叠选中更暗，所以更紧。**「选中行禁用 ink-4」是 rail 侧的约束，不是通例**——把它写成通例会误伤列表侧的来源名与时间戳，后者 4.88 完全达标。
 
-> **订正记录**：本节曾写「选中行内禁止使用 ink-4（4.28）」。那个 4.28 是旧 `--rs-ink-4 #68686d` 在 `#EEEEEE` 上的值，换值后从未重算。现行 `#676767` 在浅 pane 选中底是 4.88、在浅 rail 选中底是 4.57。**换值之后必须重算所有依赖它的禁令**——这和 `--rs-stroke` 从 `#8A8A8A` 换成 `#808080` 后三条禁令全部失效是同一类问题。
+> **订正记录**：本节曾写「选中行内禁止使用 ink-4（4.28）」。那个 4.28 是旧 `--hs-ink-4 #68686d` 在 `#EEEEEE` 上的值，换值后从未重算。现行 `#676767` 在浅 pane 选中底是 4.88、在浅 rail 选中底是 4.57。**换值之后必须重算所有依赖它的禁令**——这和 `--hs-stroke` 从 `#8A8A8A` 换成 `#808080` 后三条禁令全部失效是同一类问题。
 
 **一条反直觉结论：选中行升 ink 档，净对比度是下降的。**
 
@@ -368,9 +368,9 @@
 
 | 规则 | 判据 |
 | --- | --- |
-| **E1** | 任一静态帧中，`--rs-brand` 出现的元素块数 ≤ 3 |
-| **E2** | `--rs-brand` **禁止**用于：正文**内部**链接（脚注、目录锚点）、导航选中态底色、表格斑马纹、图表、装饰线。**外部原文链接是例外**——它是功能性区分（标记「要跳出阅读器」），不是装饰 |
-| **E3** | `--rs-brand-fill` 一屏最多 1 处；列表/阅读页不含任何 brand-fill |
+| **E1** | 任一静态帧中，`--hs-brand` 出现的元素块数 ≤ 3 |
+| **E2** | `--hs-brand` **禁止**用于：正文**内部**链接（脚注、目录锚点）、导航选中态底色、表格斑马纹、图表、装饰线。**外部原文链接是例外**——它是功能性区分（标记「要跳出阅读器」），不是装饰 |
+| **E3** | `--hs-brand-fill` 一屏最多 1 处；列表/阅读页不含任何 brand-fill |
 | **E4** | 未读点：纯色 8px 圆点，**无光晕** |
 | **E5** | 语义色一屏最多 2 处，且必须带文字或 `aria-label`，不许只靠颜色传达 |
 
@@ -382,9 +382,9 @@
 
 | Token | 栈 | 用途 |
 | --- | --- | --- |
-| `--rs-font-ui` | `-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif` | 全部界面文字 |
-| `--rs-font-read` | `"New York", "Iowan Old Style", "Charter", "Cambria", "Source Han Serif SC", "Songti SC", "Noto Serif CJK SC", Georgia, serif` | 阅读正文、文章标题、`Riven` 字标 |
-| `--rs-font-mono` | `"SF Mono", "Cascadia Mono", ui-monospace, "JetBrains Mono", Consolas, monospace` | 令牌输入框、订阅源 URL、`pre`/`code` |
+| `--hs-font-ui` | `-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif` | 全部界面文字 |
+| `--hs-font-read` | `"New York", "Iowan Old Style", "Charter", "Cambria", "Source Han Serif SC", "Songti SC", "Noto Serif CJK SC", Georgia, serif` | 阅读正文、文章标题、`Hark` 字标 |
+| `--hs-font-mono` | `"SF Mono", "Cascadia Mono", ui-monospace, "JetBrains Mono", Consolas, monospace` | 令牌输入框、订阅源 URL、`pre`/`code` |
 
 **不引入 webfont。** 自托管实例可能离线，字体下载失败会让正文回退成无衬线，破坏最强的一条排版身份。
 
@@ -392,24 +392,24 @@
 
 | Token | 字号 | 行高 | 字重 | 字距 | 用途 | 对应角色 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `--rs-text-11` | 11px | 1.35 | 500 | 0.01em | 来源名、相对时间、未读计数 | Apple Caption 2 / MD3 label-small |
-| `--rs-text-12` | 12px | 1.4 | 500 | 0.005em | 阅读栏眉题、`btn-sm`、rail 搜索 | Caption 1 / label-medium |
-| `--rs-text-13` | 13px | 1.5 | 400/500 | 0.003em | rail 行标签、列表摘要、按钮标签 | Footnote / body-medium |
-| `--rs-text-14` | 14px | 1.5 | 500 | 0 | 设置页正文、对话框说明 | Subheadline / body-large |
-| `--rs-text-15` | 15px | 1.4 | 600 | -0.006em | **列表标题**、空状态标题 | Subheadline 加重 / title-small |
-| `--rs-text-17` | 17px | 1.5 界面 / **1.75 正文** | 600 / 400 | -0.018 / -0.003em | 栏目标题、**阅读正文**、登录标题 | Headline / title-medium |
-| `--rs-text-20` | 20px | 1.35 | 600 | -0.021em | 设置分区标题 | Title 3 / headline-small |
-| `--rs-text-24` | 24px | 1.3 | 600 | -0.021em | 对话框标题、移动端阅读标题 | Title 2 / headline-medium |
-| `--rs-text-32` | 32px | 1.24 | 600 | -0.021em | **文章标题（桌面）** | Large Title(32) / display-small |
-| `--rs-text-34` | 34px | 1.22 | 600 | -0.022em | 仅「关于」页产品名 | Large Title |
+| `--hs-text-11` | 11px | 1.35 | 500 | 0.01em | 来源名、相对时间、未读计数 | Apple Caption 2 / MD3 label-small |
+| `--hs-text-12` | 12px | 1.4 | 500 | 0.005em | 阅读栏眉题、`btn-sm`、rail 搜索 | Caption 1 / label-medium |
+| `--hs-text-13` | 13px | 1.5 | 400/500 | 0.003em | rail 行标签、列表摘要、按钮标签 | Footnote / body-medium |
+| `--hs-text-14` | 14px | 1.5 | 500 | 0 | 设置页正文、对话框说明 | Subheadline / body-large |
+| `--hs-text-15` | 15px | 1.4 | 600 | -0.006em | **列表标题**、空状态标题 | Subheadline 加重 / title-small |
+| `--hs-text-17` | 17px | 1.5 界面 / **1.75 正文** | 600 / 400 | -0.018 / -0.003em | 栏目标题、**阅读正文**、登录标题 | Headline / title-medium |
+| `--hs-text-20` | 20px | 1.35 | 600 | -0.021em | 设置分区标题 | Title 3 / headline-small |
+| `--hs-text-24` | 24px | 1.3 | 600 | -0.021em | 对话框标题、移动端阅读标题 | Title 2 / headline-medium |
+| `--hs-text-32` | 32px | 1.24 | 600 | -0.021em | **文章标题（桌面）** | Large Title(32) / display-small |
+| `--hs-text-34` | 34px | 1.22 | 600 | -0.022em | 仅「关于」页产品名 | Large Title |
 
-**删除 `--rs-text-28`**：实测 `app.css` 只在 `:2544` 一处引用（1180px 区间的文章标题），改用 `--rs-text-24` 后整条规则可删。
+**删除 `--hs-text-28`**：实测 `app.css` 只在 `:2544` 一处引用（1180px 区间的文章标题），改用 `--hs-text-24` 后整条规则可删。
 
 ### 3.3 阅读栏与列表标题为什么必须用不同字族与字号
 
 | 维度 | 列表标题 | 阅读正文 | 差值 | 理由 |
 | --- | --- | --- | --- | --- |
-| 字族 | `--rs-font-ui` | `--rs-font-read` | 分类差异 | 衬线在小字号、密集排列下「糊成一片」；无衬线在 680px 长段连读时缺少词形轮廓 |
+| 字族 | `--hs-font-ui` | `--hs-font-read` | 分类差异 | 衬线在小字号、密集排列下「糊成一片」；无衬线在 680px 长段连读时缺少词形轮廓 |
 | 字号 | 15px | 17px | 2px | 15 是「一次扫三行」的可读上限，17 是「连续读 20 分钟」的舒适下限 |
 | 字重 | 600 | 400 | 200 | 扫描靠字重先行，阅读靠字重退后 |
 | 行高 | 1.4 | 1.75 | +0.35 | 列表行高由固定行盒接管；1.75 是 CJK 混排舒适区间 |
@@ -433,17 +433,17 @@
 
 | Token | 值 | 典型用途 |
 | --- | --- | --- |
-| `--rs-space-1` | 4px | 图标与文字最小呼吸、徽标内边距 |
-| `--rs-space-2` | 8px | 行内元素间距、小按钮左右内边距 |
-| `--rs-space-3` | 12px | 栏头左右内边距、列表行上下 padding |
-| `--rs-space-4` | 16px | 卡片内边距、rail gutter、对话框内边距 |
-| `--rs-space-5` | 20px | 阅读栏段落间距 |
-| `--rs-space-6` | 24px | 设置分区之间 |
-| `--rs-space-8` | 32px | 阅读栏左右外边距、对话框分栏 |
-| `--rs-space-10` | 40px | 阅读栏顶部留白 |
-| `--rs-space-12` | 48px | 空状态上下留白 |
+| `--hs-space-1` | 4px | 图标与文字最小呼吸、徽标内边距 |
+| `--hs-space-2` | 8px | 行内元素间距、小按钮左右内边距 |
+| `--hs-space-3` | 12px | 栏头左右内边距、列表行上下 padding |
+| `--hs-space-4` | 16px | 卡片内边距、rail gutter、对话框内边距 |
+| `--hs-space-5` | 20px | 阅读栏段落间距 |
+| `--hs-space-6` | 24px | 设置分区之间 |
+| `--hs-space-8` | 32px | 阅读栏左右外边距、对话框分栏 |
+| `--hs-space-10` | 40px | 阅读栏顶部留白 |
+| `--hs-space-12` | 48px | 空状态上下留白 |
 
-**允许的唯一例外**：`--rs-pane-head` 的 6px 垂直 padding（= 48px 头部 − 36px 标题行 ÷ 2）。这是推导值，不是自由值。
+**允许的唯一例外**：`--hs-pane-head` 的 6px 垂直 padding（= 48px 头部 − 36px 标题行 ÷ 2）。这是推导值，不是自由值。
 
 ### 4.2 垂直节奏
 
@@ -462,30 +462,30 @@
 按此优先级解决层级问题，不许一上来就加阴影：
 
 1. **色阶**（surface ↔ surface-2 ↔ surface-3）
-2. **发丝线**（`--rs-line` 1px）
+2. **发丝线**（`--hs-line` 1px）
 3. **间距**（12/16/24px）
 
 只有三个场景允许阴影：
 
 | 层级 | 场景 | 值 |
 | --- | --- | --- |
-| `--rs-elevation-1` | 浮动层：右键菜单、Toast、popover、下拉 | `0 8px 24px -8px rgb(0 0 0 / 0.24), 0 2px 6px -2px rgb(0 0 0 / 0.10)` |
-| `--rs-elevation-2` | 模态层：设置面板、添加订阅、手机抽屉 | `0 24px 64px -16px rgb(0 0 0 / 0.28), 0 8px 20px -8px rgb(0 0 0 / 0.12)` |
-| `--rs-shadow-pressed-chip` | 分段控件选中块（「塑料片在凹槽里」） | `0 1px 2px rgb(0 0 0 / 0.06)` |
+| `--hs-elevation-1` | 浮动层：右键菜单、Toast、popover、下拉 | `0 8px 24px -8px rgb(0 0 0 / 0.24), 0 2px 6px -2px rgb(0 0 0 / 0.10)` |
+| `--hs-elevation-2` | 模态层：设置面板、添加订阅、手机抽屉 | `0 24px 64px -16px rgb(0 0 0 / 0.28), 0 8px 20px -8px rgb(0 0 0 / 0.12)` |
+| `--hs-shadow-pressed-chip` | 分段控件选中块（「塑料片在凹槽里」） | `0 1px 2px rgb(0 0 0 / 0.06)` |
 
-**明确禁止**：列与列之间用阴影分隔；卡片用阴影代替边框；`--rs-highlight`（inset 顶部高光）用于任何元素。深色里阴影几乎不可见，浮动感改由 `--rs-line` 描边承担，阴影权重降到 0.35 / 0.45。
+**明确禁止**：列与列之间用阴影分隔；卡片用阴影代替边框；`--hs-highlight`（inset 顶部高光）用于任何元素。深色里阴影几乎不可见，浮动感改由 `--hs-line` 描边承担，阴影权重降到 0.35 / 0.45。
 
 ### 4.4 圆角
 
 | Token | 值 | 用途 | 依据 |
 | --- | --- | --- | --- |
-| `--rs-radius-xs` | 4px | 图标徽章、计数容器 | MD3 extra-small |
-| `--rs-radius-sm` | 6px | 按钮、输入框、rail 行、列表行 | Apple 连续曲率下的 6px 等效；28–32px 高的控件上 8px 会圆过头 |
-| `--rs-radius-md` | 8px | 品牌方块、源图标、图片容器 | MD3 small |
-| `--rs-radius-lg` | 12px | Toast、对话框内卡片 | MD3 medium |
-| `--rs-radius-xl` | 16px | 对话框、抽屉、设置面板 | MD3 large |
-| `--rs-radius-2xl` | 28px | 登录卡片 | MD3 extra-large |
-| `--rs-radius-pill` | 999px | 未读点、开关轨道 | — |
+| `--hs-radius-xs` | 4px | 图标徽章、计数容器 | MD3 extra-small |
+| `--hs-radius-sm` | 6px | 按钮、输入框、rail 行、列表行 | Apple 连续曲率下的 6px 等效；28–32px 高的控件上 8px 会圆过头 |
+| `--hs-radius-md` | 8px | 品牌方块、源图标、图片容器 | MD3 small |
+| `--hs-radius-lg` | 12px | Toast、对话框内卡片 | MD3 medium |
+| `--hs-radius-xl` | 16px | 对话框、抽屉、设置面板 | MD3 large |
+| `--hs-radius-2xl` | 28px | 登录卡片 | MD3 extra-large |
+| `--hs-radius-pill` | 999px | 未读点、开关轨道 | — |
 
 **嵌套规则**：内层半径 = 外层半径 − 内边距；不满足时取小一档，不相减到 0。
 
@@ -499,10 +499,10 @@
 
 | 变体 | rest | hover | press | focus-visible | disabled | selected |
 | --- | --- | --- | --- | --- | --- | --- |
-| primary | bg `--rs-brand-fill`，文字 `--rs-on-brand` | bg `--rs-brand-fill-hover` | bg `--rs-brand-fill-press` + `scale(0.98)` | 外置 2px `--rs-brand` 环 | 45% 不透明 | — |
-| secondary | bg `--rs-surface`，border 1px `--rs-stroke` | bg `--rs-row-hover`，border `--rs-ink-3` | bg `--rs-row-selected` + `scale(0.98)` | 同上 | 45% | `aria-pressed`：bg `--rs-surface-3`，border `--rs-ink-4` |
-| quiet | 透明 | bg `--rs-row-hover` | bg `--rs-row-selected` + `scale(0.98)` | 同上 | 45% | bg `--rs-surface-3` |
-| danger | 透明，文字 `--rs-danger` | bg `--rs-danger-container` | 同上 + `scale(0.98)` | 2px `--rs-danger` 环 | 45% | — |
+| primary | bg `--hs-brand-fill`，文字 `--hs-on-brand` | bg `--hs-brand-fill-hover` | bg `--hs-brand-fill-press` + `scale(0.98)` | 外置 2px `--hs-brand` 环 | 45% 不透明 | — |
+| secondary | bg `--hs-surface`，border 1px `--hs-stroke` | bg `--hs-row-hover`，border `--hs-ink-3` | bg `--hs-row-selected` + `scale(0.98)` | 同上 | 45% | `aria-pressed`：bg `--hs-surface-3`，border `--hs-ink-4` |
+| quiet | 透明 | bg `--hs-row-hover` | bg `--hs-row-selected` + `scale(0.98)` | 同上 | 45% | bg `--hs-surface-3` |
+| danger | 透明，文字 `--hs-danger` | bg `--hs-danger-container` | 同上 + `scale(0.98)` | 2px `--hs-danger` 环 | 45% | — |
 
 **danger 永不使用填充**：本产品的危险操作（删订阅、删列表、删账号）都在对话框内，由 primary 承担确认，danger 只作次级按钮。这是 Fluent 的 subtle + primary 组合。
 
@@ -510,50 +510,50 @@
 
 ### 5.2 输入框：选 Apple 填充方案
 
-| 方案 | 在 riven 的问题 |
+| 方案 | 在 hark 的问题 |
 | --- | --- |
 | Fluent 下划线 | 在 rail 的 `#F7F7F7` 底上与「行分隔线」无法区分 |
-| MD3 描边 | 1px 描边需 `--rs-stroke`（3.22:1）才可见，比旁边 13px 文字还重 |
+| MD3 描边 | 1px 描边需 `--hs-stroke`（3.22:1）才可见，比旁边 13px 文字还重 |
 | **Apple 填充** | 填充无需描边即表达「可输入」；焦点时改白底 + 2px 品牌环，层级「抬起」符合物理直觉 |
 
 | 状态 | 规格 |
 | --- | --- |
-| rest | bg `--rs-surface-3`，`border: 1px solid transparent`（占位，避免 focus 位移），左内边距 32 |
-| focus | bg `--rs-surface`，`outline: 2px solid --rs-brand`，`outline-offset: 0`，**无 box-shadow 光晕** |
-| error | `outline: 2px solid --rs-danger` + 下方 12px danger 文本 |
-| disabled | bg `--rs-surface-3`，文字 ink-4，不透明度 100%（禁用字段要能读） |
+| rest | bg `--hs-surface-3`，`border: 1px solid transparent`（占位，避免 focus 位移），左内边距 32 |
+| focus | bg `--hs-surface`，`outline: 2px solid --hs-brand`，`outline-offset: 0`，**无 box-shadow 光晕** |
+| error | `outline: 2px solid --hs-danger` + 下方 12px danger 文本 |
+| disabled | bg `--hs-surface-3`，文字 ink-4，不透明度 100%（禁用字段要能读） |
 
 ### 5.3 开关
 
 | 项 | 规格 |
 | --- | --- |
 | 轨道 | 40×24，pill |
-| 关态 浅 | 轨道 `--rs-surface-3 #F0F0F0` + 1px `--rs-stroke #8A8A8A` 描边；滑块 `--rs-switch-knob-off #676767`（**4.96，自身达标，无需描边**） |
-| 开态 浅 | 轨道 `--rs-brand-fill #005A9E`；滑块 `--rs-switch-knob-on #FFFFFF`（7.10） |
-| 关态 深 | 轨道 `--rs-surface-3 #333333` + 1px `--rs-stroke #808080` 描边；滑块 `--rs-switch-knob-off #A3A3A3`（5.01） |
-| 开态 深 | 轨道 `--rs-brand #79B8F2`；滑块 `--rs-switch-knob-on #1C1C1C`（8.08） |
+| 关态 浅 | 轨道 `--hs-surface-3 #F0F0F0` + 1px `--hs-stroke #8A8A8A` 描边；滑块 `--hs-switch-knob-off #676767`（**4.96，自身达标，无需描边**） |
+| 开态 浅 | 轨道 `--hs-brand-fill #005A9E`；滑块 `--hs-switch-knob-on #FFFFFF`（7.10） |
+| 关态 深 | 轨道 `--hs-surface-3 #333333` + 1px `--hs-stroke #808080` 描边；滑块 `--hs-switch-knob-off #A3A3A3`（5.01） |
+| 开态 深 | 轨道 `--hs-brand #79B8F2`；滑块 `--hs-switch-knob-on #1C1C1C`（8.08） |
 | 两态可辨 | 轨道之间：浅 6.23、深 5.99（阈值 3:1） |
 | 语义 | `role="switch"` + `aria-checked`；Space 切换 |
 
 ```css
 :root {
-  --rs-switch-knob-off: #676767;   /* 浅色关态：vs 轨道 4.96，vs 纸面 5.66 */
-  --rs-switch-knob-on:  #FFFFFF;   /* 浅色开态：vs 轨道 7.10 */
+  --hs-switch-knob-off: #676767;   /* 浅色关态：vs 轨道 4.96，vs 纸面 5.66 */
+  --hs-switch-knob-on:  #FFFFFF;   /* 浅色开态：vs 轨道 7.10 */
 }
 html[data-theme="dark"] {
-  --rs-switch-knob-off: #A3A3A3;   /* vs 轨道 5.01 */
-  --rs-switch-knob-on:  #1C1C1C;   /* vs 轨道 8.08；与 --rs-ground 同值 */
+  --hs-switch-knob-off: #A3A3A3;   /* vs 轨道 5.01 */
+  --hs-switch-knob-on:  #1C1C1C;   /* vs 轨道 8.08；与 --hs-ground 同值 */
 }
 
-.switch-knob { background-color: var(--rs-switch-knob-off); }
-.switch[aria-checked="true"] .switch-knob { background-color: var(--rs-switch-knob-on); }
+.switch-knob { background-color: var(--hs-switch-knob-off); }
+.switch[aria-checked="true"] .switch-knob { background-color: var(--hs-switch-knob-on); }
 ```
 
 **滑块必须与轨道几何同心（实现约束）：** 轨道 40×24 含 1px 边框，内容盒为 38×22。滑块 16×16 放进去，上下各余 3px、左右各余 3px——**四个方向相等，垂直居中就在数值上成立**：
 
 ```css
 .switch{position:relative;width:40px;height:24px;box-sizing:border-box;
-  border:1px solid var(--rs-stroke);border-radius:999px}
+  border:1px solid var(--hs-stroke);border-radius:999px}
 .switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;
   box-sizing:border-box;border-radius:999px}
 /* 开态右移 16px：左 3 + 16 = 19，右剩 38-19-16 = 3，仍对称 */
@@ -571,7 +571,7 @@ html[data-theme="dark"] {
 **两条独立约束，不要合并成「三者共同表达」：**
 | 约束 | 靠什么满足 | 实测 |
 | --- | --- | --- |
-| 轨道 × 纸面（轨道能不能被看见） | 1px `--rs-stroke` 描边 | 轨道 `#F0F0F0` vs 纸面 1.14；描边 `#8A8A8A` vs 纸面 3.45 |
+| 轨道 × 纸面（轨道能不能被看见） | 1px `--hs-stroke` 描边 | 轨道 `#F0F0F0` vs 纸面 1.14；描边 `#8A8A8A` vs 纸面 3.45 |
 | 滑块 × 轨道（滑块在哪） | **滑块取值** | 浅关 4.96 / 浅开 7.10 / 深关 5.01 / 深开 8.08 |
 
 **把这两条分开是必要的**：我曾把描边当成「让滑块可见的手段」，那是错的——描边画在轨道外框、滑块在轨道内部，两者不相邻，描边只回答「轨道在哪」。
@@ -593,29 +593,29 @@ html[data-theme="dark"] {
 
 **滑块颜色在两态之间不同，这是正确的，不是不一致。** 关态滑块比开态弱（浅 `#676767` vs `#FFFFFF`，深 `#A3A3A3` vs `#1C1C1C`），两套主题方向一致。
 
-**深色开态滑块为什么取 `#1C1C1C` 而不是 `--rs-surface #252525`：** 不是数值差（8.08 vs 7.55），是语义——开态时滑块读作「嵌进轨道的一个洞」，洞应该露出窗口底色而不是表层色。`#1C1C1C` 与 `--rs-ground` 同值不是巧合。
+**深色开态滑块为什么取 `#1C1C1C` 而不是 `--hs-surface #252525`：** 不是数值差（8.08 vs 7.55），是语义——开态时滑块读作「嵌进轨道的一个洞」，洞应该露出窗口底色而不是表层色。`#1C1C1C` 与 `--hs-ground` 同值不是巧合。
 
-> `--rs-switch-knob-off` 的深色值 `#A3A3A3` 与 `--rs-ink-4` 深色**同值纯属巧合，不得写成 alias**：两者判据不同（ink-4 是 caption 文字 4.75，滑块是图形 5.01），若 alias，调 ink-4 可读性会连带改变滑块。
+> `--hs-switch-knob-off` 的深色值 `#A3A3A3` 与 `--hs-ink-4` 深色**同值纯属巧合，不得写成 alias**：两者判据不同（ink-4 是 caption 文字 4.75，滑块是图形 5.01），若 alias，调 ink-4 可读性会连带改变滑块。
 
 ### 5.4 分段控件（segmented）
 
 | 项 | 浅色 | 深色 |
 | --- | --- | --- |
-| 轨道 | `--rs-surface-3` | `--rs-surface-2` |
-| 选中块 | `--rs-surface` + `--rs-shadow-pressed-chip` | `--rs-surface` + **1px `--rs-stroke` 描边** |
+| 轨道 | `--hs-surface-3` | `--hs-surface-2` |
+| 选中块 | `--hs-surface` + `--hs-shadow-pressed-chip` | `--hs-surface` + **1px `--hs-stroke` 描边** |
 | 语义 | `role="radiogroup"` + `role="radio"` + `aria-checked`（互斥选择，不是 `aria-pressed`） |
 
-**深色为什么必须加描边**：选中块 `#252525` 与轨道 `#2D2D2D` 只差 1.11:1，而唯一的区分手段 `--rs-shadow-pressed-chip` 在深色里权重降到 0.35 后几乎不可见。加 1px `--rs-stroke`（3.88:1）后灰度化仍可辨。
+**深色为什么必须加描边**：选中块 `#252525` 与轨道 `#2D2D2D` 只差 1.11:1，而唯一的区分手段 `--hs-shadow-pressed-chip` 在深色里权重降到 0.35 后几乎不可见。加 1px `--hs-stroke`（3.88:1）后灰度化仍可辨。
 
 ### 5.5 徽标与状态标记
 
 | 标记 | 形态 | 颜色 | 理由 |
 | --- | --- | --- | --- |
-| 未读点 | 8px 圆点，**无光晕** | `--rs-brand` | 光晕把视觉直径撑到 14px，40 行里连成虚线圈抢视线；且容器色在白底 1.09、rail 底 1.07，两处都几乎不可见，造成同列表粗细不一致 |
-| 未读计数 | 11px 文字，tabular-nums，右对齐 | `--rs-ink-4`（选中行 `ink-3`） | 三位数时 pill 会撑出 rail；纯文字成列最快 |
-| 私密 | 11px 锁形图标 | `--rs-ink-4` | 数据属性，不是警报 |
-| 从时间线隐藏 | 11px eye-off 图标 | `--rs-ink-4` | 同上 |
-| **抓取失败** | **14px 三角警示字形** | `--rs-warning` | 原 5px 圆点与 8px 未读点、11px 锁挤在同一行，灰度下形状分不出。改字形后判据变为「形状第一，颜色第二」 |
+| 未读点 | 8px 圆点，**无光晕** | `--hs-brand` | 光晕把视觉直径撑到 14px，40 行里连成虚线圈抢视线；且容器色在白底 1.09、rail 底 1.07，两处都几乎不可见，造成同列表粗细不一致 |
+| 未读计数 | 11px 文字，tabular-nums，右对齐 | `--hs-ink-4`（选中行 `ink-3`） | 三位数时 pill 会撑出 rail；纯文字成列最快 |
+| 私密 | 11px 锁形图标 | `--hs-ink-4` | 数据属性，不是警报 |
+| 从时间线隐藏 | 11px eye-off 图标 | `--hs-ink-4` | 同上 |
+| **抓取失败** | **14px 三角警示字形** | `--hs-warning` | 原 5px 圆点与 8px 未读点、11px 锁挤在同一行，灰度下形状分不出。改字形后判据变为「形状第一，颜色第二」 |
 | 收藏 | `star` 轮廓 / 实心 | 继承文字色 | 唯一允许形状切换的状态对（表达「存在/不存在」而非「模式」） |
 
 **形状判据互斥表**：未读 = 圆点 / 失败 = 三角 / 私密 = 锁 / 隐藏 = 划线眼。四种形状互不相同，灰度下也能区分。
@@ -646,30 +646,30 @@ html[data-theme="dark"] {
 
 | Token | 值 | 用途 |
 | --- | --- | --- |
-| `--rs-dur-1` | 100ms | hover 底色、颜色、按钮 press |
-| `--rs-dur-2` | 180ms | 菜单展开、Toast 进入、滚动边、开关滑块 |
-| `--rs-dur-3` | 280ms | 抽屉滑入、设置面板、对话框 |
-| `--rs-ease-standard` | `cubic-bezier(0.2, 0, 0, 1)` | 双向 |
-| `--rs-ease-enter` | `cubic-bezier(0.05, 0.7, 0.1, 1.0)`（MD3 emphasized-decelerate） | 只用于进入 |
-| `--rs-ease-exit` | `cubic-bezier(0.3, 0, 0.8, 0.15)` | 只用于退出（退出要快且加速离开） |
+| `--hs-dur-1` | 100ms | hover 底色、颜色、按钮 press |
+| `--hs-dur-2` | 180ms | 菜单展开、Toast 进入、滚动边、开关滑块 |
+| `--hs-dur-3` | 280ms | 抽屉滑入、设置面板、对话框 |
+| `--hs-ease-standard` | `cubic-bezier(0.2, 0, 0, 1)` | 双向 |
+| `--hs-ease-enter` | `cubic-bezier(0.05, 0.7, 0.1, 1.0)`（MD3 emphasized-decelerate） | 只用于进入 |
+| `--hs-ease-exit` | `cubic-bezier(0.3, 0, 0.8, 0.15)` | 只用于退出（退出要快且加速离开） |
 
-**`--rs-ease-enter` 与现有 `--rs-ease-out` 数值完全相同，但必须是两个名字。** 实测 `tokens.css:289` 的 `--rs-ease-out` 就是 `cubic-bezier(0.05, 0.7, 0.1, 1)`。分开的理由是语义而非取值：一个曲线用在「进入」，另一个是通用别名。第 6 问的迁移问题就在这里——**改名不改值**：`--rs-ease-std` → `--rs-ease-standard`（语义改名，值不变），`--rs-ease-out` → `--rs-ease-enter`（语义改名，值不变）。不新增任何曲线值，也不合并两个名字。
+**`--hs-ease-enter` 与现有 `--hs-ease-out` 数值完全相同，但必须是两个名字。** 实测 `tokens.css:289` 的 `--hs-ease-out` 就是 `cubic-bezier(0.05, 0.7, 0.1, 1)`。分开的理由是语义而非取值：一个曲线用在「进入」，另一个是通用别名。第 6 问的迁移问题就在这里——**改名不改值**：`--hs-ease-std` → `--hs-ease-standard`（语义改名，值不变），`--hs-ease-out` → `--hs-ease-enter`（语义改名，值不变）。不新增任何曲线值，也不合并两个名字。
 
 **实测引用数（这点必须写清楚，否则迁移会算错）：**
 
 | Token | `app.css` 引用数 | 说明 |
 | --- | --- | --- |
-| 4 | `var(--rs-ease-out)` | **45** | 全部交互过渡都在这一个名字上。改为 `--rs-ease-enter` **45 处全改**，不是删了就完事 |
-| 5 | `var(--rs-ease-std)` | **0** | `tokens.css:288` 定义了，但 `app.css` 从未使用。直接删，不必改名 |
-| 6 | `var(--rs-ease-spring)` | 2 | 都在 `animation`（`:1927 dialog-in`、`:2401 toast-in`），改 `--rs-ease-enter` |
+| 4 | `var(--hs-ease-out)` | **45** | 全部交互过渡都在这一个名字上。改为 `--hs-ease-enter` **45 处全改**，不是删了就完事 |
+| 5 | `var(--hs-ease-std)` | **0** | `tokens.css:288` 定义了，但 `app.css` 从未使用。直接删，不必改名 |
+| 6 | `var(--hs-ease-spring)` | 2 | 都在 `animation`（`:1927 dialog-in`、`:2401 toast-in`），改 `--hs-ease-enter` |
 
-也就是说：**「`--rs-ease-std` 改名」实际改 0 处（死 token）；「`--rs-ease-out` → `--rs-ease-enter`」改 45 处。** 原迁移表若只写前者，会让人以为改完就完事，45 处一处没动。
+也就是说：**「`--hs-ease-std` 改名」实际改 0 处（死 token）；「`--hs-ease-out` → `--hs-ease-enter`」改 45 处。** 原迁移表若只写前者，会让人以为改完就完事，45 处一处没动。
 
-**`--rs-ease-enter` 与 `--rs-ease-out` 数值完全相同（都是 `cubic-bezier(0.05, 0.7, 0.1, 1)`），但必须是两个名字。** 一个用在「进入」，一个是通用别名。合并会让「只用于进入」这条规则失去名字载体，后人无从执行。
+**`--hs-ease-enter` 与 `--hs-ease-out` 数值完全相同（都是 `cubic-bezier(0.05, 0.7, 0.1, 1)`），但必须是两个名字。** 一个用在「进入」，一个是通用别名。合并会让「只用于进入」这条规则失去名字载体，后人无从执行。
 
-也就是说，「`--rs-ease-std` 改名」实际改 0 处（死 token），真正要动的是 45 处 `--rs-ease-out`。原迁移表若只写「`--rs-ease-std` → `--rs-ease-standard`」，会让人以为改了 0 处就完事，而 45 处一个都没动。
+也就是说，「`--hs-ease-std` 改名」实际改 0 处（死 token），真正要动的是 45 处 `--hs-ease-out`。原迁移表若只写「`--hs-ease-std` → `--hs-ease-standard`」，会让人以为改了 0 处就完事，而 45 处一个都没动。
 
-**`--rs-ease-spring` 删除**：2 处引用都在 `animation` 而非 `transition`——`:1927` 的 `@keyframes dialog-in`、`:2401` 的 `@keyframes toast-in`。替换时改的是 `animation` 简写里的时序函数位置，不是 `transition-timing-function`，两者语法位置不同。弹跳曲线与阅读产品气质不符，改用 `--rs-ease-enter`。
+**`--hs-ease-spring` 删除**：2 处引用都在 `animation` 而非 `transition`——`:1927` 的 `@keyframes dialog-in`、`:2401` 的 `@keyframes toast-in`。替换时改的是 `animation` 简写里的时序函数位置，不是 `transition-timing-function`，两者语法位置不同。弹跳曲线与阅读产品气质不符，改用 `--hs-ease-enter`。
 
 **该动**：菜单/对话框/抽屉进出、开关滑块、segmented 指示器、caret 旋转、Toast 进出、骨架屏扫光、未读点显隐。
 **不该动**：列表行进出、未读计数跳动、正文任何动效、页面切换、骨架到真内容超过 120ms 的交叉淡入、任何 `width/height/top/left` 过渡。
@@ -773,19 +773,19 @@ html[data-theme="dark"] {
 
 **Toast 的可达性**：单栈、容器 `aria-live="polite"`，**错误项自身带 `role="alert"`**（隐含 assertive，不再写 `aria-live`，否则部分读屏器念两遍）。
 
-**错误 Toast 必须用语义色对，不能用 `--rs-danger` 直接做底。** 现网 `app.css:2404`：
+**错误 Toast 必须用语义色对，不能用 `--hs-danger` 直接做底。** 现网 `app.css:2404`：
 
 ```css
-.toast[data-kind="error"] { background-color: var(--rs-danger); color: #fff; }
+.toast[data-kind="error"] { background-color: var(--hs-danger); color: #fff; }
 ```
 
-浅色 `--rs-danger #B3261E` 上白字 7.10 通过，但**深色 `--rs-danger` 是 `#F2B8B5`（浅粉），白字只有 1.50:1——错误提示在深色下几乎读不出字**。这是现有实现里一处真实的可读性缺陷。
+浅色 `--hs-danger #B3261E` 上白字 7.10 通过，但**深色 `--hs-danger` 是 `#F2B8B5`（浅粉），白字只有 1.50:1——错误提示在深色下几乎读不出字**。这是现有实现里一处真实的可读性缺陷。
 
 改为语义色对：
 
 | 侧 | 底 | 字 | 对比 |
 | --- | --- | --- | --- |
-| 浅 | `--rs-danger-container #FCE8E6` | `#8C1D18` | 7.74 |
+| 浅 | `--hs-danger-container #FCE8E6` | `#8C1D18` | 7.74 |
 | 深 | `#3B1F1D` | `#F2B8B5` | 8.79 |
 
 也不能改成「深色文字 + 红底」：浅色侧 `#B3261E` 上放深色字只有 2.9。
@@ -797,7 +797,7 @@ html[data-theme="dark"] {
 | 空 | 20px RSS 字形（`ink-4`）+ 15px/600 标题（`ink-2`）+ 13px 说明（`ink-4`），左对齐到正文轴，不用居中大插画 |
 | 加载 | 骨架形状 = 真实行形状（同行高、同三列栅格），容器 `aria-hidden`，外层 `aria-busy` |
 | 错误 | 内联错误条 + 重试按钮 |
-| 部分失败（某源抓取失败） | 行内 14px 三角警示（`--rs-warning`）+ `aria-label`，列表仍可用 |
+| 部分失败（某源抓取失败） | 行内 14px 三角警示（`--hs-warning`）+ `aria-label`，列表仍可用 |
 
 ---
 
@@ -805,7 +805,7 @@ html[data-theme="dark"] {
 
 | 项 | 规格 |
 | --- | --- |
-| 焦点环 | `outline: 2px solid var(--rs-focus); outline-offset: 2px`；滚动区内的行级元素用 `outline-offset: -2px`（否则首末行环被 `overflow` 裁掉） |
+| 焦点环 | `outline: 2px solid var(--hs-focus); outline-offset: 2px`；滚动区内的行级元素用 `outline-offset: -2px`（否则首末行环被 `overflow` 裁掉） |
 | 键盘顺序 | 品牌 → 搜索 → 视图 → 列表 → 订阅树 → 账号；与视觉顺序一致 |
 | 菜单键盘 | 焦点管理（面板 `tabIndex=-1` + 方向键 + Home/End + Esc + Enter）；`Tab` 不外溢；关闭后焦点归还触发元素 |
 | 右键菜单入口 | **必须补行尾「更多」按钮**（见 9.4） |
@@ -828,26 +828,26 @@ html[data-theme="dark"] {
 
 | 批次 | 内容 | 改动面 | 风险 |
 | --- | --- | --- | --- |
-| **批 1：token 与底色** | 底色四档、`surface-4` 合并、rail 去玻璃、`accent*` → `brand*`、ink 与 `--rs-stroke`、删除废弃项 | `tokens.css` 全文 + `app.css` 66 处（改名与删除项，**不含** `--rs-ink-2/3/4/inverse` 的值变更，那 59 处独立计） | 低（纯声明） |
-| **批 2：组件尺寸与描边** | `control-h-*` 三档、未读点去光晕、控件描边换 `--rs-stroke`、字号圆角归一 | `app.css` 约 40 处（该批为新增规则与尺寸替换，无法从 `var()` 计数精确统计，估算依据是 `.icon-btn`/`.btn`/`.input`/`.kbd` 四类控件共 23 个实例） | 低 |
+| **批 1：token 与底色** | 底色四档、`surface-4` 合并、rail 去玻璃、`accent*` → `brand*`、ink 与 `--hs-stroke`、删除废弃项 | `tokens.css` 全文 + `app.css` 66 处（改名与删除项，**不含** `--hs-ink-2/3/4/inverse` 的值变更，那 59 处独立计） | 低（纯声明） |
+| **批 2：组件尺寸与描边** | `control-h-*` 三档、未读点去光晕、控件描边换 `--hs-stroke`、字号圆角归一 | `app.css` 约 40 处（该批为新增规则与尺寸替换，无法从 `var()` 计数精确统计，估算依据是 `.icon-btn`/`.btn`/`.input`/`.kbd` 四类控件共 23 个实例） | 低 |
 | **批 3：可达性与响应式** | 「更多」按钮、菜单键盘、44×44 热区、焦点环、Toast live region、断点 860→768、抓取失败字形 | `.tsx` 6 个文件 + 响应式段 | **中**（改结构，需手测） |
 
-顺序不可交换：批 2 依赖批 1 的新 token；批 3 的热区计算依赖批 2 的 `--rs-touch-target`。
+顺序不可交换：批 2 依赖批 1 的新 token；批 3 的热区计算依赖批 2 的 `--hs-touch-target`。
 
 ### 9.2 旧 token 真实引用数（`var()` 精确匹配，实测）
 
 | Token | `app.css` 引用数 | 处置 |
 | --- | --- | --- |
-| `var(--rs-accent)` | 8 | → `--rs-brand` |
-| `var(--rs-accent-container)` | 3 | → `--rs-brand-container` |
-| `var(--rs-accent-fill)` | 4 | → `--rs-brand-fill` |
-| `var(--rs-accent-fill-hover)` | 2 | → `--rs-brand-fill-hover` |
-| `var(--rs-accent-fill-press)` | 2 | → `--rs-brand-fill-press` |
-| `var(--rs-accent-ring)` | 3 | 废弃 |
-| `var(--rs-accent-soft)` | 2 | 废弃 |
-| `var(--rs-ink)` | 22 | → `--rs-ink-1`（改名） |
-| `var(--rs-row-active)` | 5 | → `--rs-row-selected`（改名） |
-| `var(--rs-rail-filter)` | 2 | 废弃（`:215 :216`，`:206` 是注释不算） |
+| `var(--hs-accent)` | 8 | → `--hs-brand` |
+| `var(--hs-accent-container)` | 3 | → `--hs-brand-container` |
+| `var(--hs-accent-fill)` | 4 | → `--hs-brand-fill` |
+| `var(--hs-accent-fill-hover)` | 2 | → `--hs-brand-fill-hover` |
+| `var(--hs-accent-fill-press)` | 2 | → `--hs-brand-fill-press` |
+| `var(--hs-accent-ring)` | 3 | 废弃 |
+| `var(--hs-accent-soft)` | 2 | 废弃 |
+| `var(--hs-ink)` | 22 | → `--hs-ink-1`（改名） |
+| `var(--hs-row-active)` | 5 | → `--hs-row-selected`（改名） |
+| `var(--hs-rail-filter)` | 2 | 废弃（`:215 :216`，`:206` 是注释不算） |
 
 ### 9.3 废弃项与实测僵尸 token
 
@@ -855,36 +855,36 @@ html[data-theme="dark"] {
 
 | 类别 | Token | 处置 |
 | --- | --- | --- |
-| 交互态残留 | `--rs-accent-hover`、`--rs-accent-press` | 删除（`--rs-brand` 无 ink 态 hover/press 变体） |
-| **语义色空壳** | `--rs-success`、`--rs-success-container`、`--rs-success-text`、`--rs-warning-container` | **删除**——定义了却零引用，说明成功/警告态从未实现；留着会让人以为界面有这套色 |
-| 已废弃 | `--rs-glass-strong`、`--rs-state-hover`、`--rs-state-press`、`--rs-rail-bg`、`--rs-rail-filter`、`--rs-glass`、`--rs-highlight`、`--rs-surface-4`、`--rs-icon-h` | 删除 |
-| 已改名 | `--rs-ease-std` | 删旧名 |
-| **保留（已定义待用）** | `--rs-leading-tight`、`--rs-space-12`、`--rs-text-14`、`--rs-text-34` | **保留**，登记为待用档位，不许混进废弃项 |
+| 交互态残留 | `--hs-accent-hover`、`--hs-accent-press` | 删除（`--hs-brand` 无 ink 态 hover/press 变体） |
+| **语义色空壳** | `--hs-success`、`--hs-success-container`、`--hs-success-text`、`--hs-warning-container` | **删除**——定义了却零引用，说明成功/警告态从未实现；留着会让人以为界面有这套色 |
+| 已废弃 | `--hs-glass-strong`、`--hs-state-hover`、`--hs-state-press`、`--hs-rail-bg`、`--hs-rail-filter`、`--hs-glass`、`--hs-highlight`、`--hs-surface-4`、`--hs-icon-h` | 删除 |
+| 已改名 | `--hs-ease-std` | 删旧名 |
+| **保留（已定义待用）** | `--hs-leading-tight`、`--hs-space-12`、`--hs-text-14`、`--hs-text-34` | **保留**，登记为待用档位，不许混进废弃项 |
 
 ### 9.4 连带改动的 CSS 规则（E1–E15 + 白名单）
 
 | # | 位置 | 改动 |
 | --- | --- | --- |
-| E1 | `app.css:214-216` `.rail` | 删 `background-color: var(--rs-rail-bg)` 与两条 `backdrop-filter`，改 `var(--rs-surface-2)` |
-| E2 | `app.css:381-394` `.rail-search input` | bg 从 `--rs-row-hover`（`#F6F6F6`）改 `--rs-surface-3`（`#F0F0F0`）——rail 现在是 `#F7F7F7`，`#F6F6F6` 的搜索框会几乎看不见 |
-| E3 | `app.css:402` `.rail-search input:focus` | 删 `box-shadow: 0 0 0 3px var(--rs-accent-ring)`，改 `outline: 2px solid var(--rs-brand)` |
-| E4 | `app.css:1230-1232` `.reader-head` | 删 `background-color: var(--rs-glass)` 与**硬编码的** `backdrop-filter: saturate(180%) blur(20px)`（`1231-1232`），改 `var(--rs-surface)` |
-| E5 | `app.css:261-265` `.col-divider:hover` / `:focus-visible` | **不是装饰，是拖拽状态指示。** 选择器同时覆盖 `:hover` 与 `:focus-visible`，后者是键盘用户知道自己聚焦在可拖拽分隔条上的唯一线索，且它是**焦点环语义**，不能换成不参与焦点语义的 `box-shadow`。改动只限消除亚像素重排：`.col-divider-line` 由 flex 居中改为 `position: absolute; right: -0.5px`（宽 4px 时中心正好落在轴上），`width: 1px → 2px` 与 `background-color: var(--rs-brand)` 均保留 |
-| E6 | `app.css:1070-1080` `.entry-dot` | 删 `box-shadow: 0 0 0 3px var(--rs-accent-container)`，保留 8px 槽位（否则读态行文本起点左移 8px） |
-| E7 | `app.css:1178-1181` `.entry[data-read="true"] .entry-title` | `color: var(--rs-ink-2)` → `var(--rs-ink-title-read)` |
-| E8 | `app.css:2415-2418` `.signin` | `background` 整条改为 `var(--rs-ground)` 单色，删 `radial-gradient(...)`。品牌表达改由登录卡片本身承载（`--rs-brand-container` 底），不用背景光晕——光晕不可验算，形状可验算 |
-| E9 | `app.css:1396-1401` `.article-body a` | **改墨色**：`color: var(--rs-ink-1)`，`text-decoration-color: var(--rs-ink-4)`（5.66，比正文浅一档，是标记不是强调），`text-decoration-thickness: 1px`，`text-underline-offset: 2px`。品牌色预算 E1 规定品牌色只表示未读，正文出现同一颜色会稀释该语义 |
-| E10 | `app.css:88-90` `::selection` | `var(--rs-accent-soft)` → `var(--rs-brand-container)` |
+| E1 | `app.css:214-216` `.rail` | 删 `background-color: var(--hs-rail-bg)` 与两条 `backdrop-filter`，改 `var(--hs-surface-2)` |
+| E2 | `app.css:381-394` `.rail-search input` | bg 从 `--hs-row-hover`（`#F6F6F6`）改 `--hs-surface-3`（`#F0F0F0`）——rail 现在是 `#F7F7F7`，`#F6F6F6` 的搜索框会几乎看不见 |
+| E3 | `app.css:402` `.rail-search input:focus` | 删 `box-shadow: 0 0 0 3px var(--hs-accent-ring)`，改 `outline: 2px solid var(--hs-brand)` |
+| E4 | `app.css:1230-1232` `.reader-head` | 删 `background-color: var(--hs-glass)` 与**硬编码的** `backdrop-filter: saturate(180%) blur(20px)`（`1231-1232`），改 `var(--hs-surface)` |
+| E5 | `app.css:261-265` `.col-divider:hover` / `:focus-visible` | **不是装饰，是拖拽状态指示。** 选择器同时覆盖 `:hover` 与 `:focus-visible`，后者是键盘用户知道自己聚焦在可拖拽分隔条上的唯一线索，且它是**焦点环语义**，不能换成不参与焦点语义的 `box-shadow`。改动只限消除亚像素重排：`.col-divider-line` 由 flex 居中改为 `position: absolute; right: -0.5px`（宽 4px 时中心正好落在轴上），`width: 1px → 2px` 与 `background-color: var(--hs-brand)` 均保留 |
+| E6 | `app.css:1070-1080` `.entry-dot` | 删 `box-shadow: 0 0 0 3px var(--hs-accent-container)`，保留 8px 槽位（否则读态行文本起点左移 8px） |
+| E7 | `app.css:1178-1181` `.entry[data-read="true"] .entry-title` | `color: var(--hs-ink-2)` → `var(--hs-ink-title-read)` |
+| E8 | `app.css:2415-2418` `.signin` | `background` 整条改为 `var(--hs-ground)` 单色，删 `radial-gradient(...)`。品牌表达改由登录卡片本身承载（`--hs-brand-container` 底），不用背景光晕——光晕不可验算，形状可验算 |
+| E9 | `app.css:1396-1401` `.article-body a` | **改墨色**：`color: var(--hs-ink-1)`，`text-decoration-color: var(--hs-ink-4)`（5.66，比正文浅一档，是标记不是强调），`text-decoration-thickness: 1px`，`text-underline-offset: 2px`。品牌色预算 E1 规定品牌色只表示未读，正文出现同一颜色会稀释该语义 |
+| E10 | `app.css:88-90` `::selection` | `var(--hs-accent-soft)` → `var(--hs-brand-container)` |
 | E11 | `app.css:2513-2521` reduced-motion | 按 5.7 重写（`animation-duration: 0.001ms` 对无限 shimmer 无效） |
-| E12 | `app.css:2092` `.switch` | `--rs-surface-4` → `--rs-surface-3`，并加 1px `--rs-stroke` 描边 |
-| E13 | `app.css:2300` `.choice-row button[aria-pressed]` | 深色加 1px `--rs-stroke` 描边（见 5.4） |
-| E14 | `app.css:420-421` `.rail-search-clear` | 26px 硬编码 → 与 `.rail-search input` 一并由 `--rs-control-h-md`(32) 驱动 |
-| E15 | `app.css:1638-1639` `.icon-btn` | `--rs-icon-h`(26) → `--rs-control-h-sm`(28)；`::before inset: -3px` 保持不变（28+6=34 仍大于 26+6=32） |
+| E12 | `app.css:2092` `.switch` | `--hs-surface-4` → `--hs-surface-3`，并加 1px `--hs-stroke` 描边 |
+| E13 | `app.css:2300` `.choice-row button[aria-pressed]` | 深色加 1px `--hs-stroke` 描边（见 5.4） |
+| E14 | `app.css:420-421` `.rail-search-clear` | 26px 硬编码 → 与 `.rail-search input` 一并由 `--hs-control-h-md`(32) 驱动 |
+| E15 | `app.css:1638-1639` `.icon-btn` | `--hs-icon-h`(26) → `--hs-control-h-sm`(28)；`::before inset: -3px` 保持不变（28+6=34 仍大于 26+6=32） |
 | **白名单** | `app.css:2348` `.skeleton` | **不改**。它满足一条**可判定**的白名单判据，而不是「骨架屏例外」这种枚举：**对任意背景渐变，三个色点的 HSL 饱和度必须全为 0，且相邻色点的明度差 ≤ 8%。** 该渐变满足——`surface-2 → surface-3 → surface-2` 三色 `hsl(0,0%,L)`，明度差 3%（浅）/ 3%（深），对纸面 1.07/1.14/1.07（浅）、1.11/1.21/1.11（深）。判据能回答「我新加的这个渐变行不行」，枚举只能回答「骨架屏行不行」 |
 
 ### 9.5 `::selection` 的已知弱点
 
-`--rs-brand-container` 对白纸面 1.14:1（浅）/ 1.28:1（深），低于常规选中高亮的 1.5。**这是已知不达标项。**
+`--hs-brand-container` 对白纸面 1.14:1（浅）/ 1.28:1（深），低于常规选中高亮的 1.5。**这是已知不达标项。**
 
 不改善的三个理由，按重要性排列：
 
@@ -894,7 +894,7 @@ html[data-theme="dark"] {
 
 **不得写作「依靠选区形状可辨认」之类的通过理由**：形状由浏览器绘制，选 10 个字与选 3 个字的形状本来就不同，它不携带「这是选中态」的信息。写这种理由等于给一个没达标的项发明通过依据。
 
-若要提升，需单独立项评估专用高亮色；不得为让高亮更深而调整 `--rs-brand-container`，因为它同时承担未读点容器与选中态淡底。
+若要提升，需单独立项评估专用高亮色；不得为让高亮更深而调整 `--hs-brand-container`，因为它同时承担未读点容器与选中态淡底。
 
 ### 9.6 不做什么
 
@@ -907,7 +907,7 @@ html[data-theme="dark"] {
 7. 不新增依赖（警示字形走 `scripts/icons.mjs` 生成）
 8. 不做横向 swipe
 9. 不新增前端测试框架与 lint 配置
-10. 不改 `theme/`（`--rv-` 前缀那套）
+10. 不改 `theme/`（`--hk-` 前缀那套）
 
 ### 9.7 验证
 
@@ -920,7 +920,7 @@ html[data-theme="dark"] {
 
 手测矩阵：3 视口（1440 / 1100 / 390）× 2 主题 × 5 流程。
 
-**`scripts/check-tokens.mjs` 的已知盲区**（必须写在这里，否则它会被当成万能门禁）：它检查 token 的**定义与引用**，**不覆盖选择器被误删或误改**——那类问题是 `app.css` 的规则级错误，token 名都还在，脚本会全部通过。例如把 `.entry-dot` 整条规则删掉，`--rs-brand` 仍然被别处引用，脚本不会报。
+**`scripts/check-tokens.mjs` 的已知盲区**（必须写在这里，否则它会被当成万能门禁）：它检查 token 的**定义与引用**，**不覆盖选择器被误删或误改**——那类问题是 `app.css` 的规则级错误，token 名都还在，脚本会全部通过。例如把 `.entry-dot` 整条规则删掉，`--hs-brand` 仍然被别处引用，脚本不会报。
 
 ---
 
@@ -930,39 +930,39 @@ html[data-theme="dark"] {
 
 | # | 争议 | 结论 | 依据 |
 | --- | --- | --- | --- |
-| 1 | rail 保留玻璃材质还是去掉 | **去掉**，改不透明 `--rs-surface-2` | 半透明底叠在什么上面无法预知，对比度算不出来；违反「底色只许中性色」 |
+| 1 | rail 保留玻璃材质还是去掉 | **去掉**，改不透明 `--hs-surface-2` | 半透明底叠在什么上面无法预知，对比度算不出来；违反「底色只许中性色」 |
 | 2 | 底色用现有 `#e8e8ed` 还是 `#F3F3F3` | **`#F3F3F3`** | 现有值是 hsl(240,15%,92%) 蓝灰，违反中性色约束 |
 | 3 | rail 行高 32 还是 28 | **28**（coarse 44） | 720px 高窗口 28 放约 21 行、32 只放 18 行（-14%）；「32 更接近 44 热区」是伪理由，两种行高下热区上限都是行中心距 |
 | 4 | 抽屉宽固定 264 还是 `84vw` 还是 `min(264, 100vw-72)` | **`min(264px, 100vw - 72px)`** | 320px 屏上 `84vw`=268 仍取 264，遮罩只剩 56，低于可点关闭下限 |
-| 5 | `--rs-accent` 硬切还是留别名 | **硬切，同一次提交内删净** | `tokens.css:37-43` 的注释记录了上一次「先加别名、以后再收」留下的两支蓝；CSS 别名没有任何弃用警告 |
-| 6 | `ink-4` 能否用在选中行 | **分侧**：rail 侧禁止（浅 4.57 / 深 4.24）；列表侧可用（浅 4.88 / 深 4.79） | `--rs-row-selected` 是 alpha，解析值取决于底下那层表面。rail 叠在 surface-2 上更暗，所以更紧 |
-| 7 | 已读标题用 `ink-2` 还是专用 token | **专用 `--rs-ink-title-read`** | 用 ink-2 时深色落差只有 1.33；且「已读→摘要」第二级在原方案下只有 1.35，独立缺陷 |
+| 5 | `--hs-accent` 硬切还是留别名 | **硬切，同一次提交内删净** | `tokens.css:37-43` 的注释记录了上一次「先加别名、以后再收」留下的两支蓝；CSS 别名没有任何弃用警告 |
+| 6 | `ink-4` 能否用在选中行 | **分侧**：rail 侧禁止（浅 4.57 / 深 4.24）；列表侧可用（浅 4.88 / 深 4.79） | `--hs-row-selected` 是 alpha，解析值取决于底下那层表面。rail 叠在 surface-2 上更暗，所以更紧 |
+| 7 | 已读标题用 `ink-2` 还是专用 token | **专用 `--hs-ink-title-read`** | 用 ink-2 时深色落差只有 1.33；且「已读→摘要」第二级在原方案下只有 1.35，独立缺陷 |
 | 8 | 抓取失败用 5px 红点还是三角字形 | **14px 三角字形** | 5px 点与 8px 未读点、11px 锁同行，灰度下分不出；且原实现只有 `title`，读屏读不到 |
 | 9 | 触屏行内热区是否必须 44 | **不是**，桌面行内按行高 28 判 | 相邻行中心距就是行高，扩到 44 必然与邻行重叠 16px，重叠区归属无法定义；44 是优先值，28 是判据 |
 | 10 | 断点 860 改不改 | **改为 768** | 861–1023「列表/阅读二选一」白丢一栏；780–860 大屏手机被误判为平板 |
 | 11 | 行尾「更多」按钮是否本期做 | **做**，只在 `pointer: coarse` 渲染 | 四类对象全部操作只挂 `onContextMenu`，触屏与键盘用户完全不可达，属功能缺失 + 无障碍缺陷 |
-| 12 | `::selection` 用专用高亮 token 还是 `--rs-brand-container` | **先用 `--rs-brand-container`** | 专用值 `#D6E7F8` 属本轮新造、无对比度依据；且 `::selection` 是系统反馈不是底色，开这个例外收不住 |
+| 12 | `::selection` 用专用高亮 token 还是 `--hs-brand-container` | **先用 `--hs-brand-container`** | 专用值 `#D6E7F8` 属本轮新造、无对比度依据；且 `::selection` 是系统反馈不是底色，开这个例外收不住 |
 | 13 | `.skeleton` 的 `linear-gradient` 是否违反「禁渐变」 | **不违反，白名单** | 三个色点全是中性灰；约束禁止的是彩色底与装饰，扫光是中性色动效。拿手段（禁渐变）否定目的（禁彩色与装饰）是误用 |
-| 14 | 深色 segmented 选中块怎么处理 | **加 1px `--rs-stroke` 描边** | 选中块 `#252525` vs 轨道 `#2D2D2D` 只差 1.11:1，而深色阴影权重降到 0.35 后几乎不可见 |
-| 15 | `--rs-success*` 四个零引用 token | **删除** | 定义了却零引用，说明成功/警告态从未实现，留着会让人误以为界面有这套语义 |
+| 14 | 深色 segmented 选中块怎么处理 | **加 1px `--hs-stroke` 描边** | 选中块 `#252525` vs 轨道 `#2D2D2D` 只差 1.11:1，而深色阴影权重降到 0.35 后几乎不可见 |
+| 15 | `--hs-success*` 四个零引用 token | **删除** | 定义了却零引用，说明成功/警告态从未实现，留着会让人误以为界面有这套语义 |
 | 16 | `[data-read]` 的已读标题规则位置 | `app.css:1178-1183`（含 `color` 与 `font-weight: 500` 两行） | 以源码为准；早期稿少算 2 行 |
-| 17 | `--rs-accent` 引用数 | **8 处**（`var()` 精确匹配） | 24 是含全部派生 token 与 tokens.css 定义的总数，两个口径不能混用 |
+| 17 | `--hs-accent` 引用数 | **8 处**（`var()` 精确匹配） | 24 是含全部派生 token 与 tokens.css 定义的总数，两个口径不能混用 |
 | 18 | `.col-divider:hover` 的 2px 加粗是否改成 `box-shadow` | **不改 `box-shadow`**，改为绝对定位消除重排 | 选择器同时覆盖 `:focus-visible`，它是键盘用户唯一的聚焦线索，且属焦点环语义，不能被不参与焦点语义的投影替代 |
 | 19 | `.signin` 的 `radial-gradient` 是否删除 | **保留结构，颜色改合规** | 它是登录页唯一的品牌表达，删除会让登录页变成白纸上的表单 |
 | 20 | `.article-body a` 是否禁用品牌色 | **保留**（仅内部锚点禁用） | 外部原文链接的品牌色是「要跳出阅读器」的功能性标记，不是装饰 |
-| 21 | `--rs-ease-enter` 与现有 `--rs-ease-out` 同值，是否合并 | **不合并，两个名字** | 一个用在「进入」，一个是通用别名。合并会让「只用于进入」这条规则失去名字载体，后人无从执行 |
-| 22 | `--rs-ease-std` 改名的工作量 | **实际改 0 处**（死 token，`app.css` 零引用）；真正要改的是 `--rs-ease-out` 的 **45 处** | 若只写「`--rs-ease-std` → `--rs-ease-standard`」，会让人以为改了 0 处就完事，45 处一个没动 |
+| 21 | `--hs-ease-enter` 与现有 `--hs-ease-out` 同值，是否合并 | **不合并，两个名字** | 一个用在「进入」，一个是通用别名。合并会让「只用于进入」这条规则失去名字载体，后人无从执行 |
+| 22 | `--hs-ease-std` 改名的工作量 | **实际改 0 处**（死 token，`app.css` 零引用）；真正要改的是 `--hs-ease-out` 的 **45 处** | 若只写「`--hs-ease-std` → `--hs-ease-standard`」，会让人以为改了 0 处就完事，45 处一个没动 |
 | 23 | 登录页渐变的蓝色是否要换成更浅一档以避描边考核 | **不换色，改为「背景不承担描边职责」** | 实测 `#EAF1FB` 上是 3.04、`#E8F1FB` 上是 3.026，换浅一档不解决余量不足；且渐变是背景，不需要 3:1 |
-| 24 | `--rs-focus` 是否并进 `--rs-brand` | **保留独立名字**，值写 `var(--rs-brand)` | 焦点环判据是非文字图形 3:1，品牌墨色判据是文字 4.5:1。当前 `--rs-brand` 最低 5.68 两项都过，所以值可以同源；但保留名字，将来某个底上两者分叉时只改 1 行，不必改 4 处引用 |
+| 24 | `--hs-focus` 是否并进 `--hs-brand` | **保留独立名字**，值写 `var(--hs-brand)` | 焦点环判据是非文字图形 3:1，品牌墨色判据是文字 4.5:1。当前 `--hs-brand` 最低 5.68 两项都过，所以值可以同源；但保留名字，将来某个底上两者分叉时只改 1 行，不必改 4 处引用 |
 | 25 | 抓取失败是否加警示底板 | **不加，只做字形** | 底板会把「源的一个属性」升级成「一条通知」。30 个源里 3 个失败，一旦有淡黄底，侧栏看起来像 3 个警报，而用户此刻要做的是扫标题。可执行判据：**不得改变该行的底色或高度** |
 | 26 | 阅读区正文链接触判定为「与正文不同色」还是「有下划线」 | **有下划线** | 设计刻意让链接与正文同色（避免正文出现彩色斑块），用「不同色」判会判死在一个符合设计意图的点上 |
 | 27 | 验收判据写在实现层还是效果层 | **优先效果层** | 「用 outline 而非 width」是实现判据，会把等价实现误判为失败；改写成「不得让相邻列产生任何像素级位移」后，`box-shadow`/`outline`/伪元素都算通过，而 1x 屏上会消失的 0.5px 方案被效果判据拦下 |
 | 28 | `docs/api/v1.md` 第 9 节的 `hidePrivate: true` 是默认值吗 | **不是，是示例值；真实默认是 `false`** | `internal/handlers/preferences.go:40-44` 的 `DefaultPreferences()` 返回 `HideReadFeeds: true, HidePrivate: false, GroupFeedsBySite: true`，与 `webapp/src/api.ts:458-460` 一致。文档示例三个值全反，已修正 |
-| 29 | `--rs-danger-text` 是否与 `--rs-danger` 并存 | **合并，删 `-text`** | 实测 `#B8000F` on `#D70015` 只有 1.28。两个都叫「danger 文字」却互相看不清，名字暗示可互换——这不是「可能用错」是「一定用错」 |
+| 29 | `--hs-danger-text` 是否与 `--hs-danger` 并存 | **合并，删 `-text`** | 实测 `#B8000F` on `#D70015` 只有 1.28。两个都叫「danger 文字」却互相看不清，名字暗示可互换——这不是「可能用错」是「一定用错」 |
 | 30 | 深色开关关态滑块用 `#252525` 还是 `#A3A3A3` | **`#A3A3A3`（5.01）** | `#252525` on `#333333` 只有 1.35。描边只界定轨道范围，替代不了滑块自身的可辨性 |
-| 31 | 正文链接与「未读」是否共用品牌色 | **不共用**，正文链接改墨色 + `--rs-ink-4` 下划线 | 品牌色预算 E1 规定它只表示未读；正文出现同一颜色会稀释该语义 |
-| 33 | `--rs-danger-fill` 本期建不建 | **不建，进「已定义待用」** | `PromptDialog.tsx:100` 的确认按钮是 `.btn-danger`（透明底 + 红字），不是实心填充——`app.css:1603-1610` 已核实。设计的用途在当前代码里不存在，等真做实心危险按钮时再加。与 `--rs-success*` 的区别：那四个是「定义了却永无消费者」，这个有明确未来用途 |
-| 35 | `--rs-stroke` 在选中行怎么办 | **按侧换值，仅深色 rail 无解** | 浅 rail 换 `#808080` = 3.1938 ✓；浅 pane 换 `#808080` = 3.4040 ✓；深 pane 换 `#8A8A8A` = 3.5004 ✓；**深 rail 两值都不够**（`#8A8A8A` 3.0982 / `#808080` 2.7081）→ 改用无描边表达。**「选中行一律禁描边」会误伤前三格** |
+| 31 | 正文链接与「未读」是否共用品牌色 | **不共用**，正文链接改墨色 + `--hs-ink-4` 下划线 | 品牌色预算 E1 规定它只表示未读；正文出现同一颜色会稀释该语义 |
+| 33 | `--hs-danger-fill` 本期建不建 | **不建，进「已定义待用」** | `PromptDialog.tsx:100` 的确认按钮是 `.btn-danger`（透明底 + 红字），不是实心填充——`app.css:1603-1610` 已核实。设计的用途在当前代码里不存在，等真做实心危险按钮时再加。与 `--hs-success*` 的区别：那四个是「定义了却永无消费者」，这个有明确未来用途 |
+| 35 | `--hs-stroke` 在选中行怎么办 | **按侧换值，仅深色 rail 无解** | 浅 rail 换 `#808080` = 3.1938 ✓；浅 pane 换 `#808080` = 3.4040 ✓；深 pane 换 `#8A8A8A` = 3.5004 ✓；**深 rail 两值都不够**（`#8A8A8A` 3.0982 / `#808080` 2.7081）→ 改用无描边表达。**「选中行一律禁描边」会误伤前三格** |
 | 36 | 选中行 caption 升 ink-3 是增强还是止损 | **止损** | 升档后净对比度**下降**（浅 5.2798→5.0083、深 5.4597→4.9317）：底色变深快于墨色加深。写成「更清晰」会让人做出多余的强调 |
 
 ---
@@ -1060,7 +1060,7 @@ html[data-theme="dark"] {
 
 ### 13.6 判据必须在最差的那个表面上成立
 
-本次实例：`--rs-stroke` 在普通表面 3.95 通过，在深色 rail 选中行 2.71。判据要按**最差表面**定，且余量低于阈值的一律判不通过，不设「临界可用」。
+本次实例：`--hs-stroke` 在普通表面 3.95 通过，在深色 rail 选中行 2.71。判据要按**最差表面**定，且余量低于阈值的一律判不通过，不设「临界可用」。
 
 **并且：换值之后必须重算所有依赖它的禁令与描述**——连同描述里的形容词（「全部表面 ≥3.40」也是断言）。本文有多条禁令在换值后失效，记录在各节的订正记录里。
 

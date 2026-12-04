@@ -18,27 +18,27 @@
  * Thirteen values collapse onto four, and each maps to a job rather than to a size.
  */
 [class*="rounded-sm"]:not([class*="rounded-smx"]) {
-  border-radius: var(--rv-radius-xs) !important;
+  border-radius: var(--hk-radius-xs) !important;
 }
 [class*="rounded-md"] {
-  border-radius: var(--rv-radius-sm) !important;
+  border-radius: var(--hk-radius-sm) !important;
 }
 [class*="rounded-lg"] {
-  border-radius: var(--rv-radius-md) !important;
+  border-radius: var(--hk-radius-md) !important;
 }
 [class*="rounded-xl"]:not([class*="rounded-2xl"]) {
-  border-radius: var(--rv-radius-lg) !important;
+  border-radius: var(--hk-radius-lg) !important;
 }
 [class*="rounded-2xl"],
 [class*="rounded-3xl"] {
-  border-radius: var(--rv-radius-xl) !important;
+  border-radius: var(--hk-radius-xl) !important;
 }
 [class*="rounded-\[28px\]"],
 [class*="rounded-\[1px\]"],
 [class*="rounded-\[4px\]"],
 [class*="rounded-\[5px\]"],
 [class*="rounded-\[6px\]"] {
-  border-radius: var(--rv-radius-xs) !important;
+  border-radius: var(--hk-radius-xs) !important;
 }
 
 /* ---------------------------------------------------------------- materials
@@ -53,8 +53,8 @@
   -webkit-backdrop-filter: none !important;
 }
 
-[data-rv-col="list"] > header [class*="backdrop-blur"],
-[data-rv-col="content"] > header [class*="backdrop-blur"],
+[data-hk-col="list"] > header [class*="backdrop-blur"],
+[data-hk-col="content"] > header [class*="backdrop-blur"],
 [role="dialog"] [class*="backdrop-blur"] {
   backdrop-filter: blur(18px) saturate(1.6) !important;
   -webkit-backdrop-filter: blur(18px) saturate(1.6) !important;
@@ -66,7 +66,7 @@
 /* Only a modal-type surface: a plain button also carries `bg-fill`, and tinting it turned every
  * toolbar control into a blue chip. */
 [class*="bg-material"]:not(a):not(header):not([class*="cursor-button"]):not(button):not([role="button"]) {
-  background-color: var(--rv-surface) !important;
+  background-color: var(--hk-surface) !important;
 }
 
 /* ---------------------------------------------------------------- shadows
@@ -76,39 +76,39 @@
  */
 .shadow-context-menu,
 .shadow-dropdown {
-  box-shadow: var(--rv-elev-3) !important;
+  box-shadow: var(--hk-elev-3) !important;
 }
 .shadow-modal,
 .shadow-ai-chat-floating-panel {
-  box-shadow: var(--rv-elev-4) !important;
+  box-shadow: var(--hk-elev-4) !important;
 }
 .shadow-drawer-to-left,
 .shadow-drawer-to-right {
-  box-shadow: var(--rv-elev-3) !important;
+  box-shadow: var(--hk-elev-3) !important;
 }
 .shadow-perfect {
-  box-shadow: var(--rv-elev-1) !important;
+  box-shadow: var(--hk-elev-1) !important;
 }
 
 /* Tailwind's own utilities are re-declared inside the same layer so a card and a menu use the ramp
  * rather than the default scale. */
 @layer utilities {
   .shadow-xs {
-    --tw-shadow: var(--rv-elev-1);
+    --tw-shadow: var(--hk-elev-1);
   }
   .shadow-sm,
   .shadow {
-    --tw-shadow: var(--rv-elev-1);
+    --tw-shadow: var(--hk-elev-1);
   }
   .shadow-md {
-    --tw-shadow: var(--rv-elev-2);
+    --tw-shadow: var(--hk-elev-2);
   }
   .shadow-lg {
-    --tw-shadow: var(--rv-elev-3);
+    --tw-shadow: var(--hk-elev-3);
   }
   .shadow-xl,
   .shadow-2xl {
-    --tw-shadow: var(--rv-elev-4);
+    --tw-shadow: var(--hk-elev-4);
   }
 }
 
@@ -119,12 +119,12 @@
  */
 :root,
 #shadow-html {
-  --fo-font-family: var(--rv-font);
+  --fo-font-family: var(--hk-font);
 }
 
 body {
-  font-family: var(--rv-font);
-  letter-spacing: var(--rv-tracking-body);
+  font-family: var(--hk-font);
+  letter-spacing: var(--hk-tracking-body);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -132,7 +132,7 @@ body {
 /* All-caps labels — the small category headings the renderer draws — get tracking and weight
  * instead of being shrunk. */
 [class*="uppercase"] {
-  letter-spacing: var(--rv-tracking-caps);
+  letter-spacing: var(--hk-tracking-caps);
   font-weight: 600;
 }
 
@@ -140,7 +140,7 @@ body {
 
 html,
 body {
-  background-color: var(--rv-canvas);
+  background-color: var(--hk-canvas);
 }
 
 /* ---------------------------------------------------------------- navigation
@@ -160,46 +160,46 @@ body {
  *
  * The tint is deliberately 100 (the palest primary step) rather than the container tone: a sidebar
  * where every entry is a blue block stops reading as a list. */
-[data-rv-nav-active] {
-  background-color: var(--rv-accent-100) !important;
-  color: var(--rv-on-primary-container) !important;
-  border-radius: var(--rv-radius-md) !important;
+[data-hk-nav-active] {
+  background-color: var(--hk-accent-100) !important;
+  color: var(--hk-on-primary-container) !important;
+  border-radius: var(--hk-radius-md) !important;
 }
 
 /* A built-in view row (文章 / 收藏) keeps the plain hover wash — it is a filter, not a place. */
-[data-rv-col="sidebar"] [data-active="true"][data-rv-nav-active] {
-  background-color: var(--rv-surface-highest) !important;
-  color: var(--rv-text) !important;
+[data-hk-col="sidebar"] [data-active="true"][data-hk-nav-active] {
+  background-color: var(--hk-surface-highest) !important;
+  color: var(--hk-text) !important;
 }
 
-[data-rv-nav-active] *,
-[data-rv-nav-active] svg {
+[data-hk-nav-active] *,
+[data-hk-nav-active] svg {
   color: inherit !important;
   opacity: 1 !important;
 }
 
-[data-rv-col="sidebar"] [data-active="true"][data-rv-nav-active] * {
-  color: var(--rv-text) !important;
+[data-hk-col="sidebar"] [data-active="true"][data-hk-nav-active] * {
+  color: var(--hk-text) !important;
 }
 
 /* Counts stay secondary even on a selected row. */
-[data-rv-nav-active] [class*="text-text-tertiary"],
-[data-rv-nav-active] [class*="text-text-secondary"] {
+[data-hk-nav-active] [class*="text-text-tertiary"],
+[data-hk-nav-active] [class*="text-text-secondary"] {
   color: inherit !important;
   opacity: 0.7;
 }
 
 /* Every nav row gets the same radius and a hover that is a step below the selection, so the pill
  * does not jump shape between states. */
-[data-rv-col="sidebar"] [class*="cursor-menu"] {
-  border-radius: var(--rv-radius-md) !important;
+[data-hk-col="sidebar"] [class*="cursor-menu"] {
+  border-radius: var(--hk-radius-md) !important;
   transition:
-    background-color var(--rv-dur-1) var(--rv-ease-out),
-    color var(--rv-dur-1) var(--rv-ease-out);
+    background-color var(--hk-dur-1) var(--hk-ease-out),
+    color var(--hk-dur-1) var(--hk-ease-out);
 }
 
-[data-rv-col="sidebar"] [class*="cursor-menu"]:hover {
-  background-color: var(--rv-accent-50);
+[data-hk-col="sidebar"] [class*="cursor-menu"]:hover {
+  background-color: var(--hk-accent-50);
 }
 
 /* ---------------------------------------------------------------- buttons
@@ -209,26 +209,26 @@ body {
  */
 button,
 [role="button"] {
-  border-radius: var(--rv-radius-md);
+  border-radius: var(--hk-radius-md);
   transition:
-    background-color var(--rv-dur-1) var(--rv-ease-out),
-    border-color var(--rv-dur-1) var(--rv-ease-out),
-    transform var(--rv-dur-1) var(--rv-ease-out),
-    box-shadow var(--rv-dur-2) var(--rv-ease-out);
+    background-color var(--hk-dur-1) var(--hk-ease-out),
+    border-color var(--hk-dur-1) var(--hk-ease-out),
+    transform var(--hk-dur-1) var(--hk-ease-out),
+    box-shadow var(--hk-dur-2) var(--hk-ease-out);
 }
 
 /* A button that is already painted with an accent fill is the primary action. */
 button[class*="bg-accent"],
 button[class*="bg-folo"],
 [role="button"][class*="bg-accent"] {
-  border-radius: var(--rv-radius-md) !important;
+  border-radius: var(--hk-radius-md) !important;
   font-weight: 550;
-  box-shadow: var(--rv-elev-1);
+  box-shadow: var(--hk-elev-1);
 }
 
 button[class*="bg-accent"]:hover,
 button[class*="bg-folo"]:hover {
-  box-shadow: var(--rv-elev-2);
+  box-shadow: var(--hk-elev-2);
 }
 
 button:active:not(:disabled),
@@ -238,14 +238,14 @@ button:active:not(:disabled),
 }
 
 /* Icon buttons in the header toolbar: no fill at rest, a tinted wash on hover. */
-[data-rv-col="list"] > header button,
-[data-rv-col="content"] > header button {
-  transition: background-color var(--rv-dur-1) var(--rv-ease-out);
+[data-hk-col="list"] > header button,
+[data-hk-col="content"] > header button {
+  transition: background-color var(--hk-dur-1) var(--hk-ease-out);
 }
 
-[data-rv-col="list"] > header button:hover,
-[data-rv-col="content"] > header button:hover {
-  background-color: var(--rv-accent-50);
+[data-hk-col="list"] > header button:hover,
+[data-hk-col="content"] > header button:hover {
+  background-color: var(--hk-accent-50);
 }
 
 /* ---------------------------------------------------------------- inputs
@@ -257,34 +257,34 @@ button:active:not(:disabled),
 input,
 textarea,
 select {
-  border-radius: var(--rv-radius-sm);
+  border-radius: var(--hk-radius-sm);
   transition:
-    border-color var(--rv-dur-1) var(--rv-ease-out),
-    box-shadow var(--rv-dur-2) var(--rv-ease-out);
+    border-color var(--hk-dur-1) var(--hk-ease-out),
+    box-shadow var(--hk-dur-2) var(--hk-ease-out);
 }
 
 input:not([type="checkbox"]):not([type="radio"]),
 textarea {
-  background-color: var(--rv-surface-sunken) !important;
+  background-color: var(--hk-surface-sunken) !important;
   border-color: transparent !important;
 }
 
 input:not([type="checkbox"]):not([type="radio"]):hover,
 textarea:hover {
-  background-color: var(--rv-surface-3) !important;
+  background-color: var(--hk-surface-3) !important;
 }
 
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 [contenteditable="true"]:focus-visible {
-  outline: 2px solid var(--rv-accent);
+  outline: 2px solid var(--hk-accent);
   outline-offset: 1px;
-  background-color: var(--rv-surface) !important;
+  background-color: var(--hk-surface) !important;
 }
 
 ::placeholder {
-  color: var(--rv-text-4);
+  color: var(--hk-text-4);
 }
 
 /* ---------------------------------------------------------------- focus
@@ -305,7 +305,7 @@ input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 [tabindex]:not([tabindex="-1"]):focus-visible {
-  outline: 2px solid var(--rv-accent);
+  outline: 2px solid var(--hk-accent);
   outline-offset: 2px;
 }
 
@@ -325,16 +325,16 @@ main:focus-visible,
  * summary and often a thumbnail. They get a hover wash and a selected state that is a tint rather
  * than a fill, so the headline stays the strongest element on the row.
  */
-[data-rv-col="list"] [class*="cursor-menu"] {
-  border-radius: var(--rv-radius-md) !important;
-  margin-inline: var(--rv-space-1);
-  transition: background-color var(--rv-dur-1) var(--rv-ease-out);
+[data-hk-col="list"] [class*="cursor-menu"] {
+  border-radius: var(--hk-radius-md) !important;
+  margin-inline: var(--hk-space-1);
+  transition: background-color var(--hk-dur-1) var(--hk-ease-out);
 }
 
 /* An unread row is marked by the renderer with a dot pseudo-element; it is re-coloured to the accent
  * so the list reads as "these are the ones you have not seen". */
-[data-rv-col="list"] [class*="before:bg-accent"]::before {
-  background-color: var(--rv-accent) !important;
+[data-hk-col="list"] [class*="before:bg-accent"]::before {
+  background-color: var(--hk-accent) !important;
 }
 
 /* ---------------------------------------------------------------- reading pane body
@@ -342,52 +342,52 @@ main:focus-visible,
  * The article body is HTML the publisher wrote, so the theme can only set the frame around it:
  * measure, rhythm, and the colour of links.
  */
-[data-rv-col="content"] article {
-  color: var(--rv-text);
+[data-hk-col="content"] article {
+  color: var(--hk-text);
   line-height: 1.72;
   font-size: 15.5px;
 }
 
-[data-rv-col="content"] article p {
+[data-hk-col="content"] article p {
   margin-block: 0.85em;
 }
 
-[data-rv-col="content"] article a {
-  color: var(--rv-accent);
-  text-decoration-color: var(--rv-accent-200);
+[data-hk-col="content"] article a {
+  color: var(--hk-accent);
+  text-decoration-color: var(--hk-accent-200);
   text-underline-offset: 2px;
 }
 
-[data-rv-col="content"] article a:hover {
-  text-decoration-color: var(--rv-accent);
+[data-hk-col="content"] article a:hover {
+  text-decoration-color: var(--hk-accent);
 }
 
-[data-rv-col="content"] article img,
-[data-rv-col="content"] article video {
-  border-radius: var(--rv-radius-md);
+[data-hk-col="content"] article img,
+[data-hk-col="content"] article video {
+  border-radius: var(--hk-radius-md);
   max-width: 100%;
   height: auto;
 }
 
-[data-rv-col="content"] article blockquote {
-  border-inline-start: 3px solid var(--rv-accent-200);
+[data-hk-col="content"] article blockquote {
+  border-inline-start: 3px solid var(--hk-accent-200);
   margin-inline: 0;
-  padding-inline-start: var(--rv-space-4);
-  color: var(--rv-text-2);
+  padding-inline-start: var(--hk-space-4);
+  color: var(--hk-text-2);
 }
 
-[data-rv-col="content"] article code {
-  font-family: var(--rv-font-mono);
+[data-hk-col="content"] article code {
+  font-family: var(--hk-font-mono);
   font-size: 0.92em;
-  background-color: var(--rv-surface-2);
-  border-radius: var(--rv-radius-xs);
+  background-color: var(--hk-surface-2);
+  border-radius: var(--hk-radius-xs);
   padding: 0.12em 0.36em;
 }
 
-[data-rv-col="content"] article pre {
-  background-color: var(--rv-surface-sunken);
-  border-radius: var(--rv-radius-md);
-  padding: var(--rv-space-4);
+[data-hk-col="content"] article pre {
+  background-color: var(--hk-surface-sunken);
+  border-radius: var(--hk-radius-md);
+  padding: var(--hk-space-4);
   overflow-x: auto;
 }
 
@@ -398,25 +398,25 @@ main:focus-visible,
  * initial and the name as text takes their place. The letter is drawn by CSS ::after so it never
  * joins the header's text content.
  */
-[data-rv-brand-original] {
+[data-hk-brand-original] {
   display: none !important;
 }
 
-[data-rv-brand-block] {
+[data-hk-brand-block] {
   display: inline-flex;
   align-items: center;
-  gap: var(--rv-space-2);
+  gap: var(--hk-space-2);
   min-width: 0;
 }
 
-[data-rv-brand-tile] {
+[data-hk-brand-tile] {
   position: relative;
   display: inline-block;
   width: 30px;
   height: 30px;
   flex: 0 0 30px;
-  border-radius: var(--rv-radius-md);
-  background-color: var(--rv-accent);
+  border-radius: var(--hk-radius-md);
+  background-color: var(--hk-accent);
   /* The tile is the one place the accent is used as a fill, so it carries the elev-1 highlight and
    * a shadow in the standard neutral, not a tinted one. */
   box-shadow:
@@ -424,26 +424,26 @@ main:focus-visible,
     0 1px 2px rgb(0 0 0 / 0.16);
 }
 
-[data-rv-brand-tile]::after {
+[data-hk-brand-tile]::after {
   content: "R";
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--rv-on-accent);
-  font-family: var(--rv-font-display);
+  color: var(--hk-on-accent);
+  font-family: var(--hk-font-display);
   font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.03em;
 }
 
-[data-rv-brand-name] {
-  font-family: var(--rv-font-display);
+[data-hk-brand-name] {
+  font-family: var(--hk-font-display);
   font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.015em;
-  color: var(--rv-text);
+  color: var(--hk-text);
   white-space: nowrap;
 }
 
@@ -466,7 +466,7 @@ main:focus-visible,
  */
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--rv-border-strong) transparent;
+  scrollbar-color: var(--hk-border-strong) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -475,14 +475,14 @@ main:focus-visible,
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: var(--rv-border-strong);
+  background-color: var(--hk-border-strong);
   border: 3px solid transparent;
-  border-radius: var(--rv-radius-pill);
+  border-radius: var(--hk-radius-pill);
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--rv-text-4);
+  background-color: var(--hk-text-4);
 }
 
 ::-webkit-scrollbar-track {
@@ -501,7 +501,7 @@ main:focus-visible,
  *
  * Structure (measured):
  *
- *   DIV[data-rv-col="list"]
+ *   DIV[data-hk-col="list"]
  *     DIV  (virtualiser viewport)
  *       DIV  (absolute row positioner)
  *         A  .cursor-button   <- the anchor; this becomes the card
@@ -518,58 +518,58 @@ main:focus-visible,
  * `::before` sits behind the content and is inset by the gap on three sides, so the visible card is
  * smaller than its slot while the slot keeps the size the virtualiser expects.
  */
-[data-rv-col="list"] a[class*="cursor-button"] {
+[data-hk-col="list"] a[class*="cursor-button"] {
   position: relative;
   display: block;
-  padding-inline: var(--rv-space-2);
+  padding-inline: var(--hk-space-2);
   /* The renderer paints the active fill on the anchor itself; the pseudo-element replaces it. */
   background: transparent !important;
   box-shadow: none !important;
   transition: none;
 }
 
-[data-rv-col="list"] a[class*="cursor-button"]::before {
+[data-hk-col="list"] a[class*="cursor-button"]::before {
   content: "";
   position: absolute;
-  inset: 0 var(--rv-space-1) var(--rv-space-2) var(--rv-space-1);
-  border-radius: var(--rv-radius-lg);
-  background: var(--rv-tint-0);
-  box-shadow: var(--rv-elev-1);
+  inset: 0 var(--hk-space-1) var(--hk-space-2) var(--hk-space-1);
+  border-radius: var(--hk-radius-lg);
+  background: var(--hk-tint-0);
+  box-shadow: var(--hk-elev-1);
   transition:
-    box-shadow var(--rv-dur-2) var(--rv-ease-out),
-    background-color var(--rv-dur-1) var(--rv-ease-out);
+    box-shadow var(--hk-dur-2) var(--hk-ease-out),
+    background-color var(--hk-dur-1) var(--hk-ease-out);
   pointer-events: none;
   z-index: 0;
 }
 
 /* The row content is lifted above the painted card. */
-[data-rv-col="list"] a[class*="cursor-button"] > * {
+[data-hk-col="list"] a[class*="cursor-button"] > * {
   position: relative;
   z-index: 1;
 }
 
-[data-rv-col="list"] a[class*="cursor-button"]:hover::before {
-  box-shadow: var(--rv-elev-2);
+[data-hk-col="list"] a[class*="cursor-button"]:hover::before {
+  box-shadow: var(--hk-elev-2);
 }
 
 /* The selected article: the card keeps its surface and gains an accent bar on the leading edge. A
  * full tinted fill reads as a warning band and competes with the headline; a 3px bar says "you are
  * here" without touching the text's contrast. */
-[data-rv-col="list"] a[class*="cursor-button"][aria-current="page"]::before,
-[data-rv-col="list"] a[class*="cursor-button"]:has([aria-current="page"])::before {
-  background: var(--rv-tint-0);
-  box-shadow: var(--rv-elev-2);
+[data-hk-col="list"] a[class*="cursor-button"][aria-current="page"]::before,
+[data-hk-col="list"] a[class*="cursor-button"]:has([aria-current="page"])::before {
+  background: var(--hk-tint-0);
+  box-shadow: var(--hk-elev-2);
 }
 
-[data-rv-col="list"] a[class*="cursor-button"][aria-current="page"]::after,
-[data-rv-col="list"] a[class*="cursor-button"]:has([aria-current="page"])::after {
+[data-hk-col="list"] a[class*="cursor-button"][aria-current="page"]::after,
+[data-hk-col="list"] a[class*="cursor-button"]:has([aria-current="page"])::after {
   content: "";
   position: absolute;
   inset-block: 10px;
-  inset-inline-start: var(--rv-space-1);
+  inset-inline-start: var(--hk-space-1);
   width: 3px;
-  border-radius: var(--rv-radius-pill);
-  background: var(--rv-accent);
+  border-radius: var(--hk-radius-pill);
+  background: var(--hk-accent);
   z-index: 2;
   pointer-events: none;
 }
@@ -580,8 +580,8 @@ main:focus-visible,
  * selected state on the primary container tone, but no shadow. Floating every sidebar entry would
  * fight the column itself.
  */
-[data-rv-col="sidebar"] [class*="cursor-menu"] {
-  border-radius: var(--rv-radius-md) !important;
+[data-hk-col="sidebar"] [class*="cursor-menu"] {
+  border-radius: var(--hk-radius-md) !important;
   margin-block: 1px;
 }
 
@@ -591,24 +591,24 @@ main:focus-visible,
  * which is exactly the condition the Apple material language is for. Everywhere else the theme is
  * opaque, because a translucent card on an opaque ground reads as a rendering mistake.
  */
-[data-rv-col="list"] > header,
-[data-rv-col="content"] > header {
-  background-color: var(--rv-surface-glass) !important;
+[data-hk-col="list"] > header,
+[data-hk-col="content"] > header {
+  background-color: var(--hk-surface-glass) !important;
   backdrop-filter: blur(20px) saturate(1.8) !important;
   -webkit-backdrop-filter: blur(20px) saturate(1.8) !important;
-  border-block-end: 1px solid var(--rv-border-hairline);
-  box-shadow: var(--rv-glass-edge);
+  border-block-end: 1px solid var(--hk-border-hairline);
+  box-shadow: var(--hk-glass-edge);
 }
 
 /* A modal is the other legitimate layer: it genuinely sits above the page. */
 [role="dialog"] > div,
 [class*="shadow-modal"] {
-  background-color: var(--rv-surface-glass-strong) !important;
+  background-color: var(--hk-surface-glass-strong) !important;
   backdrop-filter: blur(24px) saturate(1.8) !important;
   -webkit-backdrop-filter: blur(24px) saturate(1.8) !important;
-  border: 1px solid var(--rv-border);
-  box-shadow: var(--rv-elev-4), var(--rv-glass-edge);
-  border-radius: var(--rv-radius-xl) !important;
+  border: 1px solid var(--hk-border);
+  box-shadow: var(--hk-elev-4), var(--hk-glass-edge);
+  border-radius: var(--hk-radius-xl) !important;
 }
 
 /* ---------------------------------------------------------------- MD3 filled button
@@ -618,14 +618,14 @@ main:focus-visible,
  */
 button[class*="bg-accent"],
 button[class*="bg-folo"] {
-  border-radius: var(--rv-radius-md) !important;
-  box-shadow: var(--rv-elev-1);
+  border-radius: var(--hk-radius-md) !important;
+  box-shadow: var(--hk-elev-1);
   font-weight: 550;
 }
 
 button[class*="bg-accent"]:hover,
 button[class*="bg-folo"]:hover {
-  box-shadow: var(--rv-elev-2);
+  box-shadow: var(--hk-elev-2);
 }
 
 /* ---------------------------------------------------------------- renderer theme variables
@@ -648,11 +648,11 @@ button[class*="bg-folo"]:hover {
  */
 :root,
 html[data-theme="light"] {
-  --fo-background: var(--rv-canvas);
-  --fo-item-active: var(--rv-primary-container);
-  --fo-item-hover: var(--rv-surface-high);
-  --fo-sidebar: var(--rv-surface-low);
-  --fo-sidebar-active: var(--rv-surface-highest);
+  --fo-background: var(--hk-canvas);
+  --fo-item-active: var(--hk-primary-container);
+  --fo-item-hover: var(--hk-surface-high);
+  --fo-sidebar: var(--hk-surface-low);
+  --fo-sidebar-active: var(--hk-surface-highest);
   --fo-border: 220 226 233;
   --fo-text-primary: 26 28 30;
   --fo-inactive: 115 119 127;
@@ -674,11 +674,11 @@ html[data-theme="light"] {
 
 [data-theme="dark"],
 html[data-theme="dark"] {
-  --fo-background: var(--rv-canvas);
-  --fo-item-active: var(--rv-primary-container);
-  --fo-item-hover: var(--rv-surface-high);
-  --fo-sidebar: var(--rv-surface-low);
-  --fo-sidebar-active: var(--rv-surface-highest);
+  --fo-background: var(--hk-canvas);
+  --fo-item-active: var(--hk-primary-container);
+  --fo-item-hover: var(--hk-surface-high);
+  --fo-sidebar: var(--hk-surface-low);
+  --fo-sidebar-active: var(--hk-surface-highest);
   --fo-border: 53 54 56;
   --fo-text-primary: 230 225 229;
   --fo-inactive: 147 143 153;
@@ -699,19 +699,19 @@ html[data-theme="dark"] {
 /* The active-row class is `!important` in the renderer's bundle, so it has to be restated. It is
  * scoped to the timeline: the same class is also applied to sidebar entries and toolbar buttons, and
  * a document-wide rule turned all of them blue. */
-[data-rv-col="list"] a[class*="cursor-button"][aria-current="page"],
-[data-rv-col="list"] a[class*="cursor-button"]:has([aria-current="page"]) {
-  background: var(--rv-primary-container) !important;
+[data-hk-col="list"] a[class*="cursor-button"][aria-current="page"],
+[data-hk-col="list"] a[class*="cursor-button"]:has([aria-current="page"]) {
+  background: var(--hk-primary-container) !important;
 }
 
 [class*="bg-theme-item-hover"]:hover {
-  background-color: var(--rv-surface-high) !important;
+  background-color: var(--hk-surface-high) !important;
 }
 
 /* A card must not pick up the active fill just because it carries the class: the renderer applies it
  * to every row and relies on `data-active` to decide. The card's own surface wins. */
 a[class*="cursor-button"][class*="bg-theme-item-active"]:not([aria-current="page"]) {
-  background: var(--rv-tint-0) !important;
+  background: var(--hk-tint-0) !important;
 }
 
 /* ---------------------------------------------------------------- dialog frame
@@ -726,14 +726,14 @@ a[class*="cursor-button"][class*="bg-theme-item-active"]:not([aria-current="page
 [role="dialog"] > [class*="rounded-xl"],
 [role="dialog"] > div > [class*="rounded-xl"],
 [class*="overflow-hidden"][class*="rounded-xl"][class*="rounded-br-non"] {
-  border-color: var(--rv-border) !important;
+  border-color: var(--hk-border) !important;
 }
 
 /* The same defect appears on any bordered box whose colour was left unset: a border-width with no
  * colour anywhere in the chain. Scoping to the dialog keeps this from touching cards, which set their
  * own hairline. */
 [role="dialog"] [class*="border"]:not([class*="border-0"]) {
-  border-color: var(--rv-border-hairline);
+  border-color: var(--hk-border-hairline);
 }
 
 /* ---------------------------------------------------------------- reading measure
@@ -744,51 +744,51 @@ a[class*="cursor-button"][class*="bg-theme-item-active"]:not([aria-current="page
  *
  * 720px is the value browsers have converged on for a 16px body (65–75 Latin characters, 35–40 CJK).
  */
-[data-rv-col="content"] article,
-[data-rv-col="content"] > div > article,
-[data-rv-col="content"] [class*="prose"] {
+[data-hk-col="content"] article,
+[data-hk-col="content"] > div > article,
+[data-hk-col="content"] [class*="prose"] {
   max-width: 720px;
   margin-inline: auto;
-  padding-inline: var(--rv-space-6);
+  padding-inline: var(--hk-space-6);
   font-size: 16px;
   line-height: 1.75;
-  color: var(--rv-text);
+  color: var(--hk-text);
   letter-spacing: 0;
 }
 
 /* The article header carries the same measure, so the byline lines up with the first paragraph. */
-[data-rv-col="content"] article > header,
-[data-rv-col="content"] article h1,
-[data-rv-col="content"] article h2,
-[data-rv-col="content"] article h3 {
+[data-hk-col="content"] article > header,
+[data-hk-col="content"] article h1,
+[data-hk-col="content"] article h2,
+[data-hk-col="content"] article h3 {
   max-width: 720px;
   margin-inline: auto;
 }
 
-[data-rv-col="content"] article p {
+[data-hk-col="content"] article p {
   margin-block: 0 1.1em;
 }
 
-[data-rv-col="content"] article h1,
-[data-rv-col="content"] article h2,
-[data-rv-col="content"] article h3 {
+[data-hk-col="content"] article h1,
+[data-hk-col="content"] article h2,
+[data-hk-col="content"] article h3 {
   margin-block: 1.6em 0.6em;
   line-height: 1.3;
 }
 
-[data-rv-col="content"] article h1 {
+[data-hk-col="content"] article h1 {
   margin-block-start: 0;
   font-size: 30px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
-[data-rv-col="content"] article h2 {
+[data-hk-col="content"] article h2 {
   font-size: 22px;
   font-weight: 650;
 }
 
-[data-rv-col="content"] article h3 {
+[data-hk-col="content"] article h3 {
   font-size: 18px;
   font-weight: 650;
 }
@@ -802,20 +802,20 @@ a[class*="cursor-button"][class*="bg-theme-item-active"]:not([aria-current="page
  * Charter and Iowan ship with macOS, Cambria and Constantia with Windows; Georgia is the last resort
  * and is on both.
  */
-[data-rv-col="content"] article h1,
-[data-rv-col="content"] h1[class*="text-3xl"],
-[data-rv-col="content"] h1[class*="text-2xl"],
-[data-rv-content] h1 {
-  font-family: var(--rv-font-display);
+[data-hk-col="content"] article h1,
+[data-hk-col="content"] h1[class*="text-3xl"],
+[data-hk-col="content"] h1[class*="text-2xl"],
+[data-hk-content] h1 {
+  font-family: var(--hk-font-display);
   font-weight: 600;
   letter-spacing: -0.018em;
   line-height: 1.22;
 }
 
 /* The list column's own page title, and the reader's. */
-[data-rv-col="list"] > header h1,
-[data-rv-col="list"] > header > div:first-child,
-[data-rv-col="content"] > header h1 {
-  font-family: var(--rv-font-display);
+[data-hk-col="list"] > header h1,
+[data-hk-col="list"] > header > div:first-child,
+[data-hk-col="content"] > header h1 {
+  font-family: var(--hk-font-display);
   letter-spacing: -0.015em;
 }

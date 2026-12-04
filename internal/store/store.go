@@ -9,8 +9,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/riven/riven/internal/auth"
-	"github.com/riven/riven/internal/models"
+	"github.com/hark/hark/internal/auth"
+	"github.com/hark/hark/internal/models"
 )
 
 // ErrNotFound is returned when a lookup misses.

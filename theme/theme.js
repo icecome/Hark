@@ -16,9 +16,9 @@
 ;(function () {
   "use strict"
 
-  var R = window.Riven
+  var R = window.Hark
   if (!R) {
-    console.error("[riven] contracts.js did not load; the theme is inactive")
+    console.error("[hark] contracts.js did not load; the theme is inactive")
     return
   }
 
@@ -47,7 +47,7 @@
         // console and hide the first, useful message.
         if (!failures[name]) {
           failures[name] = true
-          console.error("[riven] " + name + " pass failed:", err)
+          console.error("[hark] " + name + " pass failed:", err)
         }
       }
     }
@@ -67,17 +67,17 @@
     try {
       R.session.seedLoginMethod()
     } catch (err) {
-      console.error("[riven] could not seed the sign-in form:", err)
+      console.error("[hark] could not seed the sign-in form:", err)
     }
     try {
       R.session.repairSignedOutState()
     } catch (err) {
-      console.error("[riven] sign-out repair failed:", err)
+      console.error("[hark] sign-out repair failed:", err)
     }
     try {
       R.content.start()
     } catch (err) {
-      console.error("[riven] content module failed:", err)
+      console.error("[hark] content module failed:", err)
     }
 
     runPasses()

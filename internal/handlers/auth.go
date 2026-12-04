@@ -8,10 +8,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/riven/riven/internal/auth"
-	"github.com/riven/riven/internal/middleware"
-	"github.com/riven/riven/internal/models"
-	"github.com/riven/riven/internal/store"
+	"github.com/hark/hark/internal/auth"
+	"github.com/hark/hark/internal/middleware"
+	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/store"
 )
 
 // Auth serves the sign-in surface the client calls.

@@ -14,7 +14,7 @@ export interface Appearance {
   accent: AccentChoice
 }
 
-const STORAGE_KEY = "riven.appearance"
+const STORAGE_KEY = "hark.appearance"
 const DEFAULTS: Appearance = { theme: "system", font: "serif", size: "m", accent: { kind: "preset", index: 0 } }
 
 function load(): Appearance {

@@ -20,9 +20,9 @@ import { mkdirSync, readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 
 const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")
-const BIN = process.env.RIVEN_BIN || join(ROOT, "dist", "riven.exe")
-const PORT = Number(process.env.RIVEN_TEST_PORT || 8094)
-const FEED_PORT = Number(process.env.RIVEN_FEED_PORT || 4456)
+const BIN = process.env.HARK_BIN || join(ROOT, "dist", "hark.exe")
+const PORT = Number(process.env.HARK_TEST_PORT || 8094)
+const FEED_PORT = Number(process.env.HARK_FEED_PORT || 4456)
 const BASE = `http://127.0.0.1:${PORT}`
 
 let passed = 0
@@ -231,13 +231,13 @@ async function main() {
   const child = spawn(BIN, [], {
     env: {
       ...process.env,
-      RIVEN_ADDR: `:${PORT}`,
-      RIVEN_DATA_DIR: dataDir,
-      // No RIVEN_WEB_DIR and no RIVEN_APP_DIR: this run must pass on a checkout that never built
+      HARK_ADDR: `:${PORT}`,
+      HARK_DATA_DIR: dataDir,
+      // No HARK_WEB_DIR and no HARK_APP_DIR: this run must pass on a checkout that never built
       // a frontend. The server falls back to its explanatory page, which is what the shell check
       // asserts on.
-      RIVEN_THEME_DIR: join(ROOT, "theme"),
-      RIVEN_FETCH_INTERVAL_MINUTES: "120",
+      HARK_THEME_DIR: join(ROOT, "theme"),
+      HARK_FETCH_INTERVAL_MINUTES: "120",
     },
     stdio: ["ignore", "pipe", "pipe"],
   })
@@ -645,7 +645,7 @@ async function main() {
     // would otherwise produce.
     jar.clear()
     res = await http("/theme/tokens.css")
-    check("the theme tokens are served", res.status === 200 && res.text.includes("--rv-canvas"))
+    check("the theme tokens are served", res.status === 200 && res.text.includes("--hk-canvas"))
 
     // Every file the theme layer ships. The list is duplicated from the injection in router.go on
     // purpose: a file added there but not here would go unserved and unnoticed.

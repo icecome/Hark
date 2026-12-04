@@ -15,7 +15,7 @@
 ;(function () {
   "use strict"
 
-  var R = window.Riven
+  var R = window.Hark
   if (!R) return
 
   // ---------------------------------------------------------------- sign-in form
@@ -49,7 +49,7 @@
   // ---------------------------------------------------------------- sign-out cleanup
 
   var DB_NAME = "WA_SQLITE"
-  var GUARD_KEY = "__riven_signout_cleanup__"
+  var GUARD_KEY = "__hark_signout_cleanup__"
 
   function sessionIsEmpty() {
     return fetch("/better-auth/get-session", { cache: "no-store", credentials: "same-origin" })

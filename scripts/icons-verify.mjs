@@ -8,7 +8,7 @@
  * nothing else.
  *
  * Usage:
- *   node scripts/icons-verify.mjs --base http://127.0.0.1:5273 --email dev@riven.local --password '...'
+ *   node scripts/icons-verify.mjs --base http://127.0.0.1:5273 --email dev@hark.local --password '...'
  */
 import { spawn } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
@@ -21,7 +21,7 @@ const arg = (name, fallback) => {
 }
 
 const BASE = arg("--base", "http://127.0.0.1:5273")
-const EMAIL = arg("--email", "dev@riven.local")
+const EMAIL = arg("--email", "dev@hark.local")
 const PASSWORD = arg("--password", "")
 const OUT = resolve(arg("--out", ".iconwork/verify"))
 const PORT = 9334

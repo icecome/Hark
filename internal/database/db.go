@@ -11,7 +11,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"github.com/riven/riven/internal/models"
+	"github.com/hark/hark/internal/models"
 )
 
 // Open creates the data directory, opens the database file and runs the migrations.
@@ -28,7 +28,7 @@ func Open(dataDir string, debug bool) (*gorm.DB, error) {
 		return nil, fmt.Errorf("create data dir %s: %w", dataDir, err)
 	}
 
-	path := filepath.Join(dataDir, "riven.db")
+	path := filepath.Join(dataDir, "hark.db")
 	dsn := path + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)"
 
 	logLevel := logger.Warn

@@ -1,4 +1,4 @@
-# AGENTS.md — riven
+# AGENTS.md — hark
 
 > 自托管的 RSS 阅读器后端：Go 单二进制 + SQLite，为自建前端与兼容前端同时供数据。
 > 优先级：用户当前指令 > 本文件 > `docs/` 下的文档。
@@ -8,7 +8,7 @@
 
 | 层面 | 版本或取值 | 说明 |
 | --- | --- | --- |
-| Go | 1.26.0 | 模块路径 `github.com/riven/riven` |
+| Go | 1.26.0 | 模块路径 `github.com/hark/hark` |
 | HTTP 框架 | Gin 1.10.0 | 路由在 `internal/handlers/router.go` 单点装配 |
 | ORM | GORM 1.31.2 | `AutoMigrate` 于启动时建表 |
 | 数据库 | SQLite（`glebarez/sqlite`，纯 Go） | 无 CGO，可静态编译 |
@@ -18,16 +18,16 @@
 反直觉事实，先记住再动手：
 
 - 仓库根就是部署单元。`webapp/`、`theme/`、`cmd/`、`internal/` 平级，没有 `cloud/` 这一层。
-- 两套接口并存。`webapp/` 读 `/api/v1/*`；兼容前端读根级路径。两者共用同一批数据表。兼容前端的产物不在本仓库，只有设置 `RIVEN_WEB_DIR` 时才会被服务。
+- 两套接口并存。`webapp/` 读 `/api/v1/*`；兼容前端读根级路径。两者共用同一批数据表。兼容前端的产物不在本仓库，只有设置 `HARK_WEB_DIR` 时才会被服务。
 - `/sync/state` 与 `/sync/delta` **故意返回 404**。这是让渲染层退回全量刷新的机制，不要"修好"它。
-- 自建前端优先级高于渲染层：`RIVEN_APP_DIR/index.html` 存在时直接用它，`RIVEN_WEB_DIR` 只作回退。
+- 自建前端优先级高于渲染层：`HARK_APP_DIR/index.html` 存在时直接用它，`HARK_WEB_DIR` 只作回退。
 - `theme/` 只对兼容前端生效，对 `webapp/` 无影响。
 
 ## 2. 目录结构
 
 | 目录 | 用途 | 允许存放 | 禁止存放 |
 | --- | --- | --- | --- |
-| `cmd/riven/` | 入口、子命令、装配 | 参数解析与依赖装配 | 业务逻辑 |
+| `cmd/hark/` | 入口、子命令、装配 | 参数解析与依赖装配 | 业务逻辑 |
 | `internal/config/` | 环境变量读取与校验 | 默认值、校验 | 依赖其他 internal 包 |
 | `internal/database/` | 打开数据库、迁移、pragma | DSN 配置 | 业务查询 |
 | `internal/models/` | 表结构 | gorm tag、枚举常量 | HTTP 类型 |
@@ -42,7 +42,7 @@
 | `internal/icon/` | 从站点 HTML 解析图标地址 | `golang.org/x/net/html` | 数据库访问、调度 |
 | `internal/snowflake/` | 有序 ID 生成 | ID 生成 | 业务判断 |
 | `webapp/` | 自建前端源码 | 组件、hook、样式 | 构建产物（`dist/` 已忽略） |
-| （外部） | 兼容前端构建产物，由 `RIVEN_WEB_DIR` 指定 | 只读 | **手改**（重建即覆盖） |
+| （外部） | 兼容前端构建产物，由 `HARK_WEB_DIR` 指定 | 只读 | **手改**（重建即覆盖） |
 | `theme/` | 主题层 | 契约、模块、样式 | 引用自建前端的类名 |
 | `scripts/` | 构建与验收脚本 | Node 脚本 | 依赖本地绝对路径 |
 | `docs/` | 项目文档 | 见 `docs/README.md` | 未登记的游离文档 |
@@ -54,7 +54,7 @@
 
 ```bash
 # 后端
-go build -o dist/riven.exe ./cmd/riven    # 退出码 0，产物约 28 MB
+go build -o dist/hark.exe ./cmd/hark    # 退出码 0，产物约 28 MB
 go vet ./...                              # 无输出
 go test ./...                             # 5 个包，66 个测试函数，全部 ok
 
@@ -65,14 +65,14 @@ node scripts/verify.mjs                   # verified — 86 checks passed
 cd webapp && npm install && npm run build # tsc -b 后 vite build，产物 webapp/dist
 
 # 本地起实例
-RIVEN_ADDR=":8099" RIVEN_DATA_DIR="./.testdata/a" \
-RIVEN_APP_DIR="./webapp/dist" RIVEN_THEME_DIR="./theme" \
-./dist/riven.exe
+HARK_ADDR=":8099" HARK_DATA_DIR="./.testdata/a" \
+HARK_APP_DIR="./webapp/dist" HARK_THEME_DIR="./theme" \
+./dist/hark.exe
 
 # 子命令
-./dist/riven.exe stats
-./dist/riven.exe backfill-text --dry-run
-./dist/riven.exe backfill-ids --dry-run
+./dist/hark.exe stats
+./dist/hark.exe backfill-text --dry-run
+./dist/hark.exe backfill-ids --dry-run
 ```
 
 没有 lint 脚本，也没有前端测试脚本。不要把 `npm run build` 当成唯一验证：它只覆盖类型与打包。
@@ -101,7 +101,7 @@ cmd → handlers → middleware → auth → store → models → database
 | 一个接口 | 处理函数放 `internal/handlers/`，响应结构放 `dto.go` 或 `api_v1.go`，在 `router.go` 注册一行，更新 `docs/reference/routes.md` |
 | 一张表 | 结构体加到 `models.go` 的 `AllModels()`（按依赖位置插入），同步 `docs/architecture/data-model.md` |
 | 一种源格式 | `internal/feed/parse.go` 加嗅探分支与结构体，`parse_test.go` 加用例 |
-| 一个子命令 | `cmd/riven/subcommands.go` 的 `switch` 加分支，用 `flag.NewFlagSet`，同步 `docs/reference/cli.md` |
+| 一个子命令 | `cmd/hark/subcommands.go` 的 `switch` 加分支，用 `flag.NewFlagSet`，同步 `docs/reference/cli.md` |
 | 一个环境变量 | `internal/config/config.go` 的默认值常量、`Load`、`Validate` 三处都要有，同步 `docs/operations/configuration.md` |
 
 ## 5. 编码规范
@@ -113,7 +113,7 @@ cmd → handlers → middleware → auth → store → models → database
 | 处理函数 | 与端点语义一致的名词 | `Feeds`、`MarkRead` |
 | 响应字段（v1） | 小驼峰，完整拼写 | `publishedAt`、`feedTitle` |
 | 响应字段（兼容接口） | 保持渲染层期望写法，不统一 | `view`、`feeds` |
-| 环境变量 | 大写下划线 | `RIVEN_FETCH_INTERVAL_MINUTES` |
+| 环境变量 | 大写下划线 | `HARK_FETCH_INTERVAL_MINUTES` |
 | 错误包装 | `fmt.Errorf("上下文: %w", err)` | — |
 
 最少必要代码示例，新增接口时照此结构：
@@ -145,7 +145,7 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 **R3 `/sync/*` 保持 404。**
 依据：渲染层 404 时标记同步引擎不可用并退回全量刷新；返回空 delta 会让客户端信任游标，此后永远看不到新文章。
 
-**R4 `RIVEN_APP_DIR` 优先于 `RIVEN_WEB_DIR`。**
+**R4 `HARK_APP_DIR` 优先于 `HARK_WEB_DIR`。**
 依据：新前端回退路径靠环境变量切换，不改代码。修改探测顺序等于拆掉回退能力。
 
 **R5 数据库连接池保持 1。**
@@ -186,13 +186,13 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 
 | 坑 | 处置 |
 | --- | --- |
-| 渲染层 Service Worker 缓存 `get-session`，退出登录后仍然返回已登录 | 只在挂载外部渲染层产物时出现；用 `RIVEN_APP_DIR` 指回 `webapp/dist`，或在浏览器里清除该站点的 Service Worker |
+| 渲染层 Service Worker 缓存 `get-session`，退出登录后仍然返回已登录 | 只在挂载外部渲染层产物时出现；用 `HARK_APP_DIR` 指回 `webapp/dist`，或在浏览器里清除该站点的 Service Worker |
 | 渲染层产出 `/assets`、`/vendor`、`/locales` 多个子目录 | 用 `NoRoute` + 动态查找，不硬编码目录清单（硬编码曾导致白屏） |
 | 验收脚本断言前端产物内容，干净克隆必然失败 | 只断言本仓库拥有的东西：主题文件可达、页面路由返回 HTML。产物内容不在验收范围内 |
-| 旧数据带十六进制 ID，点开文章报 not found | `./riven backfill-ids --dry-run` 确认后执行，需先停服务 |
-| `description` 里存 HTML，列表显示字面标签 | `./riven backfill-text --dry-run` 确认后执行 |
+| 旧数据带十六进制 ID，点开文章报 not found | `./hark backfill-ids --dry-run` 确认后执行，需先停服务 |
+| `description` 里存 HTML，列表显示字面标签 | `./hark backfill-text --dry-run` 确认后执行 |
 | 开发服务器代理只覆盖固定前缀 | 新增根级接口路径时同步改 `webapp/vite.config.ts` 的 `server.proxy` |
-| 改了 `RIVEN_ADDR` 后 `-health` 探不通 | 探针从 `RIVEN_ADDR` 取端口，`:` 开头的地址会替换成回环地址 |
+| 改了 `HARK_ADDR` 后 `-health` 探不通 | 探针从 `HARK_ADDR` 取端口，`:` 开头的地址会替换成回环地址 |
 | Playwright 只装在 `repo/` 里 | `scripts/inspect.mjs` 通过 `PLAYWRIGHT_HOME` 默认指向 `repo/` |
 
 ## 9. 文档体系入口

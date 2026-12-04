@@ -1,6 +1,6 @@
 # 路由清单
 
-本文是 riven 注册的全部 HTTP 路由，从 `internal/handlers/router.go` 直接枚举。新增或删除路由时必须同步更新本文。
+本文是 hark 注册的全部 HTTP 路由，从 `internal/handlers/router.go` 直接枚举。新增或删除路由时必须同步更新本文。
 
 ## 覆盖范围与读者
 
@@ -15,7 +15,7 @@
 | 顺序 | 中间件 | 作用 |
 | --- | --- | --- |
 | 1 | 缓存控制 | 给所有响应加 `Cache-Control: no-store`、`Pragma: no-cache`、`Expires: 0` |
-| 2 | 会话解析 | 读 `riven_session` cookie，命中则把账号挂到 context；**不拒绝**请求 |
+| 2 | 会话解析 | 读 `hark_session` cookie，命中则把账号挂到 context；**不拒绝**请求 |
 
 缓存控制是必需的：渲染层有 Service Worker，缓存过的数据响应会长期留在客户端，退出登录后仍能读到旧数据。会话解析不拒绝请求，是为了让公开路径不必区分有无 cookie。
 
@@ -177,7 +177,7 @@
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/theme/*filepath` | 静态服务 `RIVEN_THEME_DIR` |
+| GET | `/theme/*filepath` | 静态服务 `HARK_THEME_DIR` |
 | GET | `/settings` | 双重语义，见下 |
 | 兜底 | 其余路径 | `NoRoute` |
 

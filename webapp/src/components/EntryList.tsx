@@ -217,7 +217,7 @@ const EntryRow = memo(function EntryRow({
 /**
  * Placeholder rows while the first page loads.
  *
- * The shape is the real row's, not an approximation: the same `--rs-row-h` minimum, the same three
+ * The shape is the real row's, not an approximation: the same `--hs-row-h` minimum, the same three
  * grid tracks (dot, mark, text) and the same 16px/auto/fill band rhythm inside the text column. The
  * previous version drew three bare lines at 46px per row, so a five-row skeleton was 262px tall and
  * the list grew to 560px the moment data arrived - the jump the skeleton exists to prevent.

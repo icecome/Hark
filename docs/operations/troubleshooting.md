@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | 进程是否在跑 | `docker compose ps` | `running` 且 `healthy` |
 | 服务是否可达 | `curl -sI http://<主机>:<端口>/health` | 200 |
-| 日志是否有错误 | `docker compose logs --tail=100 riven` | 无 `riven: ` 开头的失败信息 |
+| 日志是否有错误 | `docker compose logs --tail=100 hark` | 无 `hark: ` 开头的失败信息 |
 
 三项都正常再看具体类别。
 
@@ -22,13 +22,13 @@
 
 ### 2.1 容器启动后立刻退出
 
-判据：`docker compose ps` 显示 `exited`，日志里有 `riven: ` 开头的错误。
+判据：`docker compose ps` 显示 `exited`，日志里有 `hark: ` 开头的错误。
 
 | 日志关键字 | 原因 | 处置 |
 | --- | --- | --- |
-| `RIVEN_SESSION_DAYS must be at least 1` | 变量值非法 | 改成大于等于 1 的整数 |
-| `RIVEN_FETCH_INTERVAL_MINUTES must be at least 1` | 变量值非法 | 同上 |
-| `RIVEN_FETCH_CONCURRENCY must be 1..64` | 超出范围 | 改到 1 至 64 |
+| `HARK_SESSION_DAYS must be at least 1` | 变量值非法 | 改成大于等于 1 的整数 |
+| `HARK_FETCH_INTERVAL_MINUTES must be at least 1` | 变量值非法 | 同上 |
+| `HARK_FETCH_CONCURRENCY must be 1..64` | 超出范围 | 改到 1 至 64 |
 | `create data dir` | 数据目录不可写 | 检查卷挂载与目录属主 |
 | `open database` | 数据库文件损坏或权限不足 | 从备份恢复 |
 | `migrate:` | 表结构与代码不匹配 | 换回匹配的版本，或升级到新版本后重试 |
@@ -42,7 +42,7 @@ docker compose down
 lsof -i :8080        # 或 Windows: netstat -ano | findstr :8080
 ```
 
-改映射端口；改了之后 `-health` 探针依赖的 `RIVEN_ADDR` 也要对齐容器内端口。
+改映射端口；改了之后 `-health` 探针依赖的 `HARK_ADDR` 也要对齐容器内端口。
 
 ## 3. 登录与账号
 
@@ -52,8 +52,8 @@ lsof -i :8080        # 或 Windows: netstat -ano | findstr :8080
 
 | 可能原因 | 确认方式 | 处置 |
 | --- | --- | --- |
-| HTTPS 访问但 `RIVEN_SECURE_COOKIES=false` 或未开代理转发 | 看浏览器是否保存了 cookie | 按 [deploy-docker.md](deploy-docker.md#53-代理后的配置) 设置 |
-| 通过代理访问但未设置可信代理 | 应用日志里客户端 IP 全是代理地址 | 设置 `RIVEN_TRUSTED_PROXIES` |
+| HTTPS 访问但 `HARK_SECURE_COOKIES=false` 或未开代理转发 | 看浏览器是否保存了 cookie | 按 [deploy-docker.md](deploy-docker.md#53-代理后的配置) 设置 |
+| 通过代理访问但未设置可信代理 | 应用日志里客户端 IP 全是代理地址 | 设置 `HARK_TRUSTED_PROXIES` |
 
 ### 3.2 访问 `/setup` 提示没有令牌
 
@@ -76,16 +76,16 @@ lsof -i :8080        # 或 Windows: netstat -ano | findstr :8080
 
 判据：响应体是提示缺少前端构建产物的页面。
 
-原因：`RIVEN_APP_DIR` 与 `RIVEN_WEB_DIR` 都没有 `index.html`。镜像默认只带 `/app`，`/web` 只有在外部挂载时才有。
+原因：`HARK_APP_DIR` 与 `HARK_WEB_DIR` 都没有 `index.html`。镜像默认只带 `/app`，`/web` 只有在外部挂载时才有。
 
 ```bash
-docker compose exec riven ls /app/index.html
+docker compose exec hark ls /app/index.html
 ```
 
 | 结果 | 处置 |
 | --- | --- |
 | `/app` 缺失 | 重新构建镜像，确认 `webapp` 阶段的 `npm run build` 成功 |
-| `/app` 缺失但挂了 `/web` | 设置 `RIVEN_APP_DIR=""` 回退到外部渲染层产物 |
+| `/app` 缺失但挂了 `/web` | 设置 `HARK_APP_DIR=""` 回退到外部渲染层产物 |
 | 两者都缺 | 构建 `webapp/`；镜像本身不再打包第二个前端 |
 
 ### 4.2 界面空白，控制台无报错
@@ -105,10 +105,10 @@ docker compose exec riven ls /app/index.html
 
 判据：浏览器标签显示的是渲染层自带的品牌名，而不是本实例的名称。
 
-只会在挂载了外部渲染层产物（`RIVEN_WEB_DIR`）时出现。仓库不再提供改写该产物元数据的脚本，因此处置方式是把 `RIVEN_APP_DIR` 指回自建前端产物：
+只会在挂载了外部渲染层产物（`HARK_WEB_DIR`）时出现。仓库不再提供改写该产物元数据的脚本，因此处置方式是把 `HARK_APP_DIR` 指回自建前端产物：
 
 ```bash
-RIVEN_APP_DIR="./webapp/dist" ./dist/riven.exe
+HARK_APP_DIR="./webapp/dist" ./dist/hark.exe
 ```
 
 自建前端的标题写在 `webapp/index.html` 里，随源码一起维护。
@@ -119,7 +119,7 @@ RIVEN_APP_DIR="./webapp/dist" ./dist/riven.exe
 
 只会在挂载了外部渲染层产物时出现：它的 Service Worker 缓存了 `get-session` 响应，缓存活过 cookie。自建前端不注册 Service Worker，不存在这个问题。
 
-处置：改用自建前端（`RIVEN_APP_DIR` 指向 `webapp/dist`），或在浏览器里清除该站点的 Service Worker。
+处置：改用自建前端（`HARK_APP_DIR` 指向 `webapp/dist`），或在浏览器里清除该站点的 Service Worker。
 
 ### 4.5 `/settings` 在浏览器里返回 JSON
 
@@ -134,7 +134,7 @@ RIVEN_APP_DIR="./webapp/dist" ./dist/riven.exe
 判据：`/admin/feeds` 中全部源的 `fail_count` 同时上升，错误信息多为超时或连接被拒。
 
 ```bash
-docker compose exec riven /riven stats
+docker compose exec hark /hark stats
 ```
 
 | 检查 | 命令 | 判据 |
@@ -150,7 +150,7 @@ docker compose exec riven /riven stats
 | `400` / `403` | 目标站拒绝当前请求 | 确认源地址仍有效；部分站点需要特定 UA |
 | `404` | 源地址失效 | 找到新地址后重新订阅 |
 | `parse` / `unsupported` | 内容不是 RSS/Atom/JSON Feed | 确认地址指向的是源而不是网页 |
-| `timeout` | 超过 `RIVEN_FETCH_TIMEOUT_SECONDS` | 提高超时或确认站点响应速度 |
+| `timeout` | 超过 `HARK_FETCH_TIMEOUT_SECONDS` | 提高超时或确认站点响应速度 |
 
 ### 5.3 抓取成功但时间线没有新文章
 
@@ -171,10 +171,10 @@ docker compose exec riven /riven stats
 原因：条目的 ID 是十六进制，客户端只接受 13 至 19 位十进制雪花 ID。
 
 ```bash
-docker compose stop riven
-docker compose run --rm riven /riven backfill-ids --dry-run
-docker compose run --rm riven /riven backfill-ids
-docker compose start riven
+docker compose stop hark
+docker compose run --rm hark /hark backfill-ids --dry-run
+docker compose run --rm hark /hark backfill-ids
+docker compose start hark
 ```
 
 必须先跑试运行确认影响行数。命令在单个事务里改写主键与全部外键。
@@ -186,8 +186,8 @@ docker compose start riven
 原因：`description` 里存的是 HTML，而列表把 `description` 当 Markdown 渲染。
 
 ```bash
-docker compose exec riven /riven backfill-text --dry-run
-docker compose exec riven /riven backfill-text
+docker compose exec hark /hark backfill-text --dry-run
+docker compose exec hark /hark backfill-text
 ```
 
 ### 6.3 `database is locked`
@@ -212,7 +212,7 @@ docker compose exec riven /riven backfill-text
 | --- | --- | --- |
 | 主题文件可访问 | `curl -s http://<主机>:8080/theme/tokens.css \| head -3` | 有 CSS 内容 |
 | 页面是否引入主题 | `curl -s http://<主机>:8080/ \| grep '/theme/'` | 列出十个文件 |
-| `RIVEN_THEME_DIR` 是否为空 | 对比 compose 环境变量 | 不为空 |
+| `HARK_THEME_DIR` 是否为空 | 对比 compose 环境变量 | 不为空 |
 
 ### 7.2 主题部分生效
 
@@ -220,7 +220,7 @@ docker compose exec riven /riven backfill-text
 
 原因：DOM 契约失效，通常是渲染层结构变了。
 
-处置：浏览器控制台执行 `Riven.check()`，逐条看哪个契约解析失败或走了 fallback。修复方式见 [docs/architecture/theme.md](../architecture/theme.md#2-契约机制)。
+处置：浏览器控制台执行 `Hark.check()`，逐条看哪个契约解析失败或走了 fallback。修复方式见 [docs/architecture/theme.md](../architecture/theme.md#2-契约机制)。
 
 ### 7.3 自建前端样式与主题不一致
 
@@ -232,9 +232,9 @@ docker compose exec riven /riven backfill-text
 
 | 错误信息 | 来源 | 含义 | 处置 |
 | --- | --- | --- | --- |
-| `RIVEN_SESSION_DAYS must be at least 1, got N` | 启动校验 | 会话天数非法 | 改为大于等于 1 |
-| `RIVEN_FETCH_INTERVAL_MINUTES must be at least 1, got N` | 启动校验 | 抓取间隔非法 | 改为大于等于 1 |
-| `RIVEN_FETCH_CONCURRENCY must be 1..64, got N` | 启动校验 | 并发数越界 | 改到 1 至 64 |
+| `HARK_SESSION_DAYS must be at least 1, got N` | 启动校验 | 会话天数非法 | 改为大于等于 1 |
+| `HARK_FETCH_INTERVAL_MINUTES must be at least 1, got N` | 启动校验 | 抓取间隔非法 | 改为大于等于 1 |
+| `HARK_FETCH_CONCURRENCY must be 1..64, got N` | 启动校验 | 并发数越界 | 改到 1 至 64 |
 | `create data dir <路径>` | 启动 | 数据目录创建失败 | 检查挂载与权限 |
 | `open database <路径>` | 启动 | 数据库打开失败 | 检查文件权限与完整性 |
 | `migrate: ...` | 启动 | 表结构调整失败 | 版本不匹配或库损坏 |
@@ -248,8 +248,8 @@ docker compose exec riven /riven backfill-text
 
 ## 9. 拿不到结论时的取证顺序
 
-1. `docker compose ps` 与 `docker compose logs --tail=200 riven`。
+1. `docker compose ps` 与 `docker compose logs --tail=200 hark`。
 2. 浏览器开发者工具的 Network 面板，找状态码与响应体的第一字符。
-3. `docker compose exec riven /riven stats`，确认数据层是否正常。
-4. 若是界面问题，`Riven.check()` 与 `node scripts/inspect.mjs` 给出结构测量结果。
+3. `docker compose exec hark /hark stats`，确认数据层是否正常。
+4. 若是界面问题，`Hark.check()` 与 `node scripts/inspect.mjs` 给出结构测量结果。
 5. 以上都不足以定位时，用 `node scripts/verify.mjs` 跑一遍，确认是否属于集成回归。

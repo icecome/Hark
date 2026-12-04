@@ -1,6 +1,6 @@
 # 备份与恢复
 
-riven 的全部持久状态在 `RIVEN_DATA_DIR` 一个目录里。本文给出完整的备份、恢复与迁移主机流程。
+hark 的全部持久状态在 `HARK_DATA_DIR` 一个目录里。本文给出完整的备份、恢复与迁移主机流程。
 
 ## 覆盖范围与读者
 
@@ -12,10 +12,10 @@ riven 的全部持久状态在 `RIVEN_DATA_DIR` 一个目录里。本文给出�
 
 | 项目 | 说明 |
 | --- | --- |
-| 目录 | `RIVEN_DATA_DIR`，容器内为 `/data` |
-| 主文件 | `riven.db` |
-| 附属文件 | `riven.db-wal`、`riven.db-shm` |
-| 为什么不只拷主文件 | WAL 模式下未提交到主文件的写入在 `riven.db-wal` 里，只拷 `riven.db` 会丢最近数据 |
+| 目录 | `HARK_DATA_DIR`，容器内为 `/data` |
+| 主文件 | `hark.db` |
+| 附属文件 | `hark.db-wal`、`hark.db-shm` |
+| 为什么不只拷主文件 | WAL 模式下未提交到主文件的写入在 `hark.db-wal` 里，只拷 `hark.db` 会丢最近数据 |
 
 目录里可能还有本地运行产生的其它文件，同样属于这一备份单元，整体拷贝即可。
 
@@ -29,7 +29,7 @@ riven 的全部持久状态在 `RIVEN_DATA_DIR` 一个目录里。本文给出�
 | --- | --- | --- | --- |
 | 停服务后拷整个目录 | 有 | 强 | 推荐，个人与小组规模停机可接受 |
 | 在线拷整个目录 | 无 | 弱 | 只在无法停机时使用，事后用 `stats` 验证 |
-| 只拷 `riven.db` | 无 | 不一致 | 不使用 |
+| 只拷 `hark.db` | 无 | 不一致 | 不使用 |
 
 在线备份的实际成功率取决于写入频率。抓取调度每分钟扫描一次，写入并不密集，因此在线拷贝在多数时间点是可用的，但不构成保证。
 
@@ -39,9 +39,9 @@ riven 的全部持久状态在 `RIVEN_DATA_DIR` 一个目录里。本文给出�
 # 记录台账，便于事后核对
 docker compose ps
 
-docker compose stop riven
-docker cp riven:/data ./backup-$(date +%Y%m%d-%H%M%S)
-docker compose start riven
+docker compose stop hark
+docker cp hark:/data ./backup-$(date +%Y%m%d-%H%M%S)
+docker compose start hark
 ```
 
 不用 Docker 时：
@@ -54,7 +54,7 @@ cp -a ./data ./backup-$(date +%Y%m%d-%H%M%S)
 Windows 上用 PowerShell：
 
 ```powershell
-Stop-Process -Name riven -ErrorAction SilentlyContinue
+Stop-Process -Name hark -ErrorAction SilentlyContinue
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 Copy-Item -Recurse -Path .\data -Destination ".\backup-$stamp"
 ```
@@ -62,7 +62,7 @@ Copy-Item -Recurse -Path .\data -Destination ".\backup-$stamp"
 ## 4. 恢复
 
 ```bash
-docker compose stop riven
+docker compose stop hark
 
 # 保留当前数据以便回退
 mv ./data ./data-before-restore-$(date +%Y%m%d-%H%M%S)
@@ -70,7 +70,7 @@ mv ./data ./data-before-restore-$(date +%Y%m%d-%H%M%S)
 # 还原
 cp -a ./backup-20261203-101500 ./data
 
-docker compose start riven
+docker compose start hark
 ```
 
 | 项目 | 说明 |
@@ -83,15 +83,15 @@ docker compose start riven
 
 ```bash
 # 原主机
-docker compose stop riven
-tar czf riven-data.tar.gz -C ~/riven data
+docker compose stop hark
+tar czf hark-data.tar.gz -C ~/hark data
 
 # 传到新主机
-scp riven-data.tar.gz user@newhost:~/
+scp hark-data.tar.gz user@newhost:~/
 
 # 新主机
-cd ~/riven
-tar xzf ~/riven-data.tar.gz
+cd ~/hark
+tar xzf ~/hark-data.tar.gz
 docker compose up -d --build
 ```
 
@@ -102,7 +102,7 @@ docker compose up -d --build
 | 检查项 | 命令 | 通过判据 |
 | --- | --- | --- |
 | 进程健康 | `docker compose ps` | `running` 且 `healthy` |
-| 表行数正常 | `docker compose exec riven /riven stats` | 各表行数与备份前接近，且无 ID 格式告警 |
+| 表行数正常 | `docker compose exec hark /hark stats` | 各表行数与备份前接近，且无 ID 格式告警 |
 | 能登录 | 浏览器登录 | 登录成功，会话有效 |
 | 订阅还在 | 侧边栏 | 订阅列表与备份前一致 |
 | 已读状态还在 | 打开一篇文章 | 已读与收藏状态与备份前一致 |

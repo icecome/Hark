@@ -46,7 +46,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: (user: SessionUser) => void
           <span className="brand-mark" aria-hidden>
             <IconRss size={15} />
           </span>
-          <span className="brand-name">Riven</span>
+          <span className="brand-name">Hark</span>
         </div>
         <h1 className="signin-title">登录</h1>
         <p className="signin-desc">用一个账号读全部订阅。本实例不开放注册，账号由管理员开通。</p>

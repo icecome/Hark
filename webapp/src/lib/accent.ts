@@ -3,9 +3,9 @@
  *
  * The numbers here are the ones `scripts/verify-accent.mjs` checks; the script is the authority,
  * this module is the runtime copy. A preset is a whole set of roles, never a single hex — swapping
- * only `--rs-brand` would break contrast on surfaces the old value was tuned for.
+ * only `--hs-brand` would break contrast on surfaces the old value was tuned for.
  *
- * Storage is deliberately in `riven.appearance` (see useAppearance): accent changes how the screen
+ * Storage is deliberately in `hark.appearance` (see useAppearance): accent changes how the screen
  * is drawn, not what the account sees, and ErrorBoundary resets that one key.
  */
 
@@ -273,16 +273,16 @@ export function applyAccent(choice: AccentChoice, theme: ThemeKind): void {
   const t = theme === "dark" ? palette.dark : palette.light
   const root = document.documentElement
   const values: Record<string, string> = {
-    "--rs-accent": t.accent,
-    "--rs-accent-fill": t.fill,
-    "--rs-accent-fill-hover": t.fillHover,
-    "--rs-accent-fill-press": t.fillPress,
-    "--rs-on-brand": t.onBrand,
-    "--rs-accent-container": t.container,
-    "--rs-on-brand-container": t.onContainer,
-    "--rs-accent-swatch": t.swatch,
-    "--rs-brand-soft": t.soft,
-    "--rs-brand-ring": t.ring,
+    "--hs-accent": t.accent,
+    "--hs-accent-fill": t.fill,
+    "--hs-accent-fill-hover": t.fillHover,
+    "--hs-accent-fill-press": t.fillPress,
+    "--hs-on-brand": t.onBrand,
+    "--hs-accent-container": t.container,
+    "--hs-on-brand-container": t.onContainer,
+    "--hs-accent-swatch": t.swatch,
+    "--hs-brand-soft": t.soft,
+    "--hs-brand-ring": t.ring,
   }
   for (const [name, value] of Object.entries(values)) root.style.setProperty(name, value)
 }

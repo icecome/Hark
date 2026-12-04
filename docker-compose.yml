@@ -1,29 +1,29 @@
 services:
-  riven:
+  hark:
     build: .
-    image: riven:latest
-    container_name: riven
+    image: hark:latest
+    container_name: hark
     ports:
       - "8080:8080"
     volumes:
       # One directory holds everything: copy it to back up, restore it to move hosts.
       - ./data:/data
     environment:
-      # On first start the setup token is printed to the log: docker compose logs riven
-      RIVEN_FETCH_INTERVAL_MINUTES: "120"
-      RIVEN_SESSION_DAYS: "30"
+      # On first start the setup token is printed to the log: docker compose logs hark
+      HARK_FETCH_INTERVAL_MINUTES: "120"
+      HARK_SESSION_DAYS: "30"
       # Set to "true" once served over HTTPS, so the session cookie gets the Secure flag.
-      RIVEN_SECURE_COOKIES: "false"
+      HARK_SECURE_COOKIES: "false"
       # Behind Caddy/nginx, list the proxy address so client IPs survive the hop.
-      RIVEN_TRUSTED_PROXIES: ""
+      HARK_TRUSTED_PROXIES: ""
       # Used to expand rsshub:// subscriptions. Point it at your own instance to skip the public
       # one's rate limits.
-      RIVEN_RSSHUB: "https://rsshub.app"
+      HARK_RSSHUB: "https://rsshub.app"
     restart: unless-stopped
     healthcheck:
       # The binary probes itself; distroless has no curl. It does not touch the database, so a
       # slow migration cannot turn into a restart loop.
-      test: ["CMD", "/riven", "-health"]
+      test: ["CMD", "/hark", "-health"]
       interval: 30s
       timeout: 5s
       retries: 3

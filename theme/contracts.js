@@ -15,7 +15,7 @@
 ;(function () {
   "use strict"
 
-  var R = (window.Riven = window.Riven || {})
+  var R = (window.Hark = window.Hark || {})
 
   /** Contract version. Bumped when an entry's meaning changes, not when one is added. */
   R.CONTRACT_VERSION = 3
@@ -25,9 +25,9 @@
    *
    * `rv` rather than a longer prefix because these names appear in CSS selectors on every rule.
    */
-  R.PREFIX = "rv"
+  R.PREFIX = "hk"
 
-  /** The attribute name for a marker, e.g. attr("col") === "data-rv-col". */
+  /** The attribute name for a marker, e.g. attr("col") === "data-hk-col". */
   R.attr = function (name) {
     return "data-" + R.PREFIX + "-" + name
   }
@@ -425,7 +425,7 @@
   /**
    * Reports which contracts resolve on the current page.
    *
-   * Run from the console as `Riven.check()` after a renderer upgrade: a contract that returns null
+   * Run from the console as `Hark.check()` after a renderer upgrade: a contract that returns null
    * names the structure that moved, which is far more useful than a theme that silently stops
    * applying.
    */

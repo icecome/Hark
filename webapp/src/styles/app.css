@@ -1,5 +1,5 @@
 /*
- * Riven — application styles.
+ * Hark — application styles.
  *
  * One stylesheet, organised the way the interface is: shell, rail, list, reader, controls, overlays.
  * Every value comes from tokens.css; nothing here invents a colour or a radius.
@@ -32,11 +32,11 @@ html {
 
 body {
   margin: 0;
-  background-color: var(--rs-surface-2);
-  color: var(--rs-ink-1);
-  font-family: var(--rs-font-ui);
-  font-size: var(--rs-text-15);
-  line-height: var(--rs-leading-normal);
+  background-color: var(--hs-surface-2);
+  color: var(--hs-ink-1);
+  font-family: var(--hs-font-ui);
+  font-size: var(--hs-text-15);
+  line-height: var(--hs-leading-normal);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -77,7 +77,7 @@ svg {
 
 
 a {
-  color: var(--rs-brand);
+  color: var(--hs-brand);
   text-decoration: none;
 }
 
@@ -86,15 +86,15 @@ a:hover {
 }
 
 ::selection {
-  background: var(--rs-brand-container);
+  background: var(--hs-brand-container);
 }
 
 /* Focus is an accessibility affordance, not an emphasis: it keeps the accent hue but reads through
- * --rs-focus, so it can be tuned for contrast independently of a link's ink. */
+ * --hs-focus, so it can be tuned for contrast independently of a link's ink. */
 :focus-visible {
-  outline: 2px solid var(--rs-focus);
+  outline: 2px solid var(--hs-focus);
   outline-offset: 2px;
-  border-radius: var(--rs-radius-sm);
+  border-radius: var(--hs-radius-sm);
 }
 
 /* ---------------------------------------------------------------- scroll areas
@@ -134,17 +134,17 @@ a:hover {
   right: 2px;
   bottom: 4px;
   width: 10px;
-  border-radius: var(--rs-radius-pill);
+  border-radius: var(--hs-radius-pill);
 }
 
 .scroll-thumb {
   position: absolute;
   inset: 0 3px auto 3px;
   height: 40px;
-  border-radius: var(--rs-radius-pill);
-  background-color: var(--rs-line-strong);
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-line-strong);
   opacity: 0;
-  transition: opacity var(--rs-dur-2) var(--rs-ease-enter);
+  transition: opacity var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 .scroll-thumb[data-visible="false"] {
@@ -159,7 +159,7 @@ a:hover {
 
 .scroll-area:hover .scroll-thumb:hover {
   opacity: 1;
-  background-color: var(--rs-ink-4);
+  background-color: var(--hs-ink-4);
 }
 
 /* While dragging the thumb the pointer must not select the article text it passes over. */
@@ -176,14 +176,14 @@ body.is-scroll-dragging {
 .app {
   display: grid;
   grid-template-columns:
-    var(--rs-sidebar-w) auto
-    var(--rs-list-w) auto
+    var(--hs-sidebar-w) auto
+    var(--hs-list-w) auto
     minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   height: 100%;
   max-height: 100%;
   overflow: hidden;
-  background-color: var(--rs-ground);
+  background-color: var(--hs-ground);
 }
 
 /* Each column is its own surface. Apple separates panes with a hairline and a tone step, not with
@@ -199,11 +199,11 @@ body.is-scroll-dragging {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background-color: var(--rs-surface);
+  background-color: var(--hs-surface);
 }
 
 /* The rail is glass over the ground. The saturate/blur pair is Apple's material recipe, expressed
- * as `--rs-rail-filter` because the right saturation is not the same in both schemes: on a light
+ * as `--hs-rail-filter` because the right saturation is not the same in both schemes: on a light
  * ground the rail reads neutral, on a near-black one the same value turns its fill's few units of
  * blue into a visible cast. The rail's own fill is mostly opaque, so it tints whatever passes
  * beneath without letting a headline show through a 13px label.
@@ -212,7 +212,7 @@ body.is-scroll-dragging {
  * a scrim, so there is nothing behind it to blur and the filter would only cost a composite. */
 .rail {
   /* 不透明 surface-2：半透明底叠什么无法预知，13px 文字对比度算不出来（规范 §2.1 / E1） */
-  background-color: var(--rs-surface-2);
+  background-color: var(--hs-surface-2);
 }
 
 /* ---------------------------------------------------------------- column dividers
@@ -247,15 +247,15 @@ body.is-scroll-dragging {
   width: 2px;
   height: 100%;
   background-color: transparent;
-  transition: background-color var(--rs-dur-1) var(--rs-ease-enter);
+  transition: background-color var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .pane {
-  border-left: 1px solid var(--rs-line);
+  border-left: 1px solid var(--hs-line);
 }
 
 .reader {
-  border-left: 1px solid var(--rs-line);
+  border-left: 1px solid var(--hs-line);
 }
 
 .col-divider[data-column="sidebar"] .col-divider-line {
@@ -265,7 +265,7 @@ body.is-scroll-dragging {
 .col-divider:hover .col-divider-line,
 .col-divider:focus-visible .col-divider-line {
   /* 宽度恒定 2px（绝对定位不占位），只变背景色 → 相邻列零像素位移 */
-  background-color: var(--rs-brand);
+  background-color: var(--hs-brand);
 }
 
 /* While dragging, the pointer must not turn into a text caret over the columns it passes. */
@@ -289,9 +289,9 @@ body.is-resizing * {
 .rail-head {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
-  height: var(--rs-rail-head-h);
-  padding: 0 var(--rs-rail-gutter);
+  gap: var(--hs-space-2);
+  height: var(--hs-rail-head-h);
+  padding: 0 var(--hs-rail-gutter);
   flex-shrink: 0;
 }
 
@@ -318,7 +318,7 @@ body.is-resizing * {
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
+  gap: var(--hs-space-2);
   min-width: 0;
   flex: 1;
 }
@@ -331,21 +331,21 @@ body.is-resizing * {
   place-items: center;
   width: 27px;
   height: 27px;
-  border-radius: var(--rs-radius-md);
-  background-color: var(--rs-brand-fill);
-  color: var(--rs-on-brand);
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-brand-fill);
+  color: var(--hs-on-brand);
   flex-shrink: 0;
-  box-shadow: var(--rs-shadow-1);
+  box-shadow: var(--hs-shadow-1);
 }
 
 /* The wordmark is set in the reading face, not the interface face.
  *
- * This is the one place in the shell where a serif belongs: it says "Riven is something you read"
+ * This is the one place in the shell where a serif belongs: it says "Hark is something you read"
  * before anything has been opened, and it separates the product's name from the labels underneath
  * it without spending a second weight or a second colour. 16px at -0.008em: a serif at 14px with
  * the interface's -0.014em closes the counters of the R and the e. */
 .brand-name {
-  font-family: var(--rs-font-read);
+  font-family: var(--hs-font-read);
   font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.008em;
@@ -361,7 +361,7 @@ body.is-resizing * {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  margin: 0 var(--rs-rail-gutter) var(--rs-space-3);
+  margin: 0 var(--hs-rail-gutter) var(--hs-space-3);
 }
 
 .rail-search-icon {
@@ -372,7 +372,7 @@ body.is-resizing * {
   left: -1.4px;
   display: grid;
   place-items: center;
-  color: var(--rs-ink-4);
+  color: var(--hs-ink-4);
   pointer-events: none;
 }
 
@@ -384,27 +384,27 @@ body.is-resizing * {
  * the start and is transparent, so focus does not move the text by a pixel when it paints. */
 .rail-search input {
   width: 100%;
-  height: var(--rs-control-h);
+  height: var(--hs-control-h);
   padding: 0 24px 0 28px;
   border: 1px solid transparent;
-  border-radius: var(--rs-radius-sm);
-  background-color: var(--rs-surface-3);
-  font-size: var(--rs-text-12);
+  border-radius: var(--hs-radius-sm);
+  background-color: var(--hs-surface-3);
+  font-size: var(--hs-text-12);
   outline: none;
   transition:
-    border-color var(--rs-dur-1) var(--rs-ease-enter),
-    background-color var(--rs-dur-1) var(--rs-ease-enter),
-    box-shadow var(--rs-dur-1) var(--rs-ease-enter);
+    border-color var(--hs-dur-1) var(--hs-ease-enter),
+    background-color var(--hs-dur-1) var(--hs-ease-enter),
+    box-shadow var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .rail-search input::placeholder {
-  color: var(--rs-ink-4);
+  color: var(--hs-ink-4);
 }
 
 .rail-search input:focus {
-  background-color: var(--rs-surface);
-  border-color: var(--rs-brand);
-  outline: 2px solid var(--rs-brand);
+  background-color: var(--hs-surface);
+  border-color: var(--hs-brand);
+  outline: 2px solid var(--hs-brand);
   outline-offset: 0;
 }
 
@@ -422,10 +422,10 @@ body.is-resizing * {
   right: -1px;
   display: grid;
   place-items: center;
-  width: var(--rs-control-h-md);
-  height: var(--rs-control-h-md);
-  border-radius: var(--rs-radius-pill);
-  color: var(--rs-ink-4);
+  width: var(--hs-control-h-md);
+  height: var(--hs-control-h-md);
+  border-radius: var(--hs-radius-pill);
+  color: var(--hs-ink-4);
 }
 
 .rail-search-clear::after {
@@ -442,11 +442,11 @@ body.is-resizing * {
 
 .rail-search-clear:hover {
   background-color: transparent;
-  color: var(--rs-ink-1);
+  color: var(--hs-ink-1);
 }
 
 .rail-search-clear:hover::after {
-  background-color: var(--rs-row-selected);
+  background-color: var(--hs-row-selected);
 }
 
 /* The view row: icon-only glyphs on one line, flat on the rail.
@@ -480,10 +480,10 @@ body.is-resizing * {
   /* Equal tracks, equal gaps. `minmax(0, 1fr)` rather than `1fr` so a caption can never inflate a
    * track past the rail; the tracks are then identical and the glyphs are centred in them, so the
    * spacing between neighbours is uniform by construction. */
-  margin: 0 var(--rs-rail-gutter) var(--rs-space-3);
+  margin: 0 var(--hs-rail-gutter) var(--hs-space-3);
 }
 
-/* The row already spans `--rs-rail-gutter` to its opposite edge, so the first track begins on the
+/* The row already spans `--hs-rail-gutter` to its opposite edge, so the first track begins on the
  * gutter and the last track ends on it. No per-cell pull-out: an earlier `margin-left: -8px` on the
  * first cell moved the axis 8px PAST the gutter, which is the 22px reading this replaces.
  *
@@ -507,11 +507,11 @@ body.is-resizing * {
   width: auto;
   min-width: 0;
   height: 32px;
-  border-radius: var(--rs-radius-sm);
-  color: var(--rs-ink-3);
+  border-radius: var(--hs-radius-sm);
+  color: var(--hs-ink-3);
   transition:
-    color var(--rs-dur-1) var(--rs-ease-enter),
-    background-color var(--rs-dur-1) var(--rs-ease-enter);
+    color var(--hs-dur-1) var(--hs-ease-enter),
+    background-color var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 /* A 32px cell is a 32px hit area, and these are the row's primary controls. The pseudo-element
@@ -524,12 +524,12 @@ body.is-resizing * {
 }
 
 .view-btn:hover {
-  background-color: var(--rs-row-hover);
-  color: var(--rs-ink-1);
+  background-color: var(--hs-row-hover);
+  color: var(--hs-ink-1);
 }
 
 .view-btn[aria-pressed="true"] {
-  color: var(--rs-brand);
+  color: var(--hs-brand);
 }
 
 /* The optical inset is a property of the Material Symbols path, not of the icon size, so the same
@@ -574,7 +574,7 @@ body.is-resizing * {
  * left edge as the search field and the brand tile - while its hit area and rounded corner still
  * reach 8px further out, which is what stops the hover plate from hugging its own text. */
 .rail-body .scroll-view {
-  padding: 0 calc(var(--rs-rail-gutter) - var(--rs-plate-pad)) var(--rs-space-4);
+  padding: 0 calc(var(--hs-rail-gutter) - var(--hs-plate-pad)) var(--hs-space-4);
 }
 
 /* A feed's own icon. Fixed box so a 16px favicon and a 512px logo occupy the same slot. */
@@ -583,23 +583,23 @@ body.is-resizing * {
 .feed-mark {
   display: grid;
   place-items: center;
-  width: var(--rs-rail-slot);
-  height: var(--rs-rail-slot);
-  border-radius: var(--rs-radius-xs);
+  width: var(--hs-rail-slot);
+  height: var(--hs-rail-slot);
+  border-radius: var(--hs-radius-xs);
   object-fit: cover;
   flex-shrink: 0;
-  background-color: var(--rs-surface-3);
+  background-color: var(--hs-surface-3);
 }
 
 .feed-mark-text {
   font-size: 9px;
   font-weight: 650;
-  color: var(--rs-ink-3);
+  color: var(--hs-ink-3);
   text-transform: uppercase;
 }
 
 .nav-group + .nav-group {
-  margin-top: var(--rs-space-3);
+  margin-top: var(--hs-space-3);
 }
 
 /* A group label is a caption, not a heading: 11px, 600, +0.06em tracking, upper case. MD3 calls
@@ -611,22 +611,22 @@ body.is-resizing * {
 .nav-label {
   display: flex;
   align-items: center;
-  gap: var(--rs-rail-icon-gap);
+  gap: var(--hs-rail-icon-gap);
   /* 28px tall with no extra bottom padding, so the caption's baseline sits the same 28px band as a
    * row and the group below it starts on the 4px grid instead of on a 31px sum. */
   min-height: 28px;
   /* A caption has no glyph, so it skips both the slot and the gap and starts where the row labels
-   * start: 12 + 8 + 16 = 36px. `--rs-rail-text` is 44 because a row label also pays the 8px gap
+   * start: 12 + 8 + 16 = 36px. `--hs-rail-text` is 44 because a row label also pays the 8px gap
    * after its icon; using it here put the caption 8px right of every name below it.
    *
    * The four sides are written out because the rail body's own 4px of scroll padding sits outside
    * this box: a `0 ... 0 ...` shorthand left the caption at 40 instead of 36. */
-  padding: 4px var(--rs-plate-pad) 0 calc(var(--rs-rail-text) - var(--rs-rail-icon-gap) - 4px);
-  font-size: var(--rs-text-11);
+  padding: 4px var(--hs-plate-pad) 0 calc(var(--hs-rail-text) - var(--hs-rail-icon-gap) - 4px);
+  font-size: var(--hs-text-11);
   font-weight: 600;
-  letter-spacing: var(--rs-tracking-caps);
+  letter-spacing: var(--hs-tracking-caps);
   text-transform: uppercase;
-  color: var(--rs-ink-4);
+  color: var(--hs-ink-4);
 }
 
 /* The grouping label's add button sits on the same right edge as a row's unread count: the label's
@@ -634,16 +634,16 @@ body.is-resizing * {
 .nav-label button {
   display: grid;
   place-items: center;
-  width: var(--rs-rail-slot);
-  height: var(--rs-rail-slot);
+  width: var(--hs-rail-slot);
+  height: var(--hs-rail-slot);
   margin-left: auto;
-  border-radius: var(--rs-radius-xs);
-  color: var(--rs-ink-4);
+  border-radius: var(--hs-radius-xs);
+  color: var(--hs-ink-4);
   opacity: 0;
   transition:
-    opacity var(--rs-dur-1) var(--rs-ease-enter),
-    background-color var(--rs-dur-1) var(--rs-ease-enter),
-    color var(--rs-dur-1) var(--rs-ease-enter);
+    opacity var(--hs-dur-1) var(--hs-ease-enter),
+    background-color var(--hs-dur-1) var(--hs-ease-enter),
+    color var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .nav-group:hover .nav-label button {
@@ -661,7 +661,7 @@ body.is-resizing * {
 }
 
 .nav-label button:hover {
-  color: var(--rs-ink-1);
+  color: var(--hs-ink-1);
 }
 
 /* 28px rows, 13px label, 400 weight.
@@ -681,23 +681,23 @@ body.is-resizing * {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--rs-rail-icon-gap);
+  gap: var(--hs-rail-icon-gap);
   width: 100%;
   height: 28px;
-  padding: 0 var(--rs-plate-pad);
-  border-radius: var(--rs-radius-sm);
-  font-size: var(--rs-text-13);
+  padding: 0 var(--hs-plate-pad);
+  border-radius: var(--hs-radius-sm);
+  font-size: var(--hs-text-13);
   font-weight: 400;
-  color: var(--rs-ink-2);
+  color: var(--hs-ink-2);
   text-align: left;
   transition:
-    background-color var(--rs-dur-1) var(--rs-ease-enter),
-    color var(--rs-dur-1) var(--rs-ease-enter);
+    background-color var(--hs-dur-1) var(--hs-ease-enter),
+    color var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .nav-item:hover {
-  background-color: var(--rs-row-hover);
-  color: var(--rs-ink-1);
+  background-color: var(--hs-row-hover);
+  color: var(--hs-ink-1);
 }
 
 /* One selection vocabulary for the whole window: a neutral fill and a 100-weight step, with the
@@ -711,8 +711,8 @@ body.is-resizing * {
  * The accent is still spent, but only where it means one thing: focus rings, the unread dot, a
  * filled primary button, and the five view glyphs. */
 .nav-item[aria-current="true"] {
-  background-color: var(--rs-row-selected);
-  color: var(--rs-ink-1);
+  background-color: var(--hs-row-selected);
+  color: var(--hs-ink-1);
   font-weight: 500;
 }
 
@@ -727,15 +727,15 @@ body.is-resizing * {
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: var(--rs-radius-sm);
-  color: var(--rs-ink-3);
+  border-radius: var(--hs-radius-sm);
+  color: var(--hs-ink-3);
 }
 .row-more::before {
   content: "";
   position: absolute;
   inset: -10px; /* 24 + 20 = 44 热区 */
 }
-.row-more:hover { background-color: var(--rs-row-hover); color: var(--rs-ink-1); }
+.row-more:hover { background-color: var(--hs-row-hover); color: var(--hs-ink-1); }
 /* nav-row 是定位上下文：更多按钮与 nav-item 是兄弟，避免 button 嵌套 button（非法 HTML）。 */
 .nav-row { position: relative; }
 @media (pointer: coarse) {
@@ -749,10 +749,10 @@ body.is-resizing * {
 .nav-item .nav-icon {
   display: grid;
   place-items: center;
-  width: var(--rs-rail-slot);
-  height: var(--rs-rail-slot);
+  width: var(--hs-rail-slot);
+  height: var(--hs-rail-slot);
   flex-shrink: 0;
-  color: var(--rs-ink-3);
+  color: var(--hs-ink-3);
 }
 
 /* Glyphs are pulled left inside their slot by the amount their own path is inset.
@@ -780,7 +780,7 @@ body.is-resizing * {
 }
 
 .nav-item[aria-current="true"] .nav-icon {
-  color: var(--rs-ink-2);
+  color: var(--hs-ink-2);
 }
 
 /* The label takes the rest of the row. `text-indent` mirrors the icon slot on a row that has no
@@ -802,16 +802,16 @@ body.is-resizing * {
 .nav-count {
   flex-shrink: 0;
   min-width: 24px;
-  font-size: var(--rs-text-11);
+  font-size: var(--hs-text-11);
   font-variant-numeric: tabular-nums;
   text-align: right;
-  color: var(--rs-ink-4);
+  color: var(--hs-ink-4);
 }
 
 /* Counts stay secondary on a selected row, but inherit the row's ink instead of dropping to the
  * grey ramp: a grey number on a grey plate reads as disabled. */
 .nav-item[aria-current="true"] .nav-count {
-  color: var(--rs-ink-3);
+  color: var(--hs-ink-3);
 }
 
 /* 抓取失败：14px 三角字形（规范 §5.5 / 裁决 8）。
@@ -823,7 +823,7 @@ body.is-resizing * {
   display: grid;
   place-items: center;
   line-height: 0;
-  color: var(--rs-warning);
+  color: var(--hs-warning);
 }
 
 /* A state a feed carries beyond its name: private, or kept out of the timeline. Drawn as a glyph
@@ -832,7 +832,7 @@ body.is-resizing * {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  color: var(--rs-ink-4);
+  color: var(--hs-ink-4);
 }
 
 /* A folder row is two controls side by side: the caret folds, the label selects. */
@@ -840,16 +840,16 @@ body.is-resizing * {
   display: flex;
   align-items: center;
   height: 28px;
-  border-radius: var(--rs-radius-sm);
-  transition: background-color var(--rs-dur-1) var(--rs-ease-enter);
+  border-radius: var(--hs-radius-sm);
+  transition: background-color var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .nav-row:hover {
-  background-color: var(--rs-row-hover);
+  background-color: var(--hs-row-hover);
 }
 
 .nav-row[aria-current="true"] {
-  background-color: var(--rs-row-selected);
+  background-color: var(--hs-row-selected);
 }
 
 /* The caret owns the icon slot and is pushed in by the plate padding, so a folder's caret and a
@@ -861,13 +861,13 @@ body.is-resizing * {
 .nav-caret-btn {
   display: grid;
   place-items: center;
-  width: var(--rs-rail-slot);
-  height: var(--rs-rail-slot);
-  margin-left: var(--rs-plate-pad);
+  width: var(--hs-rail-slot);
+  height: var(--hs-rail-slot);
+  margin-left: var(--hs-plate-pad);
   flex-shrink: 0;
-  border-radius: var(--rs-radius-xs);
-  color: var(--rs-ink-4);
-  transition: color var(--rs-dur-1) var(--rs-ease-enter);
+  border-radius: var(--hs-radius-xs);
+  color: var(--hs-ink-4);
+  transition: color var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 /* The caret's ink is inset further than a star's.
@@ -889,13 +889,13 @@ body.is-resizing * {
  * both states: an open caret is the same width as a closed one turned 90 degrees. */
 
 .nav-caret-btn:hover {
-  color: var(--rs-ink-1);
+  color: var(--hs-ink-1);
 }
 
 /* The caret turns 90 degrees on expand, over the same 180ms as a menu opening: a disclosure is a
  * state change of the row, not a transition between screens. */
 .nav-caret-btn svg {
-  transition: transform var(--rs-dur-2) var(--rs-ease-enter);
+  transition: transform var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 .nav-caret-btn[data-open="true"] svg {
@@ -904,40 +904,40 @@ body.is-resizing * {
 
 /* No left padding: the caret already occupies the slot and its margin is the plate padding, so
  * the folder name starts on the text axis - the same x as a nav item's label - without a second
- * number to keep in sync. The 8px gap is the row gap, so `--rs-rail-text` stays true for both. */
+ * number to keep in sync. The 8px gap is the row gap, so `--hs-rail-text` stays true for both. */
 .nav-row-label {
   display: flex;
   align-items: center;
-  gap: var(--rs-rail-icon-gap);
+  gap: var(--hs-rail-icon-gap);
   flex: 1;
   min-width: 0;
   height: 100%;
-  margin-left: var(--rs-rail-icon-gap);
-  padding-right: var(--rs-plate-pad);
-  font-size: var(--rs-text-13);
-  color: var(--rs-ink-2);
+  margin-left: var(--hs-rail-icon-gap);
+  padding-right: var(--hs-plate-pad);
+  font-size: var(--hs-text-13);
+  color: var(--hs-ink-2);
   text-align: left;
 }
 
 .nav-row:hover .nav-row-label {
-  color: var(--rs-ink-1);
+  color: var(--hs-ink-1);
 }
 
 .nav-row[aria-current="true"] .nav-row-label {
-  color: var(--rs-ink-1);
+  color: var(--hs-ink-1);
   font-weight: 500;
 }
 
 /* A child row indents by exactly one icon slot past its parent: the feed mark lands directly under
  * the folder's caret, and the label one step past the folder's label. 8 + 16 + 8 = 32px. */
 .nav-item.is-child {
-  padding-left: calc(var(--rs-plate-pad) + var(--rs-rail-slot) + var(--rs-rail-icon-gap));
+  padding-left: calc(var(--hs-plate-pad) + var(--hs-rail-slot) + var(--hs-rail-icon-gap));
 }
 
 /* A site group nested inside a folder takes the child text axis: its caret sits where a child's
  * mark would, so the nesting reads as the same 24px step as a feed under a folder. */
 .nav-row.is-child {
-  padding-left: var(--rs-rail-text);
+  padding-left: var(--hs-rail-text);
 }
 
 /* The account strip has no rule above it. The rail already ends in glass over the ground, so the
@@ -945,22 +945,22 @@ body.is-resizing * {
  * line into a window that had three too many. */
 .rail-foot {
   flex-shrink: 0;
-  padding: 0 calc(var(--rs-rail-gutter) - var(--rs-plate-pad)) var(--rs-space-2);
+  padding: 0 calc(var(--hs-rail-gutter) - var(--hs-plate-pad)) var(--hs-space-2);
 }
 
 .account {
   display: flex;
   align-items: center;
-  gap: var(--rs-rail-icon-gap);
+  gap: var(--hs-rail-icon-gap);
   width: 100%;
-  padding: 6px var(--rs-plate-pad);
-  border-radius: var(--rs-radius-sm);
+  padding: 6px var(--hs-plate-pad);
+  border-radius: var(--hs-radius-sm);
   text-align: left;
-  transition: background-color var(--rs-dur-1) var(--rs-ease-enter);
+  transition: background-color var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .account:hover {
-  background-color: var(--rs-row-hover);
+  background-color: var(--hs-row-hover);
 }
 
 .avatar {
@@ -969,17 +969,17 @@ body.is-resizing * {
   width: 24px;
   height: 24px;
   flex-shrink: 0;
-  border-radius: var(--rs-radius-pill);
-  background-color: var(--rs-brand-container);
-  color: var(--rs-on-brand-container);
-  font-size: var(--rs-text-11);
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-brand-container);
+  color: var(--hs-on-brand-container);
+  font-size: var(--hs-text-11);
   font-weight: 600;
 }
 
 .account-name {
   min-width: 0;
   flex: 1;
-  font-size: var(--rs-text-12);
+  font-size: var(--hs-text-12);
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -988,7 +988,7 @@ body.is-resizing * {
 
 .account > svg {
   flex-shrink: 0;
-  color: var(--rs-ink-4);
+  color: var(--hs-ink-4);
 }
 
 /* ---------------------------------------------------------------- pane head */
@@ -1006,12 +1006,12 @@ body.is-resizing * {
   position: relative;
   z-index: 2;
   flex-shrink: 0;
-  padding: 6px var(--rs-space-3);
-  background-color: var(--rs-surface);
+  padding: 6px var(--hs-space-3);
+  background-color: var(--hs-surface);
   border-bottom: 1px solid transparent;
   transition:
-    box-shadow var(--rs-dur-2) var(--rs-ease-enter),
-    border-color var(--rs-dur-2) var(--rs-ease-enter);
+    box-shadow var(--hs-dur-2) var(--hs-ease-enter),
+    border-color var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 /* The edge is driven by the list's own scroll box, not by state: .pane-head is a sibling of the
@@ -1020,7 +1020,7 @@ body.is-resizing * {
  * .is-scrolled class stays as the explicit arm for anything that sets it by hand. */
 .pane:has(.entry-list[data-scrolled="true"]) .pane-head,
 .pane-head.is-scrolled {
-  box-shadow: var(--rs-scroll-edge);
+  box-shadow: var(--hs-scroll-edge);
 }
 
 /* 17px/600 for the column title: MD3's title-medium sits at 16, Apple's Headline at 17, and 17 is
@@ -1029,15 +1029,15 @@ body.is-resizing * {
 .pane-title-row {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
+  gap: var(--hs-space-2);
   height: 36px;
-  padding: 0 var(--rs-space-1);
+  padding: 0 var(--hs-space-1);
 }
 
 .pane-title {
   min-width: 0;
   flex: 1;
-  font-size: var(--rs-text-17);
+  font-size: var(--hs-text-17);
   font-weight: 600;
   letter-spacing: -0.018em;
   overflow: hidden;
@@ -1047,8 +1047,8 @@ body.is-resizing * {
 
 .pane-sub {
   flex-shrink: 0;
-  font-size: var(--rs-text-11);
-  color: var(--rs-ink-4);
+  font-size: var(--hs-text-11);
+  color: var(--hs-ink-4);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1062,7 +1062,7 @@ body.is-resizing * {
 /* 6px, not 8: the row's own 12px padding does the inset, and a flat list should let the selected
  * plate run almost to the column edge, which is how a source list behaves in every mail client. */
 .entry-list .scroll-view {
-  padding: 0 6px var(--rs-space-4);
+  padding: 0 6px var(--hs-space-4);
 }
 
 /* A row is a container holding one button that fills it, so anywhere in the row is clickable.
@@ -1072,16 +1072,16 @@ body.is-resizing * {
  * the same plate, so the eye reads one continuous selection across the seam rather than two. */
 .entry {
   position: relative;
-  border-radius: var(--rs-radius-md);
-  transition: background-color var(--rs-dur-1) var(--rs-ease-enter);
+  border-radius: var(--hs-radius-md);
+  transition: background-color var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .entry:hover {
-  background-color: var(--rs-row-hover);
+  background-color: var(--hs-row-hover);
 }
 
 .entry[data-active="true"] {
-  background-color: var(--rs-row-selected);
+  background-color: var(--hs-row-selected);
 }
 
 /* Four columns: the unread dot, the feed mark, the text, and the article's picture.
@@ -1098,7 +1098,7 @@ body.is-resizing * {
   align-items: start;
   gap: 10px;
   width: 100%;
-  min-height: var(--rs-row-h);
+  min-height: var(--hs-row-h);
   padding: 12px 12px 12px 8px;
   text-align: left;
   border-radius: inherit;
@@ -1122,9 +1122,9 @@ body.is-resizing * {
   width: 8px;
   height: 8px;
   margin-top: 14px;
-  border-radius: var(--rs-radius-pill);
-  background-color: var(--rs-brand);
-  transition: background-color var(--rs-dur-1) var(--rs-ease-enter);
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-brand);
+  transition: background-color var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 /* Read: the disc and its halo both go. The halo is removed rather than left transparent, because a
@@ -1147,17 +1147,17 @@ body.is-resizing * {
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: var(--rs-radius-md);
+  border-radius: var(--hs-radius-md);
   object-fit: cover;
   flex-shrink: 0;
-  background-color: var(--rs-surface-2);
-  box-shadow: inset 0 0 0 1px var(--rs-line);
+  background-color: var(--hs-surface-2);
+  box-shadow: inset 0 0 0 1px var(--hs-line);
 }
 
 .entry-mark-text {
-  font-size: var(--rs-text-13);
+  font-size: var(--hs-text-13);
   font-weight: 600;
-  color: var(--rs-ink-3);
+  color: var(--hs-ink-3);
   text-transform: uppercase;
 }
 
@@ -1184,8 +1184,8 @@ body.is-resizing * {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
-  font-size: var(--rs-text-11);
-  color: var(--rs-ink-4);
+  font-size: var(--hs-text-11);
+  color: var(--hs-ink-4);
 }
 
 .entry-meta > span:last-child {
@@ -1211,11 +1211,11 @@ body.is-resizing * {
 .entry-title {
   display: -webkit-box;
   margin: 0;
-  font-size: var(--rs-text-15);
+  font-size: var(--hs-text-15);
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: -0.008em;
-  color: var(--rs-ink-1);
+  color: var(--hs-ink-1);
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
@@ -1224,16 +1224,16 @@ body.is-resizing * {
 /* Read articles step down one ink level and 100 weight. The row stays in place; only its loudness
  * drops, which keeps the list scannable without re-flowing it. */
 .entry[data-read="true"] .entry-title {
-  color: var(--rs-ink-title-read);
+  color: var(--hs-ink-title-read);
   font-weight: 500;
 }
 
 .entry-summary {
   display: -webkit-box;
   margin: 0;
-  font-size: var(--rs-text-13);
+  font-size: var(--hs-text-13);
   line-height: 1.5;
-  color: var(--rs-ink-3);
+  color: var(--hs-ink-3);
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
@@ -1247,11 +1247,11 @@ body.is-resizing * {
 .entry-thumb {
   width: 76px;
   height: 60px;
-  border-radius: var(--rs-radius-sm);
+  border-radius: var(--hs-radius-sm);
   object-fit: cover;
-  background-color: var(--rs-surface-3);
-  box-shadow: inset 0 0 0 1px var(--rs-line);
-  transition: opacity var(--rs-dur-1) var(--rs-ease-enter);
+  background-color: var(--hs-surface-3);
+  box-shadow: inset 0 0 0 1px var(--hs-line);
+  transition: opacity var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .entry[data-read="true"] .entry-thumb {
@@ -1270,23 +1270,23 @@ body.is-resizing * {
   display: flex;
   align-items: center;
   gap: 2px;
-  height: var(--rs-header-h);
-  padding: 0 var(--rs-space-3);
+  height: var(--hs-header-h);
+  padding: 0 var(--hs-space-3);
   flex-shrink: 0;
   position: relative;
   z-index: 2;
-  background-color: var(--rs-surface);
+  background-color: var(--hs-surface);
   /* 去玻璃：半透明头在内容滚过时其下颜色不可预测，无法验算对比度（规范 E4） */
   border-bottom: 1px solid transparent;
   transition:
-    box-shadow var(--rs-dur-2) var(--rs-ease-enter),
-    border-color var(--rs-dur-2) var(--rs-ease-enter);
+    box-shadow var(--hs-dur-2) var(--hs-ease-enter),
+    border-color var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 /* Same wiring as the list header: the reader's scroll box states it, the glass bar reacts. */
 .reader:has(.reader-scroll[data-scrolled="true"]) .reader-head,
 .reader-head.is-scrolled {
-  box-shadow: var(--rs-scroll-edge);
+  box-shadow: var(--hs-scroll-edge);
 }
 
 /* 12px at the secondary ink: the toolbar names the feed, which is a caption, not a title. The
@@ -1296,8 +1296,8 @@ body.is-resizing * {
   min-width: 0;
   flex: 1;
   padding: 0 6px;
-  font-size: var(--rs-text-12);
-  color: var(--rs-ink-3);
+  font-size: var(--hs-text-12);
+  color: var(--hs-ink-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1312,17 +1312,17 @@ body.is-resizing * {
  * (Bringhurst puts it at 65-75). The 40px top pad is twice the 20px below the byline, because the
  * eye needs a longer entry than a section break. */
 .article {
-  max-width: var(--rs-reader-max);
+  max-width: var(--hs-reader-max);
   margin: 0 auto;
-  padding: var(--rs-space-10) var(--rs-space-8) 96px;
+  padding: var(--hs-space-10) var(--hs-space-8) 96px;
 }
 
 .article-eyebrow {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: var(--rs-text-12);
-  color: var(--rs-ink-4);
+  font-size: var(--hs-text-12);
+  color: var(--hs-ink-4);
 }
 
 /* The headline is set in the reading face at 32px, not the interface face at 34.
@@ -1333,13 +1333,13 @@ body.is-resizing * {
  * size where the serif's side bearings need pulling in. `text-wrap: balance` is worth its cost here
  * and nowhere else - it stops a two-line CJK headline breaking 3 characters before the end. */
 .article-title {
-  margin: var(--rs-space-3) 0 0;
-  font-family: var(--rs-font-read);
+  margin: var(--hs-space-3) 0 0;
+  font-family: var(--hs-font-read);
   font-size: 32px;
   font-weight: 600;
   line-height: 1.24;
-  letter-spacing: var(--rs-tracking-title);
-  color: var(--rs-ink-1);
+  letter-spacing: var(--hs-tracking-title);
+  color: var(--hs-ink-1);
   text-wrap: balance;
 }
 
@@ -1351,21 +1351,21 @@ body.is-resizing * {
   flex-wrap: wrap;
   align-items: center;
   gap: 7px;
-  margin-top: var(--rs-space-3);
-  padding-bottom: var(--rs-space-5);
-  border-bottom: 1px solid var(--rs-line);
-  font-size: var(--rs-text-12);
-  color: var(--rs-ink-3);
+  margin-top: var(--hs-space-3);
+  padding-bottom: var(--hs-space-5);
+  border-bottom: 1px solid var(--hs-line);
+  font-size: var(--hs-text-12);
+  color: var(--hs-ink-3);
 }
 
 .article-byline .sep {
-  color: var(--rs-line-strong);
+  color: var(--hs-line-strong);
 }
 
 .article-toolbar {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-1);
+  gap: var(--hs-space-1);
   margin-left: auto;
 }
 
@@ -1375,11 +1375,11 @@ body.is-resizing * {
  * looser line. */
 .article-body {
   margin-top: 22px;
-  font-family: var(--rs-font-read);
-  font-size: var(--rs-text-17);
-  line-height: var(--rs-leading-read);
-  letter-spacing: var(--rs-tracking-body);
-  color: var(--rs-ink-1);
+  font-family: var(--hs-font-read);
+  font-size: var(--hs-text-17);
+  line-height: var(--hs-leading-read);
+  letter-spacing: var(--hs-tracking-body);
+  color: var(--hs-ink-1);
   overflow-wrap: break-word;
 }
 
@@ -1387,15 +1387,15 @@ body.is-resizing * {
  * sans headline with a serif body was the one combination neither system recommends. */
 .reader[data-type="sans"] .article-body,
 .reader[data-type="sans"] .article-title {
-  font-family: var(--rs-font-ui);
+  font-family: var(--hs-font-ui);
 }
 
 .reader[data-size="s"] .article-body {
-  font-size: var(--rs-text-15);
+  font-size: var(--hs-text-15);
 }
 
 .reader[data-size="l"] .article-body {
-  font-size: var(--rs-text-20);
+  font-size: var(--hs-text-20);
 }
 
 /* Publisher HTML. Kept deliberately close to a document: images full-bleed to the measure, tables
@@ -1418,10 +1418,10 @@ body.is-resizing * {
 .article-body h3,
 .article-body h4 {
   margin: 1.7em 0 0.6em;
-  font-family: var(--rs-font-ui);
+  font-family: var(--hs-font-ui);
   font-weight: 650;
-  line-height: var(--rs-leading-snug);
-  letter-spacing: var(--rs-tracking-heading);
+  line-height: var(--hs-leading-snug);
+  letter-spacing: var(--hs-tracking-heading);
 }
 
 .article-body h1 {
@@ -1441,9 +1441,9 @@ body.is-resizing * {
 }
 
 .article-body a {
-  color: var(--rs-ink-1);
+  color: var(--hs-ink-1);
   text-decoration: underline;
-  text-decoration-color: var(--rs-ink-4);
+  text-decoration-color: var(--hs-ink-4);
   text-underline-offset: 2px;
 }
 
@@ -1452,7 +1452,7 @@ body.is-resizing * {
 .article-body iframe {
   max-width: 100%;
   height: auto;
-  border-radius: var(--rs-radius-md);
+  border-radius: var(--hs-radius-md);
   display: block;
   margin: 1.2em auto;
 }
@@ -1462,18 +1462,18 @@ body.is-resizing * {
 }
 
 .article-body figcaption {
-  margin-top: var(--rs-space-2);
-  font-family: var(--rs-font-ui);
-  font-size: var(--rs-text-12);
-  color: var(--rs-ink-4);
+  margin-top: var(--hs-space-2);
+  font-family: var(--hs-font-ui);
+  font-size: var(--hs-text-12);
+  color: var(--hs-ink-4);
   text-align: center;
 }
 
 .article-body blockquote {
   margin-left: 0;
-  padding: var(--rs-space-1) 0 var(--rs-space-1) var(--rs-space-4);
-  border-left: 2px solid var(--rs-brand);
-  color: var(--rs-ink-2);
+  padding: var(--hs-space-1) 0 var(--hs-space-1) var(--hs-space-4);
+  border-left: 2px solid var(--hs-brand);
+  color: var(--hs-ink-2);
   font-style: italic;
 }
 
@@ -1484,7 +1484,7 @@ body.is-resizing * {
 .article-body pre,
 .article-body table {
   scrollbar-width: thin;
-  scrollbar-color: var(--rs-line-strong) transparent;
+  scrollbar-color: var(--hs-line-strong) transparent;
 }
 
 .article-body pre::-webkit-scrollbar,
@@ -1495,8 +1495,8 @@ body.is-resizing * {
 .article-body pre::-webkit-scrollbar-thumb,
 .article-body table::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
-  border-radius: var(--rs-radius-pill);
-  background-color: var(--rs-line-strong);
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-line-strong);
   background-clip: content-box;
 }
 
@@ -1506,21 +1506,21 @@ body.is-resizing * {
 }
 
 .article-body pre {
-  padding: var(--rs-space-3) var(--rs-space-4);
-  border-radius: var(--rs-radius-md);
-  background-color: var(--rs-surface-2);
+  padding: var(--hs-space-3) var(--hs-space-4);
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-surface-2);
   overflow-x: auto;
-  font-family: var(--rs-font-mono);
+  font-family: var(--hs-font-mono);
   font-size: 0.82em;
   line-height: 1.6;
 }
 
 .article-body code {
-  font-family: var(--rs-font-mono);
+  font-family: var(--hs-font-mono);
   font-size: 0.86em;
   padding: 1px 4px;
-  border-radius: var(--rs-radius-xs);
-  background-color: var(--rs-surface-3);
+  border-radius: var(--hs-radius-xs);
+  background-color: var(--hs-surface-3);
 }
 
 .article-body pre code {
@@ -1531,7 +1531,7 @@ body.is-resizing * {
 
 .article-body hr {
   border: 0;
-  border-top: 1px solid var(--rs-line);
+  border-top: 1px solid var(--hs-line);
   margin: 2em 0;
 }
 
@@ -1540,19 +1540,19 @@ body.is-resizing * {
   max-width: 100%;
   overflow-x: auto;
   border-collapse: collapse;
-  font-family: var(--rs-font-ui);
-  font-size: var(--rs-text-13);
+  font-family: var(--hs-font-ui);
+  font-size: var(--hs-text-13);
 }
 
 .article-body th,
 .article-body td {
-  padding: var(--rs-space-2) var(--rs-space-3);
-  border: 1px solid var(--rs-line);
+  padding: var(--hs-space-2) var(--hs-space-3);
+  border: 1px solid var(--hs-line);
   text-align: left;
 }
 
 .article-body th {
-  background-color: var(--rs-surface-2);
+  background-color: var(--hs-surface-2);
   font-weight: 600;
 }
 
@@ -1567,12 +1567,12 @@ body.is-resizing * {
 
 /* The end of an article: where the reader decides whether to continue. */
 .article-foot {
-  margin-top: var(--rs-space-10);
-  padding-top: var(--rs-space-5);
-  border-top: 1px solid var(--rs-line);
+  margin-top: var(--hs-space-10);
+  padding-top: var(--hs-space-5);
+  border-top: 1px solid var(--hs-line);
   display: flex;
   flex-wrap: wrap;
-  gap: var(--rs-space-2);
+  gap: var(--hs-space-2);
 }
 
 /* ---------------------------------------------------------------- controls */
@@ -1581,25 +1581,25 @@ body.is-resizing * {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--rs-space-1);
-  height: var(--rs-control-h);
-  padding: 0 var(--rs-space-3);
-  border-radius: var(--rs-radius-sm);
-  border: 1px solid var(--rs-line-2);
-  background-color: var(--rs-surface);
-  color: var(--rs-ink-1);
-  font-size: var(--rs-text-13);
+  gap: var(--hs-space-1);
+  height: var(--hs-control-h);
+  padding: 0 var(--hs-space-3);
+  border-radius: var(--hs-radius-sm);
+  border: 1px solid var(--hs-line-2);
+  background-color: var(--hs-surface);
+  color: var(--hs-ink-1);
+  font-size: var(--hs-text-13);
   font-weight: 500;
   white-space: nowrap;
   transition:
-    background-color var(--rs-dur-1) var(--rs-ease-enter),
-    border-color var(--rs-dur-1) var(--rs-ease-enter),
-    transform var(--rs-dur-1) var(--rs-ease-enter),
-    opacity var(--rs-dur-1) var(--rs-ease-enter);
+    background-color var(--hs-dur-1) var(--hs-ease-enter),
+    border-color var(--hs-dur-1) var(--hs-ease-enter),
+    transform var(--hs-dur-1) var(--hs-ease-enter),
+    opacity var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .btn:hover {
-  background-color: var(--rs-surface-2);
+  background-color: var(--hs-surface-2);
 }
 
 /* A button shrinks to 98% while pressed, on top of the MD3 state layer.
@@ -1608,8 +1608,8 @@ body.is-resizing * {
  * that a click reads as "nothing happened, then the result appeared". 2% is the smallest scale that
  * survives a screenshot comparison; anything past 4% makes the label visibly wobble. */
 .btn:active {
-  background-color: var(--rs-surface-3);
-  transform: scale(var(--rs-press-scale-btn));
+  background-color: var(--hs-surface-3);
+  transform: scale(var(--hs-press-scale-btn));
 }
 
 .btn:disabled {
@@ -1621,39 +1621,39 @@ body.is-resizing * {
  * rule later in the sheet wins: a .btn-primary:hover written above those two was painted grey before
  * the accent ever showed, and its :active never moved off the rest fill. */
 .btn-primary {
-  background-color: var(--rs-brand-fill);
-  border-color: var(--rs-brand-fill);
-  color: var(--rs-on-brand);
+  background-color: var(--hs-brand-fill);
+  border-color: var(--hs-brand-fill);
+  color: var(--hs-on-brand);
 }
 
 .btn:hover.btn-primary {
-  background-color: var(--rs-brand-fill-hover);
-  border-color: var(--rs-brand-fill-hover);
+  background-color: var(--hs-brand-fill-hover);
+  border-color: var(--hs-brand-fill-hover);
 }
 
 .btn:active.btn-primary {
-  background-color: var(--rs-brand-fill-press);
-  border-color: var(--rs-brand-fill-press);
+  background-color: var(--hs-brand-fill-press);
+  border-color: var(--hs-brand-fill-press);
 }
 
 .btn-quiet {
   border-color: transparent;
   background-color: transparent;
-  color: var(--rs-ink-2);
+  color: var(--hs-ink-2);
 }
 
 .btn-quiet:hover {
-  background-color: var(--rs-row-hover);
-  color: var(--rs-ink-1);
+  background-color: var(--hs-row-hover);
+  color: var(--hs-ink-1);
 }
 
 .btn-danger {
   border-color: transparent;
-  color: var(--rs-danger);
+  color: var(--hs-danger);
 }
 
 .btn-danger:hover {
-  background-color: var(--rs-danger-container);
+  background-color: var(--hs-danger-container);
 }
 
 /* 28px, the same height as a full button: 26px sat between the 4px grid and the pointer floor, and
@@ -1661,8 +1661,8 @@ body.is-resizing * {
  * which is what actually makes it small. */
 .btn-sm {
   height: 28px;
-  padding: 0 var(--rs-space-2);
-  font-size: var(--rs-text-12);
+  padding: 0 var(--hs-space-2);
+  font-size: var(--hs-text-12);
 }
 
 /* 26px box, 6px radius: MD3 icon-button at its densest size, rounded to Apple's continuous curve.
@@ -1682,30 +1682,30 @@ body.is-resizing * {
   position: relative;
   display: grid;
   place-items: center;
-  width: var(--rs-control-h-sm);
-  height: var(--rs-control-h-sm);
-  border-radius: var(--rs-radius-sm);
-  color: var(--rs-ink-3);
+  width: var(--hs-control-h-sm);
+  height: var(--hs-control-h-sm);
+  border-radius: var(--hs-radius-sm);
+  color: var(--hs-ink-3);
   transition:
-    background-color var(--rs-dur-1) var(--rs-ease-enter),
-    color var(--rs-dur-1) var(--rs-ease-enter),
-    transform var(--rs-dur-1) var(--rs-ease-enter);
+    background-color var(--hs-dur-1) var(--hs-ease-enter),
+    color var(--hs-dur-1) var(--hs-ease-enter),
+    transform var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .icon-btn::before {
   content: "";
   position: absolute;
   inset: -3px;
-  border-radius: var(--rs-radius-sm);
+  border-radius: var(--hs-radius-sm);
 }
 
 .icon-btn:hover {
-  background-color: var(--rs-row-hover);
-  color: var(--rs-ink-1);
+  background-color: var(--hs-row-hover);
+  color: var(--hs-ink-1);
 }
 
 .icon-btn:active {
-  transform: scale(var(--rs-press-scale));
+  transform: scale(var(--hs-press-scale));
 }
 
 /* A toggle that is on is marked the way icons.tsx says every "on" state is marked: the solid
@@ -1714,8 +1714,8 @@ body.is-resizing * {
 .icon-btn[data-on="true"] {
   /* An "on" button is a toggled state, not a hover: it gets the accent plate the rest of the
    * interface uses for selection, so a filtered list reads the same way as a selected rail row. */
-  color: var(--rs-brand);
-  background-color: var(--rs-brand-container);
+  color: var(--hs-brand);
+  background-color: var(--hs-brand-container);
 }
 
 .icon-btn:disabled {
@@ -1726,57 +1726,57 @@ body.is-resizing * {
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--rs-space-1);
+  gap: var(--hs-space-1);
 }
 
 .field > label {
-  font-size: var(--rs-text-12);
+  font-size: var(--hs-text-12);
   font-weight: 550;
-  color: var(--rs-ink-2);
+  color: var(--hs-ink-2);
 }
 
 .input,
 .select {
   width: 100%;
   height: 34px;
-  padding: 0 var(--rs-space-2);
-  border: 1px solid var(--rs-line-2);
-  border-radius: var(--rs-radius-sm);
-  background-color: var(--rs-surface);
-  font-size: var(--rs-text-13);
+  padding: 0 var(--hs-space-2);
+  border: 1px solid var(--hs-line-2);
+  border-radius: var(--hs-radius-sm);
+  background-color: var(--hs-surface);
+  font-size: var(--hs-text-13);
   outline: none;
   transition:
-    border-color var(--rs-dur-1) var(--rs-ease-enter),
-    box-shadow var(--rs-dur-1) var(--rs-ease-enter);
+    border-color var(--hs-dur-1) var(--hs-ease-enter),
+    box-shadow var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .input:focus,
 .select:focus {
-  border-color: var(--rs-brand);
-  outline: 2px solid var(--rs-brand);
+  border-color: var(--hs-brand);
+  outline: 2px solid var(--hs-brand);
   outline-offset: 0;
 }
 
 .input::placeholder {
-  color: var(--rs-ink-4);
+  color: var(--hs-ink-4);
 }
 
 textarea.input {
   height: auto;
-  padding: var(--rs-space-2);
+  padding: var(--hs-space-2);
   resize: vertical;
-  line-height: var(--rs-leading-snug);
+  line-height: var(--hs-leading-snug);
 }
 
 .hint {
-  font-size: var(--rs-text-11);
-  color: var(--rs-ink-4);
+  font-size: var(--hs-text-11);
+  color: var(--hs-ink-4);
 }
 
-/* 表单错误文字直接用 --rs-danger（#B3261E，对白底 6.54）。旧 --rs-danger-text 已合并删除。 */
+/* 表单错误文字直接用 --hs-danger（#B3261E，对白底 6.54）。旧 --hs-danger-text 已合并删除。 */
 .error-text {
-  font-size: var(--rs-text-12);
-  color: var(--rs-danger);
+  font-size: var(--hs-text-12);
+  color: var(--hs-danger);
 }
 
 /* ---------------------------------------------------------------- context menu
@@ -1792,11 +1792,11 @@ textarea.input {
   min-width: 224px;
   max-width: 320px;
   padding: 5px;
-  border: 1px solid var(--rs-line);
-  border-radius: var(--rs-radius-lg);
-  background-color: var(--rs-surface);
-  box-shadow: var(--rs-shadow-3);
-  animation: ctx-in var(--rs-dur-1) var(--rs-ease-enter);
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius-lg);
+  background-color: var(--hs-surface);
+  box-shadow: var(--hs-shadow-3);
+  animation: ctx-in var(--hs-dur-1) var(--hs-ease-enter);
   transform-origin: top left;
 }
 
@@ -1814,19 +1814,19 @@ textarea.input {
 .ctx-item {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
+  gap: var(--hs-space-2);
   width: 100%;
   height: 32px;
-  padding: 0 var(--rs-space-2);
-  border-radius: var(--rs-radius-sm);
-  font-size: var(--rs-text-13);
-  color: var(--rs-ink-1);
+  padding: 0 var(--hs-space-2);
+  border-radius: var(--hs-radius-sm);
+  font-size: var(--hs-text-13);
+  color: var(--hs-ink-1);
   text-align: left;
   white-space: nowrap;
 }
 
 .ctx-item[data-active="true"] {
-  background-color: var(--rs-surface-3);
+  background-color: var(--hs-surface-3);
 }
 
 .ctx-item:disabled {
@@ -1835,7 +1835,7 @@ textarea.input {
 }
 
 .ctx-item[data-danger="true"] {
-  color: var(--rs-danger);
+  color: var(--hs-danger);
 }
 
 .ctx-icon {
@@ -1843,11 +1843,11 @@ textarea.input {
   place-items: center;
   width: 18px;
   flex-shrink: 0;
-  color: var(--rs-ink-3);
+  color: var(--hs-ink-3);
 }
 
 .ctx-item[data-danger="true"] .ctx-icon {
-  color: var(--rs-danger);
+  color: var(--hs-danger);
 }
 
 .ctx-icon-gap {
@@ -1868,30 +1868,30 @@ textarea.input {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  color: var(--rs-ink-2);
+  color: var(--hs-ink-2);
 }
 
 .ctx-key {
   flex-shrink: 0;
   padding: 1px 5px;
-  border-radius: var(--rs-radius-xs);
-  background-color: var(--rs-surface-3);
+  border-radius: var(--hs-radius-xs);
+  background-color: var(--hs-surface-3);
   font-size: 11px;
   line-height: 1.5;
-  color: var(--rs-ink-3);
+  color: var(--hs-ink-3);
 }
 
 .ctx-chevron {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  color: var(--rs-ink-4);
+  color: var(--hs-ink-4);
 }
 
 .ctx-sep {
   height: 1px;
-  margin: 5px var(--rs-space-2);
-  background-color: var(--rs-line);
+  margin: 5px var(--hs-space-2);
+  background-color: var(--hs-line);
 }
 
 /* ---------------------------------------------------------------- overlays */
@@ -1903,7 +1903,7 @@ textarea.input {
   display: flex;
   justify-content: flex-end;
   background-color: rgb(0 0 0 / 0.28);
-  animation: fade-in var(--rs-dur-2) var(--rs-ease-enter);
+  animation: fade-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 .sheet {
@@ -1911,34 +1911,34 @@ textarea.input {
   flex-direction: column;
   width: min(560px, 100%);
   height: 100%;
-  background-color: var(--rs-surface);
-  border-left: 1px solid var(--rs-line);
-  box-shadow: var(--rs-shadow-4);
-  animation: slide-in var(--rs-dur-3) var(--rs-ease-enter);
+  background-color: var(--hs-surface);
+  border-left: 1px solid var(--hs-line);
+  box-shadow: var(--hs-shadow-4);
+  animation: slide-in var(--hs-dur-3) var(--hs-ease-enter);
 }
 
 .sheet-head {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
-  height: var(--rs-header-h);
-  padding: 0 var(--rs-space-3) 0 var(--rs-space-5);
-  border-bottom: 1px solid var(--rs-line);
+  gap: var(--hs-space-2);
+  height: var(--hs-header-h);
+  padding: 0 var(--hs-space-3) 0 var(--hs-space-5);
+  border-bottom: 1px solid var(--hs-line);
   flex-shrink: 0;
 }
 
 .sheet-head h2 {
   margin: 0;
   flex: 1;
-  font-size: var(--rs-text-17);
+  font-size: var(--hs-text-17);
   font-weight: 650;
-  letter-spacing: var(--rs-tracking-heading);
+  letter-spacing: var(--hs-tracking-heading);
 }
 
 .sheet-body {
   flex: 1;
   min-height: 0;
-  padding: var(--rs-space-5);
+  padding: var(--hs-space-5);
 }
 
 /* The explanatory sentence at the top of a dialog: what this form will do, in one paragraph.
@@ -1948,10 +1948,10 @@ textarea.input {
  * is the point of the token file. `:first-child`/`:last-child` drop the trailing margin so the
  * paragraph never leaves a gap above the first field. */
 .prose-note {
-  margin: 0 0 var(--rs-space-4);
-  font-size: var(--rs-text-13);
-  line-height: var(--rs-leading-relaxed);
-  color: var(--rs-ink-3);
+  margin: 0 0 var(--hs-space-4);
+  font-size: var(--hs-text-13);
+  line-height: var(--hs-leading-relaxed);
+  color: var(--hs-ink-3);
 }
 
 .prose-note:last-child {
@@ -1962,16 +1962,16 @@ textarea.input {
 .overlay-center {
   justify-content: center;
   align-items: center;
-  padding: var(--rs-space-6);
+  padding: var(--hs-space-6);
 }
 
 .sheet-card {
   width: min(420px, 100%);
   height: auto;
-  border: 1px solid var(--rs-line);
-  border-radius: var(--rs-radius-lg);
-  box-shadow: var(--rs-shadow-4);
-  animation: dialog-in var(--rs-dur-2) var(--rs-ease-enter);
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius-lg);
+  box-shadow: var(--hs-shadow-4);
+  animation: dialog-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 @keyframes dialog-in {
@@ -1987,8 +1987,8 @@ textarea.input {
 
 .prompt-actions {
   display: flex;
-  gap: var(--rs-space-2);
-  margin-top: var(--rs-space-5);
+  gap: var(--hs-space-2);
+  margin-top: var(--hs-space-5);
 }
 
 /* ---------------------------------------------------------------- settings modal
@@ -2005,9 +2005,9 @@ textarea.input {
   z-index: 50;
   display: grid;
   place-items: center;
-  padding: var(--rs-space-6);
+  padding: var(--hs-space-6);
   background-color: rgb(0 0 0 / 0.36);
-  animation: fade-in var(--rs-dur-2) var(--rs-ease-enter);
+  animation: fade-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 /* No backdrop-filter here. A full-viewport blur has to re-sample the entire reader on every frame
@@ -2019,30 +2019,30 @@ textarea.input {
   width: min(1040px, 100%);
   height: min(720px, 100%);
   overflow: hidden;
-  border: 1px solid var(--rs-line);
-  border-radius: var(--rs-radius-xl);
-  background-color: var(--rs-surface);
-  box-shadow: var(--rs-elevation-2);
-  animation: modal-in var(--rs-dur-2) var(--rs-ease-enter);
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius-xl);
+  background-color: var(--hs-surface);
+  box-shadow: var(--hs-elevation-2);
+  animation: modal-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 .settings-head {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
-  height: var(--rs-header-h);
-  padding: 0 var(--rs-space-3);
-  border-bottom: 1px solid var(--rs-line);
-  background-color: var(--rs-surface);
+  gap: var(--hs-space-2);
+  height: var(--hs-header-h);
+  padding: 0 var(--hs-space-3);
+  border-bottom: 1px solid var(--hs-line);
+  background-color: var(--hs-surface);
   flex-shrink: 0;
 }
 
 .settings-head h1 {
   margin: 0;
   flex: 1;
-  font-size: var(--rs-text-15);
+  font-size: var(--hs-text-15);
   font-weight: 650;
-  letter-spacing: var(--rs-tracking-heading);
+  letter-spacing: var(--hs-tracking-heading);
 }
 
 .settings-body {
@@ -2053,49 +2053,49 @@ textarea.input {
 
 .settings-nav {
   min-height: 0;
-  border-right: 1px solid var(--rs-line);
-  background-color: var(--rs-surface-2);
+  border-right: 1px solid var(--hs-line);
+  background-color: var(--hs-surface-2);
 }
 
 .settings-nav .scroll-view {
-  padding: var(--rs-space-3) var(--rs-space-2);
+  padding: var(--hs-space-3) var(--hs-space-2);
 }
 
 .settings-nav-item {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
+  gap: var(--hs-space-2);
   width: 100%;
   height: 32px;
-  padding: 0 var(--rs-space-2);
-  border-radius: var(--rs-radius-sm);
-  font-size: var(--rs-text-13);
-  color: var(--rs-ink-2);
+  padding: 0 var(--hs-space-2);
+  border-radius: var(--hs-radius-sm);
+  font-size: var(--hs-text-13);
+  color: var(--hs-ink-2);
   text-align: left;
-  transition: background-color var(--rs-dur-1) var(--rs-ease-enter);
+  transition: background-color var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .settings-nav-item:hover {
-  background-color: var(--rs-row-hover);
-  color: var(--rs-ink-1);
+  background-color: var(--hs-row-hover);
+  color: var(--hs-ink-1);
 }
 
 /* The selected section is the same grey plate the rail and the list use, on the settings panel's
  * recessed background - a raised white chip said "this one is more important", which is not what
  * a navigation state means. */
 .settings-nav-item[aria-current="page"] {
-  background-color: var(--rs-row-selected);
-  color: var(--rs-ink-1);
+  background-color: var(--hs-row-selected);
+  color: var(--hs-ink-1);
   font-weight: 500;
 }
 
 .settings-nav-item svg {
   flex-shrink: 0;
-  color: var(--rs-ink-3);
+  color: var(--hs-ink-3);
 }
 
 .settings-nav-item[aria-current="page"] svg {
-  color: var(--rs-ink-2);
+  color: var(--hs-ink-2);
 }
 
 .settings-main {
@@ -2103,7 +2103,7 @@ textarea.input {
 }
 
 .settings-main .scroll-view {
-  padding: var(--rs-space-6) var(--rs-space-8) 72px;
+  padding: var(--hs-space-6) var(--hs-space-8) 72px;
 }
 
 .settings-content {
@@ -2111,21 +2111,21 @@ textarea.input {
   margin: 0 auto;
   /* Each pane fades in on switch. It is a transform and an opacity on one small subtree, so the
    * cost is a single composite — cheap enough to run on every tab click. */
-  animation: pane-in var(--rs-dur-2) var(--rs-ease-enter);
+  animation: pane-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 .settings-pane-title {
   margin: 0;
-  font-size: var(--rs-text-24);
+  font-size: var(--hs-text-24);
   font-weight: 650;
-  letter-spacing: var(--rs-tracking-title);
+  letter-spacing: var(--hs-tracking-title);
 }
 
 .settings-pane-desc {
-  margin: var(--rs-space-1) 0 var(--rs-space-6);
-  font-size: var(--rs-text-13);
-  color: var(--rs-ink-3);
-  line-height: var(--rs-leading-snug);
+  margin: var(--hs-space-1) 0 var(--hs-space-6);
+  font-size: var(--hs-text-13);
+  color: var(--hs-ink-3);
+  line-height: var(--hs-leading-snug);
 }
 
 /* A switch, not a checkbox: the setting is applied immediately, so the control that describes
@@ -2140,14 +2140,14 @@ textarea.input {
   width: 40px;
   height: 24px;
   flex-shrink: 0;
-  border: 1px solid var(--rs-stroke);
+  border: 1px solid var(--hs-stroke);
   border-radius: 999px;
-  background-color: var(--rs-surface-3);
-  transition: background-color var(--rs-dur-2) var(--rs-ease-enter);
+  background-color: var(--hs-surface-3);
+  transition: background-color var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 .switch[aria-checked="true"] {
-  background-color: var(--rs-brand-fill);
+  background-color: var(--hs-brand-fill);
 }
 
 .switch-knob {
@@ -2158,14 +2158,14 @@ textarea.input {
   width: 16px;
   height: 16px;
   border-radius: 999px;
-  background-color: var(--rs-switch-knob-off);
+  background-color: var(--hs-switch-knob-off);
   transition:
-    transform var(--rs-dur-2) var(--rs-ease-enter),
-    background-color var(--rs-dur-2) var(--rs-ease-enter);
+    transform var(--hs-dur-2) var(--hs-ease-enter),
+    background-color var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 .switch[aria-checked="true"] .switch-knob {
-  background-color: var(--rs-switch-knob-on);
+  background-color: var(--hs-switch-knob-on);
   transform: translateX(16px);
 }
 
@@ -2188,37 +2188,37 @@ textarea.input {
   min-width: 26px;
   height: 22px;
   padding: 0 6px;
-  border: 1px solid var(--rs-line-2);
+  border: 1px solid var(--hs-line-2);
   border-bottom-width: 2px;
-  border-radius: var(--rs-radius-xs);
-  background-color: var(--rs-surface-2);
-  font-family: var(--rs-font-mono);
-  font-size: var(--rs-text-11);
-  color: var(--rs-ink-2);
+  border-radius: var(--hs-radius-xs);
+  background-color: var(--hs-surface-2);
+  font-family: var(--hs-font-mono);
+  font-size: var(--hs-text-11);
+  color: var(--hs-ink-2);
 }
 
 /* A folder group inside the subscription pane: a caption, then its feeds. */
 .feed-group + .feed-group {
-  margin-top: var(--rs-space-5);
+  margin-top: var(--hs-space-5);
 }
 
 .feed-group-head {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
-  padding: 0 var(--rs-space-1) var(--rs-space-2);
+  gap: var(--hs-space-2);
+  padding: 0 var(--hs-space-1) var(--hs-space-2);
 }
 
 .feed-group-name {
-  font-size: var(--rs-text-12);
+  font-size: var(--hs-text-12);
   font-weight: 600;
-  color: var(--rs-ink-2);
-  letter-spacing: var(--rs-tracking-body);
+  color: var(--hs-ink-2);
+  letter-spacing: var(--hs-tracking-body);
 }
 
 .feed-group-count {
-  font-size: var(--rs-text-11);
-  color: var(--rs-ink-4);
+  font-size: var(--hs-text-11);
+  color: var(--hs-ink-4);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2227,41 +2227,41 @@ textarea.input {
 }
 
 .section + .section {
-  margin-top: var(--rs-space-8);
+  margin-top: var(--hs-space-8);
 }
 
 .section-title {
-  margin: 0 0 var(--rs-space-1);
-  font-size: var(--rs-text-13);
+  margin: 0 0 var(--hs-space-1);
+  font-size: var(--hs-text-13);
   font-weight: 650;
-  letter-spacing: var(--rs-tracking-heading);
+  letter-spacing: var(--hs-tracking-heading);
 }
 
 .section-desc {
-  margin: 0 0 var(--rs-space-3);
-  font-size: var(--rs-text-12);
-  color: var(--rs-ink-3);
-  line-height: var(--rs-leading-snug);
+  margin: 0 0 var(--hs-space-3);
+  font-size: var(--hs-text-12);
+  color: var(--hs-ink-3);
+  line-height: var(--hs-leading-snug);
 }
 
 /* An MD3 outlined card: 12px corner, one hairline, no shadow. Elevation here would be a shadow on
  * a surface that already sits on a recessed panel, which is two cues for one step. */
 .card {
-  border: 1px solid var(--rs-line);
-  border-radius: var(--rs-radius-lg);
-  background-color: var(--rs-surface);
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius-lg);
+  background-color: var(--hs-surface);
   overflow: hidden;
 }
 
 .row-between {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-3);
-  padding: var(--rs-space-3) var(--rs-space-4);
+  gap: var(--hs-space-3);
+  padding: var(--hs-space-3) var(--hs-space-4);
 }
 
 .row-between + .row-between {
-  border-top: 1px solid var(--rs-line);
+  border-top: 1px solid var(--hs-line);
 }
 
 .row-between .row-main {
@@ -2270,7 +2270,7 @@ textarea.input {
 }
 
 .row-title {
-  font-size: var(--rs-text-13);
+  font-size: var(--hs-text-13);
   font-weight: 550;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2278,8 +2278,8 @@ textarea.input {
 }
 
 .row-sub {
-  font-size: var(--rs-text-11);
-  color: var(--rs-ink-4);
+  font-size: var(--hs-text-11);
+  color: var(--hs-ink-4);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2288,20 +2288,20 @@ textarea.input {
 .feed-row {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-3);
-  padding: var(--rs-space-2) var(--rs-space-4);
+  gap: var(--hs-space-3);
+  padding: var(--hs-space-2) var(--hs-space-4);
 }
 
 .feed-row + .feed-row {
-  border-top: 1px solid var(--rs-line);
+  border-top: 1px solid var(--hs-line);
 }
 
 .feed-avatar {
   width: 24px;
   height: 24px;
-  border-radius: var(--rs-radius-xs);
+  border-radius: var(--hs-radius-xs);
   object-fit: cover;
-  background-color: var(--rs-surface-3);
+  background-color: var(--hs-surface-3);
   flex-shrink: 0;
 }
 
@@ -2310,10 +2310,10 @@ textarea.input {
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: var(--rs-radius-xs);
-  background-color: var(--rs-surface-3);
-  color: var(--rs-ink-3);
-  font-size: var(--rs-text-11);
+  border-radius: var(--hs-radius-xs);
+  background-color: var(--hs-surface-3);
+  color: var(--hs-ink-3);
+  font-size: var(--hs-text-11);
   font-weight: 600;
   flex-shrink: 0;
 }
@@ -2323,7 +2323,7 @@ textarea.input {
   align-items: center;
   gap: 2px;
   opacity: 0;
-  transition: opacity var(--rs-dur-1) var(--rs-ease-enter);
+  transition: opacity var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .feed-row:hover .feed-actions,
@@ -2343,16 +2343,16 @@ textarea.input {
   display: flex;
   gap: 2px;
   padding: 2px;
-  border-radius: var(--rs-radius-sm);
-  background-color: var(--rs-surface-2);
+  border-radius: var(--hs-radius-sm);
+  background-color: var(--hs-surface-2);
 }
 
 .choice-row button {
   height: 26px;
-  padding: 0 var(--rs-space-2);
-  border-radius: var(--rs-radius-xs);
-  font-size: var(--rs-text-12);
-  color: var(--rs-ink-3);
+  padding: 0 var(--hs-space-2);
+  border-radius: var(--hs-radius-xs);
+  font-size: var(--hs-text-12);
+  color: var(--hs-ink-3);
 }
 
 /* A segmented control follows MD3: the selected segment is the tonal container, not the primary
@@ -2360,15 +2360,15 @@ textarea.input {
  * pane, and it borrowed the fill that belongs to a primary button - so a two-state preference looked
  * like an action waiting to be pressed. */
 .choice-row button[aria-pressed="true"] {
-  background-color: var(--rs-surface);
-  color: var(--rs-ink-1);
+  background-color: var(--hs-surface);
+  color: var(--hs-ink-1);
   font-weight: 500;
-  box-shadow: var(--rs-shadow-1);
-  border: 1px solid transparent; /* 深色下改为 --rs-stroke（规范 §5.4 / E13） */
+  box-shadow: var(--hs-shadow-1);
+  border: 1px solid transparent; /* 深色下改为 --hs-stroke（规范 §5.4 / E13） */
 }
 
 .choice-row button[aria-pressed="true"] svg {
-  color: var(--rs-ink-1);
+  color: var(--hs-ink-1);
 }
 
 /* ---------------------------------------------------------------- accent picker
@@ -2378,32 +2378,32 @@ textarea.input {
  * box (inset:-2px on a 28px button) so its outer diameter is measurable with getBoundingClientRect.
  */
 .row-between + .accent-picker {
-  border-top: 1px solid var(--rs-line);
+  border-top: 1px solid var(--hs-line);
 }
 
 .accent-picker {
   display: grid;
-  gap: var(--rs-space-3);
-  padding: var(--rs-space-3) var(--rs-space-4);
+  gap: var(--hs-space-3);
+  padding: var(--hs-space-3) var(--hs-space-4);
 }
 
 .accent-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--rs-space-4);
+  gap: var(--hs-space-4);
 }
 
 .accent-title {
-  font-size: var(--rs-text-13);
+  font-size: var(--hs-text-13);
   font-weight: 600;
-  color: var(--rs-ink-1);
+  color: var(--hs-ink-1);
 }
 
 .accent-sub {
   margin-top: 2px;
-  font-size: var(--rs-text-12);
-  color: var(--rs-ink-4);
+  font-size: var(--hs-text-12);
+  color: var(--hs-ink-4);
 }
 
 .accent-current {
@@ -2411,44 +2411,44 @@ textarea.input {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-  font-size: var(--rs-text-12);
-  color: var(--rs-ink-3);
+  font-size: var(--hs-text-12);
+  color: var(--hs-ink-3);
 }
 
 .accent-current .accent-dot {
   width: 12px;
   height: 12px;
   border-radius: 999px;
-  background-color: var(--rs-accent-swatch);
-  box-shadow: inset 0 0 0 1px var(--rs-line-2);
+  background-color: var(--hs-accent-swatch);
+  box-shadow: inset 0 0 0 1px var(--hs-line-2);
 }
 
 .accent-reset {
   padding: 0;
   border: 0;
   background: transparent;
-  font-size: var(--rs-text-12);
-  color: var(--rs-ink-3);
+  font-size: var(--hs-text-12);
+  color: var(--hs-ink-3);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
 }
 
 .accent-reset:hover {
-  color: var(--rs-ink-1);
+  color: var(--hs-ink-1);
 }
 
 .accent-swatches {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
+  gap: var(--hs-space-2);
   flex-wrap: wrap;
 }
 
 .accent-swatches [role="radiogroup"] {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-4);
+  gap: var(--hs-space-4);
   flex-wrap: wrap;
 }
 
@@ -2471,8 +2471,8 @@ textarea.input {
   display: grid;
   place-items: center;
   cursor: pointer;
-  box-shadow: inset 0 0 0 1px var(--rs-line-2);
-  transition: transform var(--rs-dur-1) var(--rs-ease-enter);
+  box-shadow: inset 0 0 0 1px var(--hs-line-2);
+  transition: transform var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 /* 44×44 hit area on a 28px painted dot: ::before does not change layout, and a 44 centre
@@ -2498,7 +2498,7 @@ textarea.input {
   inset: -2px;
   display: none;
   box-sizing: border-box;
-  border: 2px solid var(--rs-ink-1);
+  border: 2px solid var(--hs-ink-1);
   border-radius: 999px;
   pointer-events: none;
 }
@@ -2510,7 +2510,7 @@ textarea.input {
 
 .accent-swatch:focus-visible,
 .accent-custom:focus-visible {
-  outline: 2px solid var(--rs-focus);
+  outline: 2px solid var(--hs-focus);
   outline-offset: 4px;
 }
 
@@ -2540,7 +2540,7 @@ textarea.input {
     #ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444
   );
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
-  transition: transform var(--rs-dur-1) var(--rs-ease-enter);
+  transition: transform var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .accent-custom svg {
@@ -2549,7 +2549,7 @@ textarea.input {
 
 .accent-spectrum {
   display: grid;
-  gap: var(--rs-space-1);
+  gap: var(--hs-space-1);
 }
 
 .accent-spectrum[hidden] {
@@ -2566,7 +2566,7 @@ textarea.input {
     hsl(145 75% 35%), hsl(187 90% 34%), hsl(207 100% 40%),
     hsl(250 75% 55%), hsl(285 70% 50%), hsl(330 80% 50%), hsl(360 85% 45%)
   );
-  box-shadow: inset 0 0 0 1px var(--rs-line-2);
+  box-shadow: inset 0 0 0 1px var(--hs-line-2);
   cursor: pointer;
   touch-action: none;
 }
@@ -2590,18 +2590,18 @@ textarea.input {
   position: absolute;
   inset: 2px;
   border-radius: 999px;
-  background: var(--rs-accent-swatch);
+  background: var(--hs-accent-swatch);
 }
 
 .accent-hint {
-  font-size: var(--rs-text-11);
-  color: var(--rs-ink-4);
+  font-size: var(--hs-text-11);
+  color: var(--hs-ink-4);
 }
 
 .accent-storage-error {
   margin: 0;
-  font-size: var(--rs-text-12);
-  color: var(--rs-danger);
+  font-size: var(--hs-text-12);
+  color: var(--hs-danger);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2618,23 +2618,23 @@ textarea.input {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--rs-space-3);
+  gap: var(--hs-space-3);
   height: 100%;
-  padding: var(--rs-space-8);
+  padding: var(--hs-space-8);
   text-align: center;
-  color: var(--rs-ink-4);
+  color: var(--hs-ink-4);
 }
 
 .center-state .state-title {
-  font-size: var(--rs-text-15);
+  font-size: var(--hs-text-15);
   font-weight: 600;
-  color: var(--rs-ink-2);
+  color: var(--hs-ink-2);
 }
 
 .center-state .state-body {
   max-width: 320px;
-  font-size: var(--rs-text-12);
-  line-height: var(--rs-leading-snug);
+  font-size: var(--hs-text-12);
+  line-height: var(--hs-leading-snug);
 }
 
 .center-state .state-mark {
@@ -2642,25 +2642,25 @@ textarea.input {
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: var(--rs-radius-lg);
-  background-color: var(--rs-surface-2);
-  color: var(--rs-ink-4);
+  border-radius: var(--hs-radius-lg);
+  background-color: var(--hs-surface-2);
+  color: var(--hs-ink-4);
 }
 
 .skeleton {
-  border-radius: var(--rs-radius-xs);
+  border-radius: var(--hs-radius-xs);
   background: linear-gradient(
     90deg,
-    var(--rs-surface-2) 0%,
-    var(--rs-surface-3) 50%,
-    var(--rs-surface-2) 100%
+    var(--hs-surface-2) 0%,
+    var(--hs-surface-3) 50%,
+    var(--hs-surface-2) 100%
   );
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
 }
 
 /* The list skeleton borrows `.entry-open`'s grid so it inherits the real row's tracks and its
- * `--rs-row-h` minimum. Only the two shapes that are not text need describing: the unread dot and
+ * `--hs-row-h` minimum. Only the two shapes that are not text need describing: the unread dot and
  * the feed mark sit on the same axes as their painted counterparts. */
 .entry-open-skeleton {
   pointer-events: none;
@@ -2670,23 +2670,23 @@ textarea.input {
   width: 8px;
   height: 8px;
   margin-top: 14px;
-  border-radius: var(--rs-radius-pill);
+  border-radius: var(--hs-radius-pill);
 }
 
 .skeleton-mark {
   width: 36px;
   height: 36px;
-  border-radius: var(--rs-radius-md);
+  border-radius: var(--hs-radius-md);
 }
 
 .toast-stack {
   position: fixed;
   left: 50%;
-  bottom: var(--rs-space-6);
+  bottom: var(--hs-space-6);
   z-index: 60;
   display: flex;
   flex-direction: column;
-  gap: var(--rs-space-2);
+  gap: var(--hs-space-2);
   transform: translateX(-50%);
   pointer-events: none;
 }
@@ -2694,19 +2694,19 @@ textarea.input {
 .toast {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
+  gap: var(--hs-space-2);
   max-width: 460px;
-  padding: var(--rs-space-2) var(--rs-space-4);
-  border-radius: var(--rs-radius-pill);
-  background-color: var(--rs-ink-1);
-  color: var(--rs-ink-inverse);
-  font-size: var(--rs-text-12);
-  box-shadow: var(--rs-shadow-3);
-  animation: toast-in var(--rs-dur-3) var(--rs-ease-enter);
+  padding: var(--hs-space-2) var(--hs-space-4);
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-ink-1);
+  color: var(--hs-ink-inverse);
+  font-size: var(--hs-text-12);
+  box-shadow: var(--hs-shadow-3);
+  animation: toast-in var(--hs-dur-3) var(--hs-ease-enter);
 }
 
 .toast[data-kind="error"] {
-  background-color: var(--rs-danger);
+  background-color: var(--hs-danger);
   color: #fff;
 }
 
@@ -2716,53 +2716,53 @@ textarea.input {
   display: grid;
   place-items: center;
   min-height: 100%;
-  padding: var(--rs-space-6);
+  padding: var(--hs-space-6);
   background:
-    radial-gradient(900px 500px at 50% -10%, var(--rs-brand-soft), transparent 70%),
-    var(--rs-ground);
+    radial-gradient(900px 500px at 50% -10%, var(--hs-brand-soft), transparent 70%),
+    var(--hs-ground);
 }
 
 .signin-card {
   width: min(360px, 100%);
-  padding: var(--rs-space-8);
-  border: 1px solid var(--rs-line);
-  border-radius: var(--rs-radius-2xl);
-  background-color: var(--rs-surface);
-  box-shadow: var(--rs-shadow-3);
+  padding: var(--hs-space-8);
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius-2xl);
+  background-color: var(--hs-surface);
+  box-shadow: var(--hs-shadow-3);
 }
 
 .signin-brand {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-2);
-  margin-bottom: var(--rs-space-1);
+  gap: var(--hs-space-2);
+  margin-bottom: var(--hs-space-1);
 }
 
 .signin-title {
   margin: 0;
-  font-size: var(--rs-text-24);
+  font-size: var(--hs-text-24);
   font-weight: 650;
-  letter-spacing: var(--rs-tracking-title);
+  letter-spacing: var(--hs-tracking-title);
 }
 
 .signin-desc {
-  margin: var(--rs-space-1) 0 var(--rs-space-6);
-  font-size: var(--rs-text-13);
-  color: var(--rs-ink-3);
-  line-height: var(--rs-leading-snug);
+  margin: var(--hs-space-1) 0 var(--hs-space-6);
+  font-size: var(--hs-text-13);
+  color: var(--hs-ink-3);
+  line-height: var(--hs-leading-snug);
 }
 
 .signin-card form {
   display: flex;
   flex-direction: column;
-  gap: var(--rs-space-3);
+  gap: var(--hs-space-3);
 }
 
 .signin-card .btn-primary {
   height: 38px;
-  margin-top: var(--rs-space-2);
-  border-radius: var(--rs-radius-md);
-  font-size: var(--rs-text-15);
+  margin-top: var(--hs-space-2);
+  border-radius: var(--hs-radius-md);
+  font-size: var(--hs-text-15);
 }
 
 /* ---------------------------------------------------------------- motion */
@@ -2841,17 +2841,17 @@ textarea.input {
    * template at this breakpoint would silently ignore the dividers. The resize effect already
    * pulls the columns in when the window is this narrow. */
   .article {
-    padding: var(--rs-space-8) var(--rs-space-6) 96px;
+    padding: var(--hs-space-8) var(--hs-space-6) 96px;
   }
 
   .article-title {
-    font-size: var(--rs-text-24);
+    font-size: var(--hs-text-24);
   }
 }
 
 @media (max-width: 1024px) {
   .app {
-    grid-template-columns: var(--rs-list-w) auto minmax(0, 1fr);
+    grid-template-columns: var(--hs-list-w) auto minmax(0, 1fr);
   }
 
   /* One divider, between the list and the article: the rail is a drawer here, so there is no
@@ -2874,14 +2874,14 @@ textarea.input {
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 30;
-    width: var(--rs-sidebar-w);
-    background-color: var(--rs-surface);
+    width: var(--hs-sidebar-w);
+    background-color: var(--hs-surface);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    border-right: 1px solid var(--rs-line);
+    border-right: 1px solid var(--hs-line);
     transform: translateX(-100%);
-    transition: transform var(--rs-dur-3) var(--rs-ease-enter);
-    box-shadow: var(--rs-shadow-4);
+    transition: transform var(--hs-dur-3) var(--hs-ease-enter);
+    box-shadow: var(--hs-shadow-4);
   }
 
 
@@ -2927,11 +2927,11 @@ textarea.input {
   }
 
   .article {
-    padding: var(--rs-space-6) var(--rs-space-5) 72px;
+    padding: var(--hs-space-6) var(--hs-space-5) 72px;
   }
 
   .article-title {
-    font-size: var(--rs-text-24);
+    font-size: var(--hs-text-24);
   }
 
   .reader-back {
@@ -2955,14 +2955,14 @@ textarea.input {
 .account-form {
   display: flex;
   flex-direction: column;
-  gap: var(--rs-space-3);
-  padding: var(--rs-space-4);
+  gap: var(--hs-space-3);
+  padding: var(--hs-space-4);
 }
 
 .account-form-actions {
   display: flex;
-  gap: var(--rs-space-2);
-  padding-top: var(--rs-space-1);
+  gap: var(--hs-space-2);
+  padding-top: var(--hs-space-1);
 }
 
 /* ---------------------------------------------------------------- import failures
@@ -2973,34 +2973,34 @@ textarea.input {
  */
 .import-failures {
   list-style: none;
-  margin: var(--rs-space-3) 0 0;
+  margin: var(--hs-space-3) 0 0;
   padding: 0;
   max-height: 260px;
   overflow-y: auto;
-  border: 1px solid var(--rs-line);
-  border-radius: var(--rs-radius-sm);
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius-sm);
 }
 
 .import-failures li {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: var(--rs-space-2) var(--rs-space-3);
-  font-size: var(--rs-text-12);
-  line-height: var(--rs-leading-snug);
+  padding: var(--hs-space-2) var(--hs-space-3);
+  font-size: var(--hs-text-12);
+  line-height: var(--hs-leading-snug);
 }
 
 .import-failures li + li {
-  border-top: 1px solid var(--rs-line);
+  border-top: 1px solid var(--hs-line);
 }
 
 .import-failure-title {
-  color: var(--rs-ink-1);
+  color: var(--hs-ink-1);
   font-weight: 550;
 }
 
 .import-failure-url {
-  font-size: var(--rs-text-11);
-  color: var(--rs-ink-4);
+  font-size: var(--hs-text-11);
+  color: var(--hs-ink-4);
   overflow-wrap: anywhere;
 }

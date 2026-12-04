@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    一键构建并启动 Riven 本地实例。
+    一键构建并启动 Hark 本地实例。
 
 .DESCRIPTION
     把「编译后端、构建前端、挑端口、起服务、等健康、打开浏览器」这几步合成一条命令。
@@ -43,13 +43,13 @@ $ErrorActionPreference = "Stop"
 # 脚本可能从任意目录被调用，一切相对路径都以仓库根为基准。
 $Root = Split-Path -Parent $PSScriptRoot
 $DistDir = Join-Path $Root "dist"
-$Bin = Join-Path $DistDir "riven.exe"
+$Bin = Join-Path $DistDir "hark.exe"
 $WebDir = Join-Path $Root "webapp"
 $WebDist = Join-Path $WebDir "dist"
 $ThemeDir = Join-Path $Root "theme"
 
 if (-not $IsWindows) {
-    $Bin = Join-Path $DistDir "riven"
+    $Bin = Join-Path $DistDir "hark"
 }
 
 # ---------------------------------------------------------------- 输出
@@ -165,7 +165,7 @@ if (Test-Stale -Artifact $Bin -Sources $goSources) {
     }
     Push-Location $Root
     try {
-        & go build -o $Bin ./cmd/riven
+        & go build -o $Bin ./cmd/hark
         if ($LASTEXITCODE -ne 0) { Fail "go build 失败（退出码 $LASTEXITCODE）" }
     } finally { Pop-Location }
     Write-Ok ("dist/ 已更新（" + [math]::Round((Get-Item -LiteralPath $Bin).Length / 1MB) + " MB）")
@@ -203,20 +203,20 @@ $DataDir = (Resolve-Path -LiteralPath $DataDir).Path
 # ---------------------------------------------------------------- 启动
 
 # 输出重定向到文件：初始化令牌是 stdout 打印的一次性字符串，只出现一次，必须落盘才能被读到。
-$LogPath = Join-Path $DataDir "riven.log"
+$LogPath = Join-Path $DataDir "hark.log"
 if (Test-Path -LiteralPath $LogPath) { Remove-Item -LiteralPath $LogPath -Force }
 
 Write-Step "启动服务"
 
-$env:RIVEN_ADDR = ":$Port"
-$env:RIVEN_DATA_DIR = $DataDir
-$env:RIVEN_APP_DIR = $WebDist
-$env:RIVEN_THEME_DIR = $ThemeDir
+$env:HARK_ADDR = ":$Port"
+$env:HARK_DATA_DIR = $DataDir
+$env:HARK_APP_DIR = $WebDist
+$env:HARK_THEME_DIR = $ThemeDir
 
 $proc = Start-Process -FilePath $Bin `
     -WorkingDirectory $Root `
     -RedirectStandardOutput $LogPath `
-    -RedirectStandardError (Join-Path $DataDir "riven.err.log") `
+    -RedirectStandardError (Join-Path $DataDir "hark.err.log") `
     -NoNewWindow `
     -PassThru
 
@@ -252,7 +252,7 @@ try {
 
     Write-Host ""
     Write-Host ("=" * 68) -ForegroundColor DarkGray
-    Write-Host "  Riven 已启动" -ForegroundColor Green
+    Write-Host "  Hark 已启动" -ForegroundColor Green
     Write-Host ""
     Write-Host "  地址      $target"
     Write-Host "  数据      $DataDir"

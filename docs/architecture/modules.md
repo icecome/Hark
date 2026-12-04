@@ -10,7 +10,7 @@
 
 ## 1. 进程组成
 
-一个进程同时承担四类工作，全部由 `cmd/riven/main.go` 装配：
+一个进程同时承担四类工作，全部由 `cmd/hark/main.go` 装配：
 
 ```
 main()
@@ -32,7 +32,7 @@ main()
 
 | 目录 | 职责 | 允许依赖 | 禁止 |
 | --- | --- | --- | --- |
-| `cmd/riven/` | 入口、参数解析、装配、优雅关闭 | 全部 internal 包 | 承载业务逻辑 |
+| `cmd/hark/` | 入口、参数解析、装配、优雅关闭 | 全部 internal 包 | 承载业务逻辑 |
 | `internal/config/` | 环境变量读取、默认值、合法性校验 | 标准库 | 依赖其他 internal 包 |
 | `internal/database/` | 打开数据库、迁移、pragma | `models` | 直接写业务查询 |
 | `internal/models/` | 表结构定义与常量枚举 | gorm tag | HTTP 类型、业务逻辑 |
@@ -50,7 +50,7 @@ main()
 ## 3. 依赖方向
 
 ```
-cmd/riven
+cmd/hark
    │
    ├─► handlers ──► middleware ──► auth ──► store ──► models ──► database
    │      │                        │
@@ -74,7 +74,7 @@ cmd/riven
 | 顺序 | 环节 | 代码位置 | 说明 |
 | --- | --- | --- | --- |
 | 1 | 全局中间件 | `handlers/router.go` | 请求日志、恢复、可信代理 |
-| 2 | 会话解析 | `middleware/session.go` | 读 `riven_session` cookie，解析出账号挂到 context；缺失不报错 |
+| 2 | 会话解析 | `middleware/session.go` | 读 `hark_session` cookie，解析出账号挂到 context；缺失不报错 |
 | 3 | 登录门禁 | `middleware.RequireUser` | 无账号时返回 401 |
 | 4 | 管理员门禁 | `middleware.RequireAdmin` | 非管理员返回 403 |
 | 5 | 处理函数 | `handlers/*.go` | 解析输入、调用 store、编码响应 |
@@ -105,7 +105,7 @@ cmd/riven
 
 ### 5.4 新增一个维护子命令
 
-1. 在 `cmd/riven/subcommands.go` 的 `switch` 增加分支，并在 `runSubcommand` 返回 `handled=true`。
+1. 在 `cmd/hark/subcommands.go` 的 `switch` 增加分支，并在 `runSubcommand` 返回 `handled=true`。
 2. 用 `flag.NewFlagSet` 定义参数，参数缺失时打印用法而非静默使用默认值。
 3. 子命令只操作已存在的数据库，不启动 HTTP 服务。
 4. 更新 [docs/reference/cli.md](../reference/cli.md)。
@@ -125,7 +125,7 @@ cmd/riven
 fetch.Service
 ├── Start(ctx)          启动调度 goroutine
 ├── poll loop           每分钟扫描一次到期订阅源
-├── worker pool         RIVEN_FETCH_CONCURRENCY 个并发 worker（默认 8）
+├── worker pool         HARK_FETCH_CONCURRENCY 个并发 worker（默认 8）
 ├── fetchOne(url)       发条件请求（ETag / If-Modified-Since）
 ├── feed.Parse()        解析成本地结构
 └── store.UpsertEntries 按 (feed_id, guid) 冲突忽略

@@ -4,13 +4,13 @@
 #
 #   webapp/   this project's own frontend, built in the image
 #   theme/    the theme package
-#   cmd/riven, internal/, go.mod   the server
+#   cmd/hark, internal/, go.mod   the server
 #
-#   docker build -t riven .
+#   docker build -t hark .
 #
 # The image ships one frontend: the self-built app in webapp/. An older third-party renderer can
-# still be mounted by pointing RIVEN_WEB_DIR at a directory prepared outside this repository; the
-# server falls back to it only when RIVEN_APP_DIR holds no index.html.
+# still be mounted by pointing HARK_WEB_DIR at a directory prepared outside this repository; the
+# server falls back to it only when HARK_APP_DIR holds no index.html.
 
 # ---------------------------------------------------------------- frontend build
 # The frontend is compiled here rather than committed: its output is a hash-named bundle that would
@@ -29,26 +29,26 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 # CGO off: the SQLite driver is pure Go, so the result is a static binary that runs on scratch.
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /riven ./cmd/riven
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /hark ./cmd/hark
 
 # ---------------------------------------------------------------- runtime
 # distroless static: no shell, no package manager, nothing to pivot through. The binary is static
 # and every path comes from the environment, so no libc is needed.
 FROM gcr.io/distroless/static-debian12:nonroot
 
-COPY --from=server /riven /riven
+COPY --from=server /hark /hark
 COPY --from=webapp /app/dist /app
 COPY theme /theme
 
 VOLUME ["/data"]
 EXPOSE 8080
 
-ENV RIVEN_ADDR=":8080" \
-    RIVEN_DATA_DIR="/data" \
-    RIVEN_APP_DIR="/app" \
-    RIVEN_THEME_DIR="/theme" \
-    RIVEN_FETCH_INTERVAL_MINUTES="120" \
-    RIVEN_SESSION_DAYS="30"
+ENV HARK_ADDR=":8080" \
+    HARK_DATA_DIR="/data" \
+    HARK_APP_DIR="/app" \
+    HARK_THEME_DIR="/theme" \
+    HARK_FETCH_INTERVAL_MINUTES="120" \
+    HARK_SESSION_DAYS="30"
 
 USER nonroot:nonroot
-ENTRYPOINT ["/riven"]
+ENTRYPOINT ["/hark"]

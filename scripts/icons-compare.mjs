@@ -4,7 +4,7 @@
  * 1:1 CSS pixels on both a light and the app's reading backgrounds.
  *
  * Why a second renderer: the app's surfaces are warm apple greys, not white, and a hairline glyph
- * that reads fine on pure white can disappear on `--rs-surface-3` at 13px. The sheet therefore
+ * that reads fine on pure white can disappear on `--hs-surface-3` at 13px. The sheet therefore
  * reproduces those two backgrounds instead of a neutral one.
  *
  * Standalone (no React, no build) so the comparison can be run before the app compiles. It reads

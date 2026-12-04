@@ -7,8 +7,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/riven/riven/internal/middleware"
-	"github.com/riven/riven/internal/models"
+	"github.com/hark/hark/internal/middleware"
+	"github.com/hark/hark/internal/models"
 )
 
 // Preferences is the reader's own configuration.

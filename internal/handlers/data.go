@@ -9,9 +9,9 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/riven/riven/internal/middleware"
-	"github.com/riven/riven/internal/models"
-	"github.com/riven/riven/internal/store"
+	"github.com/hark/hark/internal/middleware"
+	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/store"
 )
 
 // Data serves the reading surface: subscriptions, entries, read marks, stars, lists, inboxes and

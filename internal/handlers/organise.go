@@ -11,10 +11,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"github.com/riven/riven/internal/fetch"
-	"github.com/riven/riven/internal/middleware"
-	"github.com/riven/riven/internal/models"
-	"github.com/riven/riven/internal/store"
+	"github.com/hark/hark/internal/fetch"
+	"github.com/hark/hark/internal/middleware"
+	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/store"
 )
 
 // Organise serves categories, lists and OPML.
@@ -358,7 +358,7 @@ func (h *Organise) ExportOPML(c *gin.Context) {
 	body.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
 	body.WriteString(`<opml version="2.0">` + "\n")
 	body.WriteString("  <head>\n")
-	body.WriteString("    <title>Riven subscriptions</title>\n")
+	body.WriteString("    <title>Hark subscriptions</title>\n")
 	body.WriteString("    <dateCreated>" + time.Now().UTC().Format(time.RFC1123Z) + "</dateCreated>\n")
 	body.WriteString("  </head>\n")
 	body.WriteString("  <body>\n")
@@ -366,7 +366,7 @@ func (h *Organise) ExportOPML(c *gin.Context) {
 	body.WriteString("  </body>\n</opml>\n")
 
 	c.Header("Content-Type", "text/x-opml; charset=utf-8")
-	c.Header("Content-Disposition", `attachment; filename="riven-subscriptions.opml"`)
+	c.Header("Content-Disposition", `attachment; filename="hark-subscriptions.opml"`)
 	c.String(http.StatusOK, body.String())
 }
 

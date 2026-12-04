@@ -17,7 +17,7 @@ const LIST_MAX = 560
 /** The reading column never gives up more than this, so dragging cannot squeeze it out of view. */
 const READER_MIN = 380
 
-const STORAGE_KEY = "riven.columns"
+const STORAGE_KEY = "hark.columns"
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max)
@@ -39,8 +39,8 @@ export function fitColumns(widths: ColumnWidths, containerWidth: number): Column
 /** Writes the widths into the CSS variables the grid reads, without going through React. */
 function paint(container: HTMLElement | null, next: ColumnWidths): void {
   if (!container) return
-  container.style.setProperty("--rs-sidebar-w", `${next.sidebar}px`)
-  container.style.setProperty("--rs-list-w", `${next.list}px`)
+  container.style.setProperty("--hs-sidebar-w", `${next.sidebar}px`)
+  container.style.setProperty("--hs-list-w", `${next.list}px`)
 }
 
 function load(): ColumnWidths {

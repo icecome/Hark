@@ -1,11 +1,11 @@
 # Docker 部署
 
-用 Docker Compose 把 riven 部署到服务器，得到网页可访问的 RSS 阅读器。本文覆盖镜像构成、首次初始化、反向代理与升级。
+用 Docker Compose 把 hark 部署到服务器，得到网页可访问的 RSS 阅读器。本文覆盖镜像构成、首次初始化、反向代理与升级。
 
 ## 覆盖范围与读者
 
 - 覆盖：镜像构成、部署前置条件、首次初始化流程、反向代理配置、升级与回滚、验收判据。
-- 读者：要把 riven 部署到服务器的人。
+- 读者：要把 hark 部署到服务器的人。
 - 不用 Docker 的方式见 [docs/operations/deploy-binary.md](deploy-binary.md)；变量说明见 [docs/operations/configuration.md](configuration.md)。
 
 ## 1. 镜像构成
@@ -15,16 +15,16 @@
 | 阶段 | 基础镜像 | 产出 |
 | --- | --- | --- |
 | `webapp` | `node:22-alpine` | 自建前端编译产物 `/app/dist` |
-| `server` | `golang:1.26-alpine` | 静态二进制 `/riven`（`CGO_ENABLED=0`） |
+| `server` | `golang:1.26-alpine` | 静态二进制 `/hark`（`CGO_ENABLED=0`） |
 | 运行阶段 | `gcr.io/distroless/static-debian12:nonroot` | 上述两者 + `theme/` |
 
-运行镜像里没有 shell、没有包管理器、没有 libc 依赖。可执行文件只有 `/riven`，因此探活由二进制自身的 `-health` 完成。
+运行镜像里没有 shell、没有包管理器、没有 libc 依赖。可执行文件只有 `/hark`，因此探活由二进制自身的 `-health` 完成。
 
 镜像内的目录：
 
 | 路径 | 内容 | 来源 |
 | --- | --- | --- |
-| `/riven` | 服务二进制 | `server` 阶段构建 |
+| `/hark` | 服务二进制 | `server` 阶段构建 |
 | `/app` | 自建前端产物 | `webapp` 阶段构建 |
 | `/theme` | 主题包 | 构建上下文中的 `theme/` |
 | `/data` | SQLite 与运行时状态 | 卷，持久化 |
@@ -46,7 +46,7 @@
 仓库根目录就是完整的部署单元。`webapp/` 在镜像构建时编译，不需要在服务器上准备 Node 环境。
 
 ```bash
-scp -r riven/ user@server:~/
+scp -r hark/ user@server:~/
 ```
 
 上传内容不含 `repo/`、`electron-runtime/`、`.testdata/`、`.demo/`、`dist/`（已在 `.gitignore` 中排除）。
@@ -54,14 +54,14 @@ scp -r riven/ user@server:~/
 ### 3.2 构建并启动
 
 ```bash
-cd ~/riven
+cd ~/hark
 docker compose up -d --build
 ```
 
 ### 3.3 取首次令牌
 
 ```bash
-docker compose logs riven | grep token
+docker compose logs hark | grep token
 ```
 
 日志中会打印一条一次性初始化令牌。
@@ -78,7 +78,7 @@ docker compose logs riven | grep token
 | --- | --- |
 | 初始账号 | 首次启动自动创建 `admin@example.com` |
 | 初始凭据 | 只有一次性令牌，**没有默认密码** |
-| 令牌特性 | 24 小时有效（可通过 `RIVEN_SETUP_TOKEN_HOURS` 调整），只能用一次 |
+| 令牌特性 | 24 小时有效（可通过 `HARK_SETUP_TOKEN_HOURS` 调整），只能用一次 |
 | 强制步骤 | 登录后必须改邮箱并设密码，不能跳过 |
 | 令牌丢失 | 在数据库所在主机用管理员身份重发令牌，见 [docs/reference/cli.md](../reference/cli.md) |
 
@@ -96,7 +96,7 @@ rss.example.com {
 }
 ```
 
-Caddy 自动处理 HTTPS 与转发头。容器部署时把 `127.0.0.1:8080` 换成容器名与端口，例如 `riven:8080`。
+Caddy 自动处理 HTTPS 与转发头。容器部署时把 `127.0.0.1:8080` 换成容器名与端口，例如 `hark:8080`。
 
 ### 5.2 nginx
 
@@ -122,15 +122,15 @@ server {
 
 | 变量 | 设置 | 原因 |
 | --- | --- | --- |
-| `RIVEN_SECURE_COOKIES` | `true` | cookie 只在 HTTPS 下发送 |
-| `RIVEN_TRUSTED_PROXIES` | 代理的地址 | 取回真实客户端 IP |
+| `HARK_SECURE_COOKIES` | `true` | cookie 只在 HTTPS 下发送 |
+| `HARK_TRUSTED_PROXIES` | 代理的地址 | 取回真实客户端 IP |
 
 代理未转发 `Host` 时，服务生成的链接会指向容器内部地址。
 
 ## 6. 升级
 
 ```bash
-cd ~/riven
+cd ~/hark
 # 替换代码或拉取新版本
 docker compose up -d --build
 ```
@@ -144,7 +144,7 @@ docker compose up -d --build
 | 只回滚镜像 | 改回旧镜像标签后 `docker compose up -d` |
 | 代码回滚 | `git checkout <旧提交>` 后重新 `--build` |
 | 数据回滚 | 停服务，用备份覆盖 `/data`，再启动 |
-| 只想切回旧界面 | `RIVEN_APP_DIR=""`，重启，不重建镜像 |
+| 只想切回旧界面 | `HARK_APP_DIR=""`，重启，不重建镜像 |
 
 ## 8. 验收判据
 
@@ -166,10 +166,10 @@ healthcheck 由 `docker-compose.yml` 定义，间隔 30 秒，超时 5 秒，重
 
 | 操作 | 命令 |
 | --- | --- |
-| 看日志 | `docker compose logs -f riven` |
-| 重启 | `docker compose restart riven` |
-| 停服务 | `docker compose stop riven` |
-| 进容器执行子命令 | `docker compose exec riven /riven stats` |
+| 看日志 | `docker compose logs -f hark` |
+| 重启 | `docker compose restart hark` |
+| 停服务 | `docker compose stop hark` |
+| 进容器执行子命令 | `docker compose exec hark /hark stats` |
 | 备份数据 | 见 [docs/operations/backup-restore.md](backup-restore.md) |
 
 容器内没有 shell，因此 `exec` 只能直接调用二进制。
@@ -179,9 +179,9 @@ healthcheck 由 `docker-compose.yml` 定义，间隔 30 秒，超时 5 秒，重
 | 现象 | 原因 | 处置 |
 | --- | --- | --- |
 | `docker compose up` 报端口占用 | 宿主 8080 已被占用 | 改映射端口或停掉占用进程 |
-| healthcheck 一直 `starting` | 进程启动失败，看日志 | `docker compose logs riven` |
+| healthcheck 一直 `starting` | 进程启动失败，看日志 | `docker compose logs hark` |
 | 访问首页 503 | 镜像里没有前端产物 | 确认 `webapp` 阶段构建成功，且 `/app/index.html` 存在 |
-| 登录后立即掉线 | 通过 HTTPS 访问但 `RIVEN_SECURE_COOKIES=false`，或反之 | 按第 5.3 节对齐 |
+| 登录后立即掉线 | 通过 HTTPS 访问但 `HARK_SECURE_COOKIES=false`，或反之 | 按第 5.3 节对齐 |
 | 抓取全部失败 | 容器内出站网络受限 | 在容器内验证出站连通性，参见 [docs/operations/troubleshooting.md](troubleshooting.md) |
 
 完整的错误码速查表见 [docs/operations/troubleshooting.md](troubleshooting.md)。

@@ -1,6 +1,6 @@
 # 日常维护
 
-本文说明 riven 运行期的维护动作：抓取健康状况、数据修复、日志观察与容量判断。
+本文说明 hark 运行期的维护动作：抓取健康状况、数据修复、日志观察与容量判断。
 
 ## 覆盖范围与读者
 
@@ -13,9 +13,9 @@
 | 项目 | 实际取值 | 位置 |
 | --- | --- | --- |
 | 调度粒度 | 每 1 分钟扫描一次到期源 | `internal/fetch/service.go` |
-| 默认间隔 | `RIVEN_FETCH_INTERVAL_MINUTES`，默认 120 分钟 | `internal/config/config.go` |
-| 并发 | `RIVEN_FETCH_CONCURRENCY`，默认 8 | 同上 |
-| 单次超时 | `RIVEN_FETCH_TIMEOUT_SECONDS`，默认 15 秒 | 同上 |
+| 默认间隔 | `HARK_FETCH_INTERVAL_MINUTES`，默认 120 分钟 | `internal/config/config.go` |
+| 并发 | `HARK_FETCH_CONCURRENCY`，默认 8 | 同上 |
+| 单次超时 | `HARK_FETCH_TIMEOUT_SECONDS`，默认 15 秒 | 同上 |
 | 抓取范围 | 遍历 `feeds` 表，不按用户 | `internal/fetch/service.go` |
 
 抓取只遍历源表，所以用户数与抓取压力无关。10 个用户订阅同一个源，实际只抓一次。
@@ -40,18 +40,18 @@
 
 | 场景 | 命令 | 停机要求 |
 | --- | --- | --- |
-| 查看行数、判断是否需要修复 | `/riven stats` | 不需要 |
-| 列表摘要里出现 HTML 标签 | `/riven backfill-text --dry-run` 再执行 | 建议停机 |
-| 打开文章报「not found」 | `/riven backfill-ids --dry-run` 再执行 | **必须停机** |
+| 查看行数、判断是否需要修复 | `/hark stats` | 不需要 |
+| 列表摘要里出现 HTML 标签 | `/hark backfill-text --dry-run` 再执行 | 建议停机 |
+| 打开文章报「not found」 | `/hark backfill-ids --dry-run` 再执行 | **必须停机** |
 
 容器内调用：
 
 ```bash
-docker compose exec riven /riven stats
-docker compose stop riven
-docker compose run --rm riven /riven backfill-ids --dry-run
-docker compose run --rm riven /riven backfill-ids
-docker compose start riven
+docker compose exec hark /hark stats
+docker compose stop hark
+docker compose run --rm hark /hark backfill-ids --dry-run
+docker compose run --rm hark /hark backfill-ids
+docker compose start hark
 ```
 
 先跑试运行，确认影响行数之后再执行。`backfill-ids` 在单个事务里改写主键与全部外键，中途失败数据库保持原样。
@@ -71,7 +71,7 @@ docker compose start riven
 ### 3.2 数据量
 
 ```bash
-docker compose exec riven /riven stats
+docker compose exec hark /hark stats
 ```
 
 | 指标 | 关注点 |
@@ -85,8 +85,8 @@ docker compose exec riven /riven stats
 
 | 文件 | 正常状态 |
 | --- | --- |
-| `riven.db` | 随文章数稳定增长 |
-| `riven.db-wal` | 周期性回落；长期不回落说明有长事务或服务未正常关闭 |
+| `hark.db` | 随文章数稳定增长 |
+| `hark.db-wal` | 周期性回落；长期不回落说明有长事务或服务未正常关闭 |
 
 WAL 长期不回落时的处置：停服务后确认 WAL 已合并，必要时拷贝整个目录作为备份后再重启。
 
@@ -104,18 +104,18 @@ WAL 长期不回落时的处置：停服务后确认 WAL 已合并，必要时�
 | 项目 | 说明 |
 | --- | --- |
 | 输出 | 标准输出与标准错误，由 Docker 收集 |
-| 查看 | `docker compose logs -f riven` |
+| 查看 | `docker compose logs -f hark` |
 | 首次启动 | 日志中含一次性初始化令牌 |
-| 失败信息 | 以 `riven: <错误>` 形式出现在标准错误 |
+| 失败信息 | 以 `hark: <错误>` 形式出现在标准错误 |
 
-`RIVEN_DEBUG=true` 会打印每条 SQL，只用于排查，用完改回。
+`HARK_DEBUG=true` 会打印每条 SQL，只用于排查，用完改回。
 
 ## 6. 重启与关闭
 
 | 动作 | 命令 | 说明 |
 | --- | --- | --- |
-| 重启 | `docker compose restart riven` | 抓取调度重新开始 |
-| 停止 | `docker compose stop riven` | 优雅关闭，等待进行中的请求结束 |
+| 重启 | `docker compose restart hark` | 抓取调度重新开始 |
+| 停止 | `docker compose stop hark` | 优雅关闭，等待进行中的请求结束 |
 | 重建 | `docker compose up -d --build` | 改了代码或 Dockerfile 时 |
 
 收到 SIGINT 或 SIGTERM 后进程优雅关闭；容器 `stop` 会发送 SIGTERM。

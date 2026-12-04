@@ -101,12 +101,12 @@ var setupTemplate = template.Must(template.New("setup").Parse(`<!doctype html>
 {{else if .HasUser}}
   <h1>You are signed in</h1>
   <p class="sub">Your account is ready.</p>
-  <button onclick="location.href='/'">Open Riven</button>
+  <button onclick="location.href='/'">Open Hark</button>
 {{else if .Exhausted}}
   <h1>Enrolment token expired</h1>
   <p class="sub">No account on this instance has a password yet, and the one-time token from first boot has expired or was already used. Nothing can sign in until it is reissued.</p>
   <p class="hint">The first-boot token is printed in the container log and expires after 24 hours by default:</p>
-  <p class="hint"><code class="cmd">docker compose logs riven | grep token</code></p>
+  <p class="hint"><code class="cmd">docker compose logs hark | grep token</code></p>
   <p class="hint">If it has expired, an administrator has to issue a fresh one for the account at <code>/admin/users</code>.</p>
 {{else if .TokenRequired}}
   <h1>A token is required</h1>
@@ -128,7 +128,7 @@ var setupTemplate = template.Must(template.New("setup").Parse(`<!doctype html>
     <button type="submit">Set up account</button>
   </form>
   <p class="hint">The token works once and expires after 24 hours. After this step you sign in with the email and password you set here.</p>
-  <p class="hint">Where is the token? <code class="cmd">docker compose logs riven | grep token</code></p>
+  <p class="hint">Where is the token? <code class="cmd">docker compose logs hark | grep token</code></p>
 {{end}}
 <div class="msg" id="msg" hidden></div>
 </div>
@@ -192,7 +192,7 @@ var usersTemplate = template.Must(template.New("users").Parse(`<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Accounts · Riven</title>
+<title>Accounts · Hark</title>
 <style>
   :root {
     --canvas: #f7f7f7; --surface: #fff; --text: #0a0a0a; --text-2: #737373;
@@ -367,7 +367,7 @@ var feedsTemplate = template.Must(template.New("feeds").Parse(`<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="30">
-<title>Feeds · Riven</title>
+<title>Feeds · Hark</title>
 <style>
   :root {
     --canvas: #f7f7f7; --surface: #fff; --text: #0a0a0a; --text-2: #737373;

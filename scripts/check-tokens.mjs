@@ -3,7 +3,7 @@
  * Token integrity check for webapp/src/styles.
  *
  * Why this exists: `npm run build` runs `tsc -b` then `vite build`. Neither parses CSS
- * custom properties, so a typo in `var(--rs-brand)` — or a token renamed in tokens.css but
+ * custom properties, so a typo in `var(--hs-brand)` — or a token renamed in tokens.css but
  * not in app.css — fails silently at runtime, falling back to the inherited value or to
  * transparent. This script is the only mechanical guard against that class of mistake.
  *
@@ -28,7 +28,7 @@
  * `newName`-only removals use an empty string, and the check then runs against the projected
  * stylesheets:
  *
- *   [["--rs-accent", "--rs-brand"], ["--rs-icon-h", "--rs-control-h-sm"], ["--rs-glass", ""]]
+ *   [["--hs-accent", "--hs-brand"], ["--hs-icon-h", "--hs-control-h-sm"], ["--hs-glass", ""]]
  *
  * A pair with an empty new name means "delete the declaration and every var() that used it":
  * the reference is dropped rather than rewritten, so the report shows what would break if the
@@ -101,7 +101,7 @@ function loadRenames(argv) {
  * The rename is deliberately literal: it rewrites the NAME EVERYWHERE (declaration, reference
  * and comment) instead of trying to distinguish `var(--a)` from `--a)` by trailing characters.
  * That distinction is what made an earlier revision fail silently — with the closing `)` of a
- * reference counted as part of the name, `--rs-glass` never matched inside `var(--rs-glass)`
+ * reference counted as part of the name, `--hs-glass` never matched inside `var(--hs-glass)`
  * and the simulation reported 0 problems for every input. A comment is rewritten too, which is
  * harmless (the checker ignores prose) and keeps the projected file honest to read.
  */
@@ -111,18 +111,18 @@ function project(source, renames) {
   let next = source
   for (const [from, to] of renames) {
     const escaped = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    // `(^|[^-a-z0-9])` guards the head so `--rs-accent` cannot touch `--rs-accent-fill`; the
+    // `(^|[^-a-z0-9])` guards the head so `--hs-accent` cannot touch `--hs-accent-fill`; the
     // tail lookahead does the same for the other direction. `)` is not in the class, so a
     // reference matches.
     const name = new RegExp(`(^|[^-a-z0-9])${escaped}(?![a-z0-9-])`, "gi")
 
     if (to === "") {
       // Deletion: a `--token: value;` line goes away, and every `var(--token)` that read it is
-      // rewritten to a name that will not resolve. `--rs-deleted-x` is kept out of the renamed
+      // rewritten to a name that will not resolve. `--hs-deleted-x` is kept out of the renamed
       // declarations on purpose, so the report shows those references as MISSING — which is
       // exactly what a hand-deleted token does to a rule nobody edited.
       next = next.replace(new RegExp(`^\\s*${escaped}\\s*:[^;]*;?[ \\t]*$`, "gim"), "")
-      next = next.replace(name, "$1--rs-deleted-removed")
+      next = next.replace(name, "$1--hs-deleted-removed")
     } else {
       next = next.replace(name, `$1${to}`)
     }
@@ -136,7 +136,7 @@ const renames = loadRenames(process.argv)
  * Self-test for the simulation, run before any real work.
  *
  * The first revision of `project()` matched token names with a trailing `(?![a-z0-9-])` guard,
- * which treated the `)` of `var(--rs-glass)` as part of the name: the rename never fired, and
+ * which treated the `)` of `var(--hs-glass)` as part of the name: the rename never fired, and
  * every simulation reported "0 problems". A checker that silently passes is worse than one that
  * fails, because the output looks like a clean bill of health.
  *
@@ -144,15 +144,15 @@ const renames = loadRenames(process.argv)
  * the canary survives, the script aborts instead of printing a report nobody can rely on.
  */
 function selfTest() {
-  const canary = project("a { color: var(--rs-canary); }", new Map([["--rs-canary", "--rs-gone"]]))
-  if (!canary.includes("var(--rs-gone)") || canary.includes("var(--rs-canary)")) {
-    console.error("check-tokens: simulator self-test failed — rename did not rewrite var(--rs-canary).")
+  const canary = project("a { color: var(--hs-canary); }", new Map([["--hs-canary", "--hs-gone"]]))
+  if (!canary.includes("var(--hs-gone)") || canary.includes("var(--hs-canary)")) {
+    console.error("check-tokens: simulator self-test failed — rename did not rewrite var(--hs-canary).")
     console.error("            A simulation that reports 0 after breaking is a false pass; aborting.")
     process.exit(2)
   }
 
-  const drop = project(":root { --rs-canary: #000; } a { color: var(--rs-canary); }", new Map([["--rs-canary", ""]]))
-  if (drop.includes("--rs-canary:") || drop.includes("var(--rs-canary)")) {
+  const drop = project(":root { --hs-canary: #000; } a { color: var(--hs-canary); }", new Map([["--hs-canary", ""]]))
+  if (drop.includes("--hs-canary:") || drop.includes("var(--hs-canary)")) {
     console.error("check-tokens: simulator self-test failed — deletion left the token behind.")
     process.exit(2)
   }
@@ -161,7 +161,7 @@ function selfTest() {
 if (renames.size > 0) selfTest()
 
 const files = readdirSync(STYLES_DIR).filter((name) => name.endsWith(".css"))
-// The icon gallery lives outside styles/ but still consumes --rs-* tokens.
+// The icon gallery lives outside styles/ but still consumes --hs-* tokens.
 const gallery = "../__icon-gallery__/gallery.css"
 if (existsSync(join(STYLES_DIR, gallery))) files.push(gallery)
 const raw = new Map(files.map((name) => [name, readFileSync(join(STYLES_DIR, name), "utf8")]))
@@ -175,7 +175,7 @@ if (tokensSource === undefined) {
 
 const defined = new Set(declarations(tokensSource))
 
-// A token referenced by another token (e.g. --rs-rail-text: calc(var(--rs-rail-gutter) ...))
+// A token referenced by another token (e.g. --hs-rail-text: calc(var(--hs-rail-gutter) ...))
 // counts as a use, so references are gathered from every file including tokens.css itself.
 const used = new Map()
 for (const [name, source] of sources) {
@@ -199,7 +199,7 @@ if (missing.length > 0) {
   for (const token of missing) console.error(line(token, [...used.get(token)].join(", ")))
   console.error("\nA var() on an undefined token renders as transparent or inherited, with no build error.")
 } else {
-  console.log(`MISSING  0  every var(--rs-*) resolves to a declaration in ${TOKENS_FILE}`)
+  console.log(`MISSING  0  every var(--hs-*) resolves to a declaration in ${TOKENS_FILE}`)
 }
 
 if (unused.length > 0) {

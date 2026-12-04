@@ -1,6 +1,6 @@
 # 数据模型与存储
 
-本文列出 riven 的全部数据表、关键索引、字段语义与迁移方式。
+本文列出 hark 的全部数据表、关键索引、字段语义与迁移方式。
 
 ## 覆盖范围与读者
 
@@ -12,7 +12,7 @@
 
 | 项目 | 取值 | 位置 |
 | --- | --- | --- |
-| 数据库文件 | `<RIVEN_DATA_DIR>/riven.db` | `internal/database/db.go` |
+| 数据库文件 | `<HARK_DATA_DIR>/hark.db` | `internal/database/db.go` |
 | 隔离级别与并发 | `journal_mode=WAL`、`busy_timeout=5000`、`foreign_keys=1`、`synchronous=NORMAL` | DSN 参数 |
 | 连接池 | 最大 1 个连接（SQLite 单写者） | `SetMaxOpenConns(1)` |
 | 时间戳 | 一律 UTC，`NowFunc` 强制 | gorm 配置 |
@@ -95,7 +95,7 @@
 
 两张表都以 `token_hash` 为主键，只存哈希不存原文。原始令牌只在生成时返回一次：
 
-- `sessions.token_hash`：登录后写入，cookie `riven_session` 里放原文。
+- `sessions.token_hash`：登录后写入，cookie `hark_session` 里放原文。
 - `auth_tokens.purpose`：区分令牌用途；`expires_at` 控制有效期。
 
 ## 4. 数据隔离与共享
@@ -123,14 +123,14 @@
 
 ## 6. 备份单元
 
-备份单位是 `RIVEN_DATA_DIR` 整个目录。SQLite 在 WAL 模式下把新写入放在 `riven.db-wal`，只拷 `riven.db` 会丢最近的数据。完整流程见 [docs/operations/backup-restore.md](../operations/backup-restore.md)。
+备份单位是 `HARK_DATA_DIR` 整个目录。SQLite 在 WAL 模式下把新写入放在 `hark.db-wal`，只拷 `hark.db` 会丢最近的数据。完整流程见 [docs/operations/backup-restore.md](../operations/backup-restore.md)。
 
 ## 7. 容量与观察
 
 `stats` 子命令输出各表的行数，用于判断是否需要清理或引入索引：
 
 ```
-docker compose exec riven /riven stats --data-dir /data
+docker compose exec hark /hark stats --data-dir /data
 ```
 
 参数说明见 [docs/reference/cli.md](../reference/cli.md)。
@@ -138,5 +138,5 @@ docker compose exec riven /riven stats --data-dir /data
 | 观察项 | 阈值参考 | 处置 |
 | --- | --- | --- |
 | `entries` 行数 | 超过百万级 | 考虑按时间清理与归档 |
-| `riven.db-wal` 体积 | 持续大于数据库本体 | 检查是否有长事务；`stats` 前后对比 |
+| `hark.db-wal` 体积 | 持续大于数据库本体 | 检查是否有长事务；`stats` 前后对比 |
 | `feeds.next_retry_at` 集中堆积 | 大量源同时进入退避 | 排查出站网络与目标站点可用性 |

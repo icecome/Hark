@@ -1,6 +1,6 @@
 # 兼容接口
 
-本文说明兼容接口的契约：`web/` 下那套第三方渲染层构建产物所期望的响应形状，以及 riven 为满足这些形状所做的取舍。这是兼容层文档，不是设计目标——字段命名与响应包装都由既有前端决定，本项目只负责照抄形状。
+本文说明兼容接口的契约：`web/` 下那套第三方渲染层构建产物所期望的响应形状，以及 hark 为满足这些形状所做的取舍。这是兼容层文档，不是设计目标——字段命名与响应包装都由既有前端决定，本项目只负责照抄形状。
 
 自建前端使用另一套接口，见 [docs/api/v1.md](v1.md)。
 
@@ -29,7 +29,7 @@
 | 会话端点 | `GET /better-auth/get-session` |
 | 响应结构 | `{ session, user, role, feedSubscriptionLimit, rsshubSubscriptionLimit }` |
 | 客户端校验方式 | 只按结构解析，不校验签发来源 |
-| 会话 cookie | `riven_session`，HttpOnly |
+| 会话 cookie | `hark_session`，HttpOnly |
 | 退出 | `POST /better-auth/sign-out` |
 
 渲染层不校验会话令牌的来源与签发方，只要求结构正确。这是本项目能实现自托管认证的前提。
