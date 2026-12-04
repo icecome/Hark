@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-vp="desktop">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>riven · 界面设计方案预览</title>
+<style>
+/* ============================================================================
+   riven redesign preview — a static rendering of docs/design/design-system.md.
+   Not the app. No build step, no dependency. Values mirror the token table so the
+   two can be diffed line by line.
+
+   Palette law enforced here:
+     - every ground is neutral (light #fff..#f0f0f0, dark #1c1c1c..#333)
+     - no colour, gradient or translucent material as a background
+     - brand colour appears only on: primary fill, unread dot, selected view glyph,
+       focus ring, brand mark. Nothing else.
+   ============================================================================ */
+:root{
+  color-scheme:light;
+  --brand:#005a9e; --brand-fill:#005a9e; --brand-fill-h:#004f8b; --on-brand:#fff;
+  --brand-container:#e8f1fb; --on-brand-container:#004578; --focus-ring:#005a9e;
+  --ground:#f3f3f3; --surface:#fff; --surface-2:#f7f7f7; --surface-3:#f0f0f0;
+  --ink-1:#242424; --ink-2:#424242; --ink-3:#616161; --ink-4:#676767;
+  --ink-title-read:#4a4a4a;
+  --line:rgb(0 0 0/.09); --line-2:rgb(0 0 0/.12); --stroke:#8a8a8a;
+  --row-hover:rgb(0 0 0/.04); --row-selected:rgb(0 0 0/.065);
+  --danger:#b3261e; --danger-container:#fbe9e7; --success:#0b6a2f;
+  --warning:#6b4400; --warning-container:#fcf0dc;
+  --r-xs:4px; --r-sm:6px; --r-md:8px; --r-lg:12px; --r-xl:16px; --r-2xl:28px;
+  --el-1:0 8px 24px -8px rgb(0 0 0/.24),0 2px 6px -2px rgb(0 0 0/.1);
+  --el-2:0 24px 64px -16px rgb(0 0 0/.28),0 8px 20px -8px rgb(0 0 0/.12);
+  --chip:0 1px 2px rgb(0 0 0/.06);
+  --font-ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Noto Sans CJK SC",system-ui,sans-serif;
+  --font-read:"New York","Iowan Old Style","Charter",Cambria,"Source Han Serif SC","Songti SC","Noto Serif CJK SC",Georgia,serif;
+  --font-mono:"SF Mono","Cascadia Mono",ui-monospace,Consolas,monospace;
+  --dur-1:100ms; --dur-2:180ms; --dur-3:280ms;
+  --ease:cubic-bezier(.2,0,0,1); --ease-in:cubic-bezier(.05,.7,.1,1);
+  --rail-w:264px; --list-w:400px; --row-h:112px;  /* 规范 §4.2：12+16+15×1.4×2+13×1.5×2+3 = 112 */
+}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --brand:#79b8f2; --brand-fill:#79b8f2; --brand-fill-h:#8cc5f5; --on-brand:#0a0a0a;
+  --brand-container:#27384a; --on-brand-container:#cfe6fb; --focus-ring:#79b8f2;
+  --ground:#1c1c1c; --surface:#252525; --surface-2:#2d2d2d; --surface-3:#333;
+  --ink-1:#f5f5f5; --ink-2:#d6d6d6; --ink-3:#b0b0b0; --ink-4:#a3a3a3;
+  --ink-title-read:#b8b8b8;
+  --line:rgb(255 255 255/.1); --line-2:rgb(255 255 255/.16); --stroke:#808080;
+  --row-hover:rgb(255 255 255/.05); --row-selected:rgb(255 255 255/.08);
+  --danger:#f2b8b5; --danger-container:#3B1F1D; --success:#7ed6a2;  /* 与规范 §2.4 / verify 脚本一致 (on=#F2B8B5 = 8.79) */
+  --warning:#f0c674; --warning-container:#3a3226;
+  --el-1:0 8px 24px -8px rgb(0 0 0/.35),0 2px 6px -2px rgb(0 0 0/.2);
+  --el-2:0 24px 64px -16px rgb(0 0 0/.45),0 8px 20px -8px rgb(0 0 0/.3);
+  --chip:0 1px 2px rgb(0 0 0/.4);
+}
+*{box-sizing:border-box}
+/* 图标统一入口：<svg class="ic" style="--s:16px"><use href="#i-star"/>
+   所有字形来自 Material Symbols Rounded 400（本地 .iconwork 提取），
+   路径本身是圆角闭合曲线，没有一处 stroke-linejoin，缩到 11px 仍保持圆润。 */
+.ic{width:var(--s,16px);height:var(--s,16px);display:block;flex-shrink:0;fill:currentColor}
+.ic[data-outline]{fill:currentColor}
+html,body{height:100%}
+body{
+  margin:0;font-family:var(--font-ui);color:var(--ink-1);background:var(--ground);
+  -webkit-font-smoothing:antialiased;font-size:13px;
+}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px;border-radius:var(--r-sm)}
+::selection{background:var(--brand-container)}
+
+/* ---------- page chrome (not part of the design) ---------- */
+.preview-bar{
+  position:sticky;top:0;z-index:100;display:flex;align-items:center;gap:8px;
+  padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--line);
+}
+.preview-bar h1{font-size:13px;font-weight:600;margin:0 12px 0 0;letter-spacing:-.01em}
+.seg{display:flex;gap:2px;padding:2px;border-radius:var(--r-sm);background:var(--surface-3)}
+.seg button{height:26px;padding:0 10px;border-radius:var(--r-xs);font-size:12px;font-weight:500;color:var(--ink-3)}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink-1);box-shadow:var(--chip)}
+.preview-bar .spacer{flex:1}
+.hint{font-size:11px;color:var(--ink-4)}
+
+/* ---------- viewport frames ---------- */
+.stage{padding:20px;display:flex;justify-content:center}
+.frame{
+  width:100%;max-width:1440px;height:calc(100vh - 100px);min-height:560px;
+  border-radius:var(--r-lg);overflow:hidden;background:var(--ground);
+  border:1px solid var(--line);box-shadow:var(--el-1);
+  transition:max-width var(--dur-3) var(--ease);
+}
+html[data-vp=tablet] .frame{max-width:820px}
+/* 手机 frame 不得大于「视口减去 stage 左右 padding(24px) 与边框(2px)」，
+   否则在 430px 视口里 414px 固定宽度会溢出，缩略图列被裁到视口外。 */
+html[data-vp=phone]  .frame{max-width:min(414px, 100vw - 26px);height:calc(100vh - 100px)}
+html[data-vp=phone]  .stage{padding:20px 12px}
+
+/* 三栏用 3 列 + 1px gap 表达分隔：gap 处露出 .app 的 --line 背景，形成发丝线。
+   早期稿写 5 列（含两条 1px 分隔条占位），但 DOM 只有 rail/pane/reader 三个元素，
+   Grid 自动把 pane 塞进第 2 列（1px）、reader 塞进第 3 列（400px），第 5 列空置——
+   实测 .pane w=1、.reader w=400、右侧空白。3 列 + gap 让 tablet/phone 隐藏 rail 后自然对齐。 */
+.app{display:grid;height:100%;overflow:hidden;background:var(--line);gap:1px}
+html[data-vp=desktop] .app{grid-template-columns:var(--rail-w) var(--list-w) minmax(0,1fr)}
+html[data-vp=tablet]  .app{grid-template-columns:var(--list-w) minmax(0,1fr)}
+html[data-vp=phone]   .app{grid-template-columns:minmax(0,1fr);gap:0}
+
+/* ---------- rail ---------- */
+.rail{
+  display:flex;flex-direction:column;min-width:0;overflow:hidden;
+  background:var(--surface-2);            /* opaque, not glass */
+  border-right:1px solid var(--line);
+}
+html[data-vp=tablet] .rail,html[data-vp=phone] .rail{display:none}
+.rail-head{display:flex;align-items:center;gap:8px;height:52px;padding:0 12px;flex-shrink:0}
+.brand{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.brand-mark{
+  display:grid;place-items:center;width:26px;height:26px;border-radius:var(--r-md);
+  background:var(--brand-fill);color:var(--on-brand);flex-shrink:0;
+}
+.brand-name{font-family:var(--font-read);font-size:16px;font-weight:600;letter-spacing:-.008em}
+.ibtn{
+  position:relative;display:grid;place-items:center;width:28px;height:28px;
+  border-radius:var(--r-sm);color:var(--ink-3);
+  transition:background-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease);
+}
+.ibtn::before{content:"";position:absolute;inset:-3px;border-radius:var(--r-sm)}
+.ibtn:hover{background:var(--row-hover);color:var(--ink-1)}
+
+.search{position:relative;display:flex;align-items:center;margin:0 12px 12px;flex-shrink:0}
+.search svg{position:absolute;left:9px;color:var(--ink-4);pointer-events:none}
+.search input{
+  width:100%;height:32px;padding:0 32px;border:1px solid transparent;border-radius:var(--r-sm);
+  background:var(--surface-3);color:var(--ink-1);font-size:12px;
+}
+.search input::placeholder{color:var(--ink-4)}
+.search input:focus{outline:2px solid var(--brand);outline-offset:0;background:var(--surface)}
+
+.views{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:0 12px 12px}
+.view{display:grid;place-items:center;height:28px;border-radius:var(--r-sm);color:var(--ink-3);
+  transition:background-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease)}
+.view:hover{background:var(--row-hover);color:var(--ink-1)}
+.view[aria-pressed=true]{color:var(--brand)}
+
+.rail-body{flex:1;min-height:0;overflow-y:auto;padding:0 12px}
+.nav-group{display:grid;gap:1px;margin-bottom:12px}
+.nav-label{font-size:11px;font-weight:600;color:var(--ink-4);letter-spacing:.04em;
+  padding:8px 8px 4px;text-transform:uppercase}
+.nav-item{
+  display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;
+  border-radius:var(--r-sm);font-size:13px;color:var(--ink-2);text-align:left;
+  transition:background-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease);
+}
+.nav-item:hover{background:var(--row-hover);color:var(--ink-1)}
+.nav-item[aria-current=true]{background:var(--row-selected);color:var(--ink-1);font-weight:500}
+.nav-item .slot{width:16px;height:16px;display:grid;place-items:center;flex-shrink:0;color:var(--ink-3)}
+.nav-item[aria-current=true] .slot{color:var(--ink-1)}
+.nav-item .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-item.is-child{padding-left:24px}
+.count{font-size:11px;font-variant-numeric:tabular-nums;color:var(--ink-4);flex-shrink:0}
+.nav-item[aria-current=true] .count{color:var(--ink-3)}
+/* 行尾标记（私密锁 / 抓取失败 / 已隐藏）必须落在同一视觉基线上。
+   做法：三者共用一个 16×16 的固定盒，图标在其中居中——尺寸不同（11/14）但盒相同，
+   所以行距一致、重心一致。若只写 place-items:center 而不固定盒尺寸，
+   11px 与 14px 的盒高不同，center 对齐的是盒而不是图标墨迹，就会错位。 */
+.flagicon,.warnicon{
+  width:16px;height:16px;flex:0 0 16px;display:grid;place-items:center;line-height:0
+}
+.flagicon{color:var(--ink-4)}
+.warnicon{color:var(--warning)}
+.flagslot{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.favicon{width:16px;height:16px;border-radius:4px;display:grid;place-items:center;
+  font-size:9px;font-weight:700;background:var(--surface-3);color:var(--ink-3);flex-shrink:0}
+.rail-foot{padding:8px 12px;border-top:1px solid var(--line);flex-shrink:0}
+.account{display:flex;align-items:center;gap:8px;width:100%;height:36px;padding:0 8px;
+  border-radius:var(--r-sm);color:var(--ink-2);text-align:left}
+.account:hover{background:var(--row-hover)}
+.avatar{width:22px;height:22px;border-radius:999px;display:grid;place-items:center;
+  background:var(--brand-container);color:var(--on-brand-container);font-size:10px;font-weight:600;flex-shrink:0}
+.account-name{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- pane (list) ---------- */
+.pane{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--surface)}
+.pane-head{display:flex;align-items:center;gap:2px;height:48px;padding:0 12px;
+  flex-shrink:0;border-bottom:1px solid var(--line)}
+.pane-title{font-size:15px;font-weight:600;margin:0 6px 0 0;letter-spacing:-.01em;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pane-sub{font-size:11px;color:var(--ink-4);flex:1;font-variant-numeric:tabular-nums}
+.pane-head .ibtn:last-child{margin-left:0}
+.pane-head .grow{flex:1}
+.entry-list{flex:1;min-height:0;overflow-y:auto;padding:0 6px}
+.entry{
+  position:relative;border-radius:var(--r-sm);transition:background-color var(--dur-1) var(--ease);
+}
+.entry:hover{background:var(--row-hover)}
+.entry[data-active=true]{background:var(--row-selected)}
+.entry-open{
+  display:grid;grid-template-columns:8px 32px minmax(0,1fr) auto;gap:10px;align-items:start;
+  width:100%;min-height:var(--row-h);padding:12px 10px 12px 8px;text-align:left;border-radius:inherit;
+}
+.entry[data-thumb=true] .entry-open{grid-template-columns:8px 32px minmax(0,1fr) 68px}
+.dot{width:8px;height:8px;margin-top:14px;border-radius:999px;background:var(--brand)}
+.entry[data-read=true] .dot{background:transparent}
+.entry-mark{width:32px;height:32px;border-radius:var(--r-md);display:grid;place-items:center;
+  background:var(--surface-3);color:var(--ink-3);font-size:12px;font-weight:700;margin-top:4px}
+.entry-main{display:grid;gap:2px;min-width:0}
+.entry-meta{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--ink-4);
+  font-variant-numeric:tabular-nums;line-height:16px}
+.entry[data-active=true] .entry-meta{color:var(--ink-3)}
+.entry-meta .sep{color:var(--line-2)}
+.entry-title{
+  font-size:15px;font-weight:600;line-height:1.4;color:var(--ink-1);letter-spacing:-.006em;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.entry[data-read=true] .entry-title{color:var(--ink-title-read);font-weight:500}
+.entry-summary{
+  font-size:13px;line-height:1.5;color:var(--ink-3);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.thumb{width:68px;height:68px;border-radius:var(--r-md);background:var(--surface-3);
+  display:grid;place-items:center;color:var(--ink-4);margin-top:4px}
+.load-more{display:flex;justify-content:center;padding:12px 0 16px}
+
+/* ---------- reader ---------- */
+.reader{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--surface)}
+html[data-vp=phone] .reader{display:none}
+.reader-head{display:flex;align-items:center;gap:2px;height:48px;padding:0 12px;
+  flex-shrink:0;border-bottom:1px solid var(--line);background:var(--surface)}
+.head-title{flex:1;min-width:0;font-size:12px;color:var(--ink-3);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;padding-left:2px}
+.reader-scroll{flex:1;min-height:0;overflow-y:auto}
+.article{max-width:680px;margin:0 auto;padding:40px 32px 96px}
+.eyebrow{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-4)}
+.article-title{
+  font-family:var(--font-read);font-size:32px;font-weight:600;line-height:1.24;
+  letter-spacing:-.021em;color:var(--ink-1);margin:12px 0 0;text-wrap:balance;
+}
+.byline{display:flex;align-items:center;gap:7px;margin-top:12px;padding-bottom:20px;
+  border-bottom:1px solid var(--line);font-size:12px;color:var(--ink-3)}
+.byline .sep{color:var(--line-2)}
+.body{font-family:var(--font-read);font-size:17px;line-height:1.75;
+  color:var(--ink-1);margin-top:20px}
+.body p{margin:0 0 1em}
+/* 正文内链接用墨色 + ink-4 下划线（规范 E9 / 裁决 20、31）：
+   品牌色只表示未读，正文出现蓝色斑块会稀释该语义。外部原文链接（.article-foot 的 .btn）
+   走墨色按钮，不走这里。 */
+.body a{color:var(--ink-1);text-decoration:underline;text-decoration-color:var(--ink-4);text-underline-offset:2px}
+/* 24px（--rs-text-24）而非 22px：规范 §1.3 明确排除 MD3 的 title-large 22，字号阶梯无此档 */
+.body h2{font-size:24px;line-height:1.3;margin:1.6em 0 .6em;letter-spacing:-.021em}
+.body blockquote{margin:1.2em 0;padding:2px 0 2px 16px;border-left:2px solid var(--brand);
+  color:var(--ink-3)}
+.body code{font-family:var(--font-mono);font-size:.86em;background:var(--surface-3);
+  padding:2px 5px;border-radius:var(--r-xs)}
+.body pre{font-family:var(--font-mono);font-size:13px;line-height:1.6;background:var(--surface-3);
+  padding:14px 16px;border-radius:var(--r-md);overflow-x:auto;margin:1.2em 0}
+.body pre code{background:none;padding:0;font-size:inherit}
+.article-foot{margin-top:40px;padding-top:20px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+
+/* ---------- controls ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;height:32px;
+  padding:0 12px;border-radius:var(--r-sm);border:1px solid var(--stroke);
+  background:var(--surface);color:var(--ink-1);font-size:13px;font-weight:500;white-space:nowrap;
+  transition:background-color var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease),transform var(--dur-1) var(--ease);
+}
+.btn:hover{background:var(--row-hover);border-color:var(--ink-3)}
+.btn:active{transform:scale(.98)}
+.btn-sm{height:28px;padding:0 8px;font-size:12px}
+.btn-primary{background:var(--brand-fill);border-color:var(--brand-fill);color:var(--on-brand)}
+.btn-primary:hover{background:var(--brand-fill-h);border-color:var(--brand-fill-h)}
+.btn-quiet{border-color:transparent;background:transparent;color:var(--ink-2)}
+.btn-quiet:hover{background:var(--row-hover);border-color:transparent;color:var(--ink-1)}
+.btn-danger{border-color:transparent;background:transparent;color:var(--danger)}
+.btn-danger:hover{background:var(--danger-container);border-color:transparent}
+.icon-btn{width:28px;height:28px;display:grid;place-items:center;border-radius:var(--r-sm);
+  color:var(--ink-3);position:relative;transition:background-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease)}
+.icon-btn:hover{background:var(--row-hover);color:var(--ink-1)}
+.icon-btn[data-on=true]{background:var(--brand-container);color:var(--on-brand-container)}
+.icon-btn-sm{width:24px;height:24px}
+
+/* ---------- panels shown in the gallery ---------- */
+.gallery{padding:24px;height:calc(100vh - 100px);overflow-y:auto;background:var(--ground)}
+.gallery h2{font-size:20px;font-weight:600;letter-spacing:-.021em;margin:0 0 4px}
+.gallery h2:not(:first-child){margin-top:40px}
+.gallery .sub{font-size:13px;color:var(--ink-3);margin:0 0 16px;max-width:640px;line-height:1.6}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px}
+.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.swatch{border-radius:var(--r-md);border:1px solid var(--line);overflow:hidden}
+.swatch .chip{height:52px}
+.swatch .meta{padding:8px 10px;font-size:11px;line-height:1.5}
+.swatch .meta b{font-weight:600;display:block}
+.swatch .meta span{color:var(--ink-4);font-family:var(--font-mono);font-size:10px}
+.swatch .meta em{font-style:normal;color:var(--ink-4);display:block;margin-top:2px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.hr{height:1px;background:var(--line);margin:16px 0}
+.type-row{display:flex;align-items:baseline;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}
+.type-row .tag{width:88px;flex-shrink:0;font-size:11px;color:var(--ink-4);font-family:var(--font-mono)}
+.type-row .spec{margin-left:auto;font-size:11px;color:var(--ink-4);font-family:var(--font-mono);flex-shrink:0}
+.kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;
+  border:1px solid var(--stroke);border-radius:var(--r-xs);font-family:var(--font-mono);font-size:10px;color:var(--ink-2)}
+.toggle{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2)}
+/* 轨道 40×24 含 1px 边框 → 内容盒 38×22。滑块用「上下 3px、左右 3px」在内容盒内居中：
+   22 - 16 = 6，上下各 3；38 - 16 = 22，左 3、右移 16 后剩 3。对称，不靠 top 猜。
+   绝不能用 top:50% + translateY(-50%) 再叠 translateX：transform 会互相覆盖。 */
+.switch{position:relative;width:40px;height:24px;border-radius:999px;background:var(--surface-3);
+  border:1px solid var(--stroke);flex-shrink:0;box-sizing:border-box}
+.switch::after{
+  content:"";position:absolute;top:3px;left:3px;
+  width:16px;height:16px;border-radius:999px;box-sizing:border-box;
+  background:var(--surface);border:1px solid var(--line-2);
+  transition:transform var(--dur-2) var(--ease),border-color var(--dur-1) var(--ease)}
+.switch[aria-checked=true]{background:var(--brand-fill);border-color:var(--brand-fill)}
+.switch[aria-checked=true]::after{transform:translateX(16px);border-color:transparent}
+/* 深色关态滑块用 #A3A3A3（对轨道 #333333 = 5.01:1）。
+   曾用 #676767（浅色关态值）——对深色轨道只有 2.23:1，破 3:1 图形阈值。 */
+html[data-theme=dark] .switch::after{background:#A3A3A3;border-color:transparent}
+html[data-theme=dark] .switch[aria-checked=true]::after{background:#1c1c1c}
+.segmented{display:inline-flex;gap:2px;padding:2px;border-radius:var(--r-md);background:var(--surface-3)}
+.segmented button{height:28px;padding:0 12px;border-radius:var(--r-sm);font-size:12px;font-weight:500;
+  color:var(--ink-3);display:inline-flex;align-items:center;gap:5px}
+.segmented button[aria-checked=true]{background:var(--surface);color:var(--ink-1);box-shadow:var(--chip)}
+html[data-theme=dark] .segmented button[aria-checked=true]{border:1px solid var(--stroke)}
+.badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:var(--r-xs);
+  font-size:11px;font-weight:600;background:var(--surface-3);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.badge.danger{background:var(--danger-container);color:var(--danger)}
+.badge.warn{background:var(--warning-container);color:var(--warning)}
+
+/* ============================================================================
+   强调色选择器
+   7 个纯色槽（第 1 槽 = 默认蓝）+ 1 个自定义入口。
+   第 8 位是 button 不是 radio：它没有选中态，混进 radiogroup 会让读屏宣告
+   「共 8 项、第 8 项已选中」——一个不成立的状态。
+   ========================================================================== */
+.accent-picker{display:flex;flex-direction:column;gap:12px}
+.accent-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.accent-title{font-size:13px;font-weight:600;color:var(--ink-1);line-height:1.4}
+.accent-sub{font-size:12px;color:var(--ink-4);margin-top:2px}
+.accent-current{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-3);white-space:nowrap}
+.accent-current .dotf{width:12px;height:12px;border-radius:999px;flex-shrink:0;
+  box-shadow:inset 0 0 0 1px var(--line-2)}
+.accent-reset{border:0;background:transparent;padding:0;font:inherit;font-size:12px;
+  color:var(--ink-3);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.accent-reset:hover{color:var(--ink-1)}
+
+/* 色板轨道：色点 28、间距 16。
+   为什么是 16 不是 12：热区靠 ::before inset:-8px 扩到 44，
+   而 44 是两个相邻热区「相切不重叠」所需的最小中心距。
+   中心距 = 28 + 间距，所以间距必须 ≥ 16。
+   12 时中心距 40，两个 44 热区会重叠 4px——重叠区的归属无法定义（点左边还是点右边？）。
+   间距 16 时中心距 44，热区正好相切；环外径 36，环与环之间还剩 8px 空隙，视觉不粘连。
+   布局总宽 = 7×28 + 6×16 + 16 + 28 = 336（box-shadow 不占布局，环不进总宽）。 */
+.accent-swatches{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.accent-swatches [role=radiogroup]{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.accent-swatch{
+  position:relative;width:28px;height:28px;border-radius:999px;flex-shrink:0;
+  border:0;padding:0;cursor:pointer;display:grid;place-items:center;
+  box-shadow:inset 0 0 0 1px var(--line-2);
+  transition:transform var(--dur-1) var(--ease);
+}
+/* 伪元素把热区扩到 44×44，绘制仍 28——视觉密度不变，手指容错变大 */
+.accent-swatch::before{content:"";position:absolute;inset:-8px;border-radius:999px}
+.accent-swatch:hover{transform:scale(1.07)}
+/* 选中：环（2px 离色点 2px 空隙）+ 对勾 + 读数行名称，三条线索同时存在。
+   环色用 --ink-1（浅色下深、深色下浅），与色点自身的色相无关，所以任何强调色都不会让环消失。
+   间隙用 --surface 之外的颜色会有问题：卡片本身就是 surface，间隙若也取 surface 就等于没有间隙。
+   所以间隙直接留空（transparent）——背景是什么就露出什么，两种主题都成立。 */
+.accent-swatch[aria-checked=true]{box-shadow:inset 0 0 0 1px var(--line-2),0 0 0 2px var(--surface),0 0 0 4px var(--ink-1)}
+.accent-swatch .mark{opacity:0;color:#fff;filter:drop-shadow(0 1px 1.5px rgb(0 0 0/.55))}
+.accent-swatch[aria-checked=true] .mark{opacity:1}
+
+/* 自定义入口：彩虹圆 + 加号。
+   这是「装饰性控件图标」不是「渐变底」——它不承托任何文字、不承载前景对比度。
+   四条约束：只能 28px、只能放 +、不得作为任何区域背景、不复用品牌/语义色相。 */
+.accent-custom{
+  position:relative;width:28px;height:28px;border-radius:999px;border:0;padding:0;cursor:pointer;
+  display:grid;place-items:center;color:#fff;flex-shrink:0;
+  background:conic-gradient(from 210deg,#ef4444,#f59e0b,#eab308,#22c55e,#06b6d4,#3b82f6,#8b5cf6,#ec4899,#ef4444);
+  box-shadow:inset 0 0 0 1px rgb(0 0 0/.1);
+  transition:transform var(--dur-1) var(--ease);
+}
+.accent-custom::before{content:"";position:absolute;inset:-8px;border-radius:999px}
+.accent-custom:hover{transform:scale(1.08)}
+.accent-custom svg{filter:drop-shadow(0 1px 1px rgb(0 0 0/.35))}
+.accent-custom[aria-expanded=true]{box-shadow:inset 0 0 0 1px rgb(0 0 0/.1),0 0 0 2px var(--surface),0 0 0 4px var(--ink-1)}
+
+/* 色谱：只有展开时才出现。轨道高 12，手柄 20。
+   手柄的验收判据不是「环对轨道」，而是「白隙对轨道 ≥3:1」——环对轨道最差 1.09 永远不达标，
+   白隙最差 4.07 全部通过。环保留，但只承担「可拖」的可点性暗示。 */
+.accent-spectrum{margin-top:4px}
+.accent-spectrum[hidden]{display:none}
+.spectrum-track{
+  position:relative;height:12px;border-radius:999px;
+  background:linear-gradient(90deg,
+    hsl(0,85%,45%),hsl(30,90%,45%),hsl(55,90%,40%),hsl(90,80%,38%),
+    hsl(145,75%,35%),hsl(187,90%,34%),hsl(207,100%,40%),
+    hsl(250,75%,55%),hsl(285,70%,50%),hsl(330,80%,50%),hsl(360,85%,45%));
+  box-shadow:inset 0 0 0 1px var(--line-2);
+}
+.spectrum-handle{
+  position:absolute;top:50%;left:26%;width:20px;height:20px;border-radius:999px;
+  transform:translate(-50%,-50%);background:transparent;
+  border:2px solid #fff;box-shadow:0 0 0 1px rgb(0 0 0/.28),0 1px 3px rgb(0 0 0/.3);
+  cursor:grab;
+}
+.spectrum-handle::after{content:"";position:absolute;inset:2px;border-radius:999px;background:#005A9E}
+.accent-hint{font-size:11px;color:var(--ink-4);margin-top:6px}
+/* Toast：用「表面抬高 + 发丝线 + 阴影」表达浮层，不用反色实底。
+   现状 background:--ink-1（#242424）在一个全灰界面里是最响的一块色，抢走正文注意力；
+   而它承载的只是「已收藏」这种轻确认。改成 surface 底 + 1px line + el-1 阴影，
+   与 .menu / .sheet 同一套浮层语言，深浅两套都成立。
+   错误项不靠竖条区分——竖条压在 12px 圆角上会切出一个括号形的缺口，
+   既破形又与边框重复表达。错误只由「图标着色 + 文字」承担，形状保持与成功项一致。 */
+.toast{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:var(--r-lg);
+  background:var(--surface);color:var(--ink-1);border:1px solid var(--line);
+  font-size:13px;box-shadow:var(--el-1);max-width:360px}
+.toast svg{flex-shrink:0;color:var(--ink-3)}
+.toast.err svg{color:var(--danger)}
+.toast.ok svg{color:var(--ink-3)}
+.menu{width:200px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
+  padding:4px;box-shadow:var(--el-1)}
+.menu button{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;
+  border-radius:var(--r-sm);font-size:13px;color:var(--ink-2);text-align:left}
+.menu button:hover{background:var(--row-hover);color:var(--ink-1)}
+.menu button .k{margin-left:auto;font-size:11px;color:var(--ink-4)}
+.menu button.dg{color:var(--danger)}
+.menu .divider{height:1px;background:var(--line);margin:4px 0}
+.empty{display:grid;justify-items:center;gap:8px;padding:48px 24px;text-align:center}
+.empty .mark{width:44px;height:44px;border-radius:var(--r-lg);background:var(--surface-2);
+  display:grid;place-items:center;color:var(--ink-4)}
+.empty .t{font-size:15px;font-weight:600;color:var(--ink-2)}
+.empty .b{font-size:13px;color:var(--ink-4);line-height:1.5;max-width:320px}
+.skel{border-radius:var(--r-xs);background:linear-gradient(90deg,var(--surface-2) 0%,var(--surface-3) 50%,var(--surface-2) 100%);
+  background-size:200% 100%;animation:sh 1.4s linear infinite}
+@keyframes sh{from{background-position:200% 0}to{background-position:-200% 0}}
+.note{font-size:12px;color:var(--ink-4);line-height:1.6;margin-top:8px}
+
+/* ---------- responsive preview ---------- */
+html[data-vp=tablet] .pane{border-right:1px solid var(--line)}
+html[data-vp=phone] .pane-head{border-bottom:1px solid var(--line)}
+html[data-vp=phone] .entry-open{grid-template-columns:8px 28px minmax(0,1fr);gap:8px}
+html[data-vp=phone] .entry[data-thumb=true] .entry-open{grid-template-columns:8px 28px minmax(0,1fr) 56px}
+html[data-vp=phone] .thumb{width:56px;height:56px}
+
+@media (prefers-reduced-motion:reduce){
+  .skel{animation:none;opacity:.7}
+  .btn:active{transform:none}
+  *{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+}
+</style>
+</head>
+<body>
+<svg id="icon-sprite" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden"><symbol id="i-rss" viewBox="0 -960 960 960"><path d="M142-142q-22-22-22-53t22-53q22-22 53-22t53 22q22 22 22 53t-22 53q-22 22-53 22t-53-22Zm613 22q-20 0-32.5-14T708-168q-9-109-54-203T537-537q-72-72-166-117t-203-54q-20-2-34-14.5T120-755q0-20 15-32.5t35-10.5q127 9 236.5 60.5T601-601q85 85 136.5 194.5T798-170q2 20-10.5 35T755-120Zm-258 0q-19 0-32.5-13.5T449-167q-8-57-32-106t-62-87q-38-38-85.5-63.5T166-457q-19-3-32.5-16T120-505q0-19 13.5-32t31.5-11q75 8 139.5 40.5T419-424q50 51 81.5 117.5T540-165q2 19-11 32t-32 13Z"/></symbol><symbol id="i-layers" viewBox="0 -960 960 960"><path d="M151-386q-12-8.94-11.5-23.47T152.08-433q8.3-6 18.11-6 9.81 0 17.81 6l292 227 292-227q8.32-6 18.16-6t18.09 5.97q12 8.95 12.38 23.49Q821-395 809-386L517-159q-16.5 13-36.75 13T443-159L151-386Zm292 75L181-515q-23-17.88-23-46.94T181-609l262-204q16.5-13 36.75-13T517-813l262 204q23 17.88 23 46.94T779-515L517-311q-16.5 13-36.75 13T443-311Zm37-47 262-204-262-204-262 204 262 204Zm0-204Z"/></symbol><symbol id="i-article" viewBox="0 -960 960 960"><path d="M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Zm0-600v600-600Zm127 501h215q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H307q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-171h346q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H307q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-171h346q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H307q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Z"/></symbol><symbol id="i-forum" viewBox="0 -960 960 960"><path d="M850.33-123q-5.33 0-10.83-2t-10.5-7L721-240H300q-24.75 0-42.37-17.63Q240-275.25 240-300v-80h440q24.75 0 42.38-17.63Q740-415.25 740-440v-280h80q24.75 0 42.38 17.62Q880-684.75 880-660v507q0 14-9.5 22t-20.17 8ZM140-425l75-75h405v-320H140v395Zm-30.33 103Q99-322 89.5-330q-9.5-8-9.5-22v-468q0-24.75 17.63-42.38Q115.25-880 140-880h480q24.75 0 42.38 17.62Q680-844.75 680-820v320q0 24.75-17.62 42.37Q644.75-440 620-440H240L131-331q-5 5-10.5 7t-10.83 2ZM140-500v-320 320Z"/></symbol><symbol id="i-image" viewBox="0 -960 960 960"><path d="M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Zm0 0v-600 600Zm86-97h429q8.5 0 12.75-8t-.75-16L590-457q-5-6-12-6t-12 6L446-302l-81-111q-5-6-12-6t-12 6l-86 112q-6 8-1.75 16t12.75 8Z"/></symbol><symbol id="i-video" viewBox="0 -960 960 960"><path d="M140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h520q24 0 42 18t18 42v215l134-134q7-7 16.5-3.46T880-649v338q0 9.92-9.5 13.46Q861-294 854-301L720-435v215q0 24-18 42t-42 18H140Zm0-60h520v-520H140v520Zm0 0v-520 520Z"/></symbol><symbol id="i-podcast" viewBox="0 -960 960 960"><path d="M408-453.92q-29-30.91-29-75.08v-251q0-41.67 29.44-70.83Q437.88-880 479.94-880t71.56 29.17Q581-821.67 581-780v251q0 44.17-29 75.08Q523-423 480-423t-72-30.92ZM480-651Zm-30 501v-106q-96-11-166.5-77.5T202-498q-2-12.85 6.59-21.93 8.6-9.07 21.5-9.07 12.91 0 21.41 9t10.5 22q12 81 74.71 132.5Q399.42-314 479.65-314q81.35 0 143.85-51.5T698-498q2-13 10.68-22 8.67-9 21.5-9 12.82 0 21.32 9.07 8.5 9.08 6.5 21.93-11 97-81 164t-167 78v106q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37Zm59.5-346.5Q521-510 521-529v-251q0-17-11.79-28.5T480-820q-17.42 0-29.21 11.5T439-780v251q0 19 11.5 32.5T480-483q18 0 29.5-13.5Z"/></symbol><symbol id="i-star" viewBox="0 -960 960 960"><path d="m323-245 157-94 157 95-42-178 138-120-182-16-71-168-71 167-182 16 138 120-42 178Zm157-24L294-157q-8 5-17 4.5t-16-5.5q-7-5-10.5-13t-1.5-18l49-212-164-143q-8-7-9.5-15.5t.5-16.5q2-8 9-13.5t17-6.5l217-19 84-200q4-9 12-13.5t16-4.5q8 0 16 4.5t12 13.5l84 200 217 19q10 1 17 6.5t9 13.5q2 8 .5 16.5T826-544L662-401l49 212q2 10-1.5 18T699-158q-7 5-16 5.5t-17-4.5L480-269Zm0-206Z"/></symbol><symbol id="i-folder" viewBox="0 -960 960 960"><path d="M140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h256q12.44 0 23.72 5t19.37 13.09L481-740h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z"/></symbol><symbol id="i-folder-open" viewBox="0 -960 960 960"><path d="M140-160q-23 0-41.5-18.5T80-220v-520q0-23 18.5-41.5T140-800h256q12.44 0 23.72 5t19.37 13.09L481-740h369q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H455l-60-60H140v520l90-355q5-20 21.83-32.5Q268.65-620 289-620h574q29 0 47.5 23t10.5 52l-88 339q-6 24-22 35t-41 11H140Zm63-60h572l84-340H287l-84 340Zm-63-353v-167 167Zm63 353 84-340-84 340Z"/></symbol><symbol id="i-add" viewBox="0 -960 960 960"><path d="M450-450H230q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h220v-220q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v220h220q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H510v220q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-220Z"/></symbol><symbol id="i-search" viewBox="0 -960 960 960"><path d="M378-329q-108.16 0-183.08-75Q120-479 120-585t75-181q75-75 181.5-75t181 75Q632-691 632-584.85 632-542 618-502q-14 40-42 75l242 240q9 8.56 9 21.78T818-143q-9 9-22.22 9-13.22 0-21.78-9L533-384q-30 26-69.96 40.5Q423.08-329 378-329Zm-1-60q81.25 0 138.13-57.5Q572-504 572-585t-56.87-138.5Q458.25-781 377-781q-82.08 0-139.54 57.5Q180-666 180-585t57.46 138.5Q294.92-389 377-389Z"/></symbol><symbol id="i-refresh" viewBox="0 -960 960 960"><path d="M480-160q-133 0-226.5-93.5T160-480q0-133 93.5-226.5T480-800q85 0 149 34.5T740-671v-99q0-13 8.5-21.5T770-800q13 0 21.5 8.5T800-770v194q0 13-8.5 21.5T770-546H576q-13 0-21.5-8.5T546-576q0-13 8.5-21.5T576-606h138q-38-60-97-97t-137-37q-109 0-184.5 75.5T220-480q0 109 75.5 184.5T480-220q75 0 140-39.5T717-366q5-11 16.5-16.5t22.5-.5q12 5 16 16.5t-1 23.5q-39 84-117.5 133.5T480-160Z"/></symbol><symbol id="i-check" viewBox="0 -960 960 960"><path d="m378-332 363-363q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5L399-267q-9 9-21 9t-21-9L175-449q-9-9-8.5-21.5T176-492q9-9 21.5-9t21.5 9l159 160Z"/></symbol><symbol id="i-done-all" viewBox="0 -960 960 960"><path d="M91-445q-9-9-8.5-21.5T92-488q9-9 21.5-9t21.5 9l159 160 11 11 11 11q9 9 9 21t-9 21l-1 1q-9 9-21 9t-21-9L91-445Zm373 117 363-363q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5L485-263q-9 9-21 9t-21-9L261-445q-9-9-8.5-21.5T262-488q9-9 21.5-9t21.5 9l159 160Zm236-320L485-433q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l214-214q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5Z"/></symbol><symbol id="i-close" viewBox="0 -960 960 960"><path d="M480-438 270-228q-9 9-21 9t-21-9q-9-9-9-21t9-21l210-210-210-210q-9-9-9-21t9-21q9-9 21-9t21 9l210 210 210-210q9-9 21-9t21 9q9 9 9 21t-9 21L522-480l210 210q9 9 9 21t-9 21q-9 9-21 9t-21-9L480-438Z"/></symbol><symbol id="i-more-horiz" viewBox="0 -960 960 960"><path d="M207.86-432Q188-432 174-446.14t-14-34Q160-500 174.14-514t34-14Q228-528 242-513.86t14 34Q256-460 241.86-446t-34 14Zm272 0Q460-432 446-446.14t-14-34Q432-500 446.14-514t34-14Q500-528 514-513.86t14 34Q528-460 513.86-446t-34 14Zm272 0Q732-432 718-446.14t-14-34Q704-500 718.14-514t34-14Q772-528 786-513.86t14 34Q800-460 785.86-446t-34 14Z"/></symbol><symbol id="i-settings" viewBox="0 -960 960 960"><path d="M421-80q-14 0-25-9t-13-23l-15-94q-19-7-40-19t-37-25l-86 40q-14 6-28 1.5T155-226L97-330q-8-13-4.5-27t15.5-23l80-59q-2-9-2.5-20.5T185-480q0-9 .5-20.5T188-521l-80-59q-12-9-15.5-23t4.5-27l58-104q8-13 22-17.5t28 1.5l86 40q16-13 37-25t40-18l15-95q2-14 13-23t25-9h118q14 0 25 9t13 23l15 94q19 7 40.5 18.5T669-710l86-40q14-6 27.5-1.5T804-734l59 104q8 13 4.5 27.5T852-580l-80 57q2 10 2.5 21.5t.5 21.5q0 10-.5 21t-2.5 21l80 58q12 8 15.5 22.5T863-330l-58 104q-8 13-22 17.5t-28-1.5l-86-40q-16 13-36.5 25.5T592-206l-15 94q-2 14-13 23t-25 9H421Zm15-60h88l14-112q33-8 62.5-25t53.5-41l106 46 40-72-94-69q4-17 6.5-33.5T715-480q0-17-2-33.5t-7-33.5l94-69-40-72-106 46q-23-26-52-43.5T538-708l-14-112h-88l-14 112q-34 7-63.5 24T306-642l-106-46-40 72 94 69q-4 17-6.5 33.5T245-480q0 17 2.5 33.5T254-413l-94 69 40 72 106-46q24 24 53.5 41t62.5 25l14 112Zm44-210q54 0 92-38t38-92q0-54-38-92t-92-38q-54 0-92 38t-38 92q0 54 38 92t92 38Zm0-130Z"/></symbol><symbol id="i-menu" viewBox="0 -960 960 960"><path d="M150-240q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h660q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-210q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h660q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-210q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h660q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z"/></symbol><symbol id="i-arrow-back" viewBox="0 -960 960 960"><path d="m274-450 227 227q9 9 9 21t-9 21q-9 9-21 9t-21-9L181-459q-5-5-7-10t-2-11q0-6 2-11t7-10l278-278q9-9 21-9t21 9q9 9 9 21t-9 21L274-510h496q13 0 21.5 8.5T800-480q0 13-8.5 21.5T770-450H274Z"/></symbol><symbol id="i-open-in-new" viewBox="0 -960 960 960"><path d="M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h249q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180v600h600v-249q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v249q0 24-18 42t-42 18H180Zm600-617L403-360q-9 9-21 8.5t-21-9.5q-9-9-9-21t9-21l377-377H549q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h261q12.75 0 21.38 8.62Q840-822.75 840-810v261q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-188Z"/></symbol><symbol id="i-edit-square" viewBox="0 -960 960 960"><path d="M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h333q15 0 22.5 9.32t7.5 20.5q0 11.18-7.68 20.68-7.69 9.5-22.32 9.5H180v600h600v-336q0-15 9.32-22.5t20.5-7.5q11.18 0 20.68 7.5T840-516v336q0 24-18 42t-42 18H180Zm300-360Zm-120 90v-115q0-12.44 5-23.72T378-548l364-364q9-9 20-13t22-4q11 0 22.32 4.5Q817.63-920 827-911l83 84q8.61 8.96 13.3 19.78 4.7 10.83 4.7 22.02 0 11.2-4.5 22.7T910-742L548-378q-8 8-19.28 13-11.28 5-23.72 5H390q-12.75 0-21.37-8.63Q360-377.25 360-390Zm508-395-84-84 84 84ZM420-420h85l253-253-43-42-43-42-252 251v86Zm295-295-43-42 43 42 43 42-43-42Z"/></symbol><symbol id="i-lock" viewBox="0 -960 960 960"><path d="M220-80q-24.75 0-42.37-17.63Q160-115.25 160-140v-434q0-24.75 17.63-42.38Q195.25-634 220-634h70v-96q0-78.85 55.61-134.42Q401.21-920 480.11-920q78.89 0 134.39 55.58Q670-808.85 670-730v96h70q24.75 0 42.38 17.62Q800-598.75 800-574v434q0 24.75-17.62 42.37Q764.75-80 740-80H220Zm0-60h520v-434H220v434Zm314.5-162.03Q557-324.06 557-355q0-30-22.67-54.5t-54.5-24.5q-31.83 0-54.33 24.5t-22.5 55q0 30.5 22.67 52.5t54.5 22q31.83 0 54.33-22.03ZM350-634h260v-96q0-54.17-37.88-92.08-37.88-37.92-92-37.92T388-822.08q-38 37.91-38 92.08v96ZM220-140v-434 434Z"/></symbol><symbol id="i-visibility-off" viewBox="0 -960 960 960"><path d="M600-620q29 29 42.5 71.5T647-464q0 13-8.5 21.5T617-434q-13 0-21.5-8.5T587-464q11-34 2.5-64.5T559-580q-21-22-52-30t-64 3q-13 0-21.5-8.5T413-637q0-13 8.5-21.5T443-667q42-9 85 4.5t72 42.5ZM490-740q-32 0-64 3t-63 13q-12 4-24-1t-17-16q-5-11 0-22.5t16-15.5q35-11 72-16t75-5q137 0 249.5 75.5T907-526q3 6 5 12.5t2 13.5q0 7-1.5 13.5T908-474q-23 49-55 90.5T779-307q-9 8-20 5.5T741-313q-7-9-5.5-20t10.5-19q36-30 65-66.5t46-81.5q-49-109-148-174.5T490-740Zm-10 540q-136 0-247.5-76T55-472q-4-7-5.5-13.5T48-500q0-8 2-14.5t5-13.5q24-48 55.5-90.5T182-696L77-801q-9-9-8.5-21t8.5-21q9-9 21.5-9t21.5 9l716 716q8 8 8 19.5T836-87q-8 10-20.5 10T794-86L648-229q-41 15-83 22t-85 7ZM223-654q-41 29-72 68t-49 86q52 112 156.5 176T488-260q29 0 58-1.5t55-14.5l-64-64q-14 6-28.5 8t-28.5 2q-71 0-120.5-49.5T310-500q0-14 2.5-28.5T320-557l-97-97Zm305 142Zm-116 58Z"/></symbol><symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></symbol><symbol id="i-delete" viewBox="0 -960 960 960"><path d="M261-120q-24.75 0-42.37-17.63Q201-155.25 201-180v-570h-11q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h158q0-13 8.63-21.5 8.62-8.5 21.37-8.5h204q12.75 0 21.38 8.62Q612-822.75 612-810h158q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-11v570q0 24.75-17.62 42.37Q723.75-120 699-120H261Zm157.5-154.63q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm166 0q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Z"/></symbol><symbol id="i-warning" viewBox="0 -960 960 960"><path d="M92-120q-9 0-15.5-4T66-135q-4-7-4.5-14.5T66-165l388-670q5-8 11.5-11.5T480-850q8 0 14.5 3.5T506-835l388 670q5 8 4.5 15.5T894-135q-4 7-10.5 11t-15.5 4H92Zm52-60h672L480-760 144-180Zm361.5-65.5Q514-254 514-267t-8.5-21.5Q497-297 484-297t-21.5 8.5Q454-280 454-267t8.5 21.5Q471-237 484-237t21.5-8.5Zm0-111Q514-365 514-378v-164q0-13-8.5-21.5T484-572q-13 0-21.5 8.5T454-542v164q0 13 8.5 21.5T484-348q13 0 21.5-8.5ZM480-470Z"/></symbol><symbol id="i-person" viewBox="0 -960 960 960"><path d="M372-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM160-220v-34q0-38 19-65t49-41q67-30 128.5-45T480-420q62 0 123 15.5T731-360q31 14 50 41t19 65v34q0 25-17.5 42.5T740-160H220q-25 0-42.5-17.5T160-220Zm60 0h520v-34q0-16-9.5-30.5T707-306q-64-31-117-42.5T480-360q-57 0-111 11.5T252-306q-14 7-23 21.5t-9 30.5v34Zm324.5-346.5Q570-592 570-631t-25.5-64.5Q519-721 480-721t-64.5 25.5Q390-670 390-631t25.5 64.5Q441-541 480-541t64.5-25.5ZM480-631Zm0 411Z"/></symbol></svg>
+
+
+<div class="preview-bar">
+  <h1>riven · 界面设计方案预览</h1>
+  <div class="seg" role="group" aria-label="视图">
+    <button data-panel="app" aria-pressed="true">主界面</button>
+    <button data-panel="gallery" aria-pressed="false">组件与色板</button>
+  </div>
+  <div class="seg" role="group" aria-label="视口">
+    <button data-vp="desktop" aria-pressed="true">桌面</button>
+    <button data-vp="tablet" aria-pressed="false">平板</button>
+    <button data-vp="phone" aria-pressed="false">手机</button>
+  </div>
+  <div class="seg" role="group" aria-label="主题">
+    <button data-theme="light" aria-pressed="true">浅色</button>
+    <button data-theme="dark" aria-pressed="false">深色</button>
+  </div>
+  <span class="spacer"></span>
+  <span class="hint">规范见 docs/design/design-system.md</span>
+</div>
+
+<div class="stage" id="stage-app">
+  <div class="frame">
+    <div class="app">
+
+      <!-- ============ RAIL ============ -->
+      <aside class="rail" aria-label="订阅">
+        <div class="rail-head">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden><svg class="ic" style="--s:15px"><use href="#i-rss"/></svg></span>
+            <span class="brand-name">Riven</span>
+          </div>
+          <button class="ibtn" aria-label="添加订阅"><svg class="ic" style="--s:16px"><use href="#i-add"/></svg></button>
+        </div>
+
+        <div class="search">
+          <svg class="ic" style="--s:14px"><use href="#i-search"/></svg>
+          <input placeholder="搜索文章" aria-label="搜索全部订阅的文章">
+        </div>
+
+        <div class="views" role="group" aria-label="视图筛选">
+          <button class="view" aria-pressed="true" title="全部视图"><svg class="ic" style="--s:18px"><use href="#i-layers"/></svg></button>
+          <button class="view" aria-pressed="false" title="文章"><svg class="ic" style="--s:18px"><use href="#i-article"/></svg></button>
+          <button class="view" aria-pressed="false" title="社交"><svg class="ic" style="--s:18px"><use href="#i-forum"/></svg></button>
+          <button class="view" aria-pressed="false" title="图片"><svg class="ic" style="--s:18px"><use href="#i-image"/></svg></button>
+          <button class="view" aria-pressed="false" title="视频"><svg class="ic" style="--s:18px"><use href="#i-video"/></svg></button>
+          <button class="view" aria-pressed="false" title="播客"><svg class="ic" style="--s:18px"><use href="#i-podcast"/></svg></button>
+        </div>
+
+        <div class="rail-body">
+          <div class="nav-group">
+            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:15px"><use href="#i-star"/></svg></span><span class="t">收藏</span><span class="count">8</span></button>
+          </div>
+
+          <div class="nav-group">
+            <div class="nav-label">列表</div>
+            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:18px"><use href="#i-layers"/></svg></span><span class="t">周末长读</span><span class="count">4</span></button>
+            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:18px"><use href="#i-layers"/></svg></span><span class="t">设计系统</span><span class="count">12</span></button>
+          </div>
+
+          <div class="nav-group">
+            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:15px"><use href="#i-folder"/></svg></span><span class="t">技术</span><span class="count">23</span></button>
+            <button class="nav-item is-child" aria-current="true"><span class="slot favicon">H</span><span class="t">Hacker News</span><span class="count">12</span></button>
+            <button class="nav-item is-child"><span class="slot favicon">L</span><span class="t">Lobsters</span><span class="count">5</span></button>
+            <button class="nav-item is-child"><span class="slot favicon">G</span><span class="t">Go Blog</span><span class="count">6</span></button>
+            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:15px"><use href="#i-folder"/></svg></span><span class="t">设计</span><span class="count">9</span></button>
+
+            <button class="nav-item"><span class="slot favicon">P</span><span class="t">Practical Typography</span><span class="count">2</span></button>
+            <button class="nav-item"><span class="slot favicon">R</span><span class="t">Rust Blog</span>
+              <span class="flagslot"><span class="flagicon" title="私密订阅"><svg class="ic" style="--s:12px"><use href="#i-lock"/></svg></span></span>
+              <span class="count">1</span></button>
+            <button class="nav-item"><span class="slot favicon">S</span><span class="t">Simon Willison</span>
+              <span class="flagslot"><span class="warnicon" role="img" aria-label="最近的抓取失败了" title="最近的抓取失败了"><svg class="ic" style="--s:13px"><use href="#i-warning"/></svg></span></span>
+              <span class="count">3</span></button>
+            <button class="nav-item"><span class="slot favicon">B</span><span class="t">Bringhurst 笔记</span>
+              <span class="flagslot"><span class="flagicon" title="已从时间线隐藏"><svg class="ic" style="--s:12px"><use href="#i-visibility-off"/></svg></span></span>
+              <span class="count">4</span></button>
+          </div>
+        </div>
+
+        <div class="rail-foot">
+          <button class="account">
+            <span class="avatar">B</span>
+            <span class="account-name">bing</span>
+            <svg class="ic" style="--s:15px;color:var(--ink-4)"><use href="#i-settings"/></svg>
+          </button>
+        </div>
+      </aside>
+
+      <!-- ============ LIST ============ -->
+      <section class="pane" aria-label="文章列表">
+        <div class="pane-head">
+          <button class="icon-btn" aria-label="打开订阅列表" style="display:none"><svg class="ic" style="--s:16px"><use href="#i-menu"/></svg></button>
+          <h1 class="pane-title">Hacker News</h1>
+          <span class="pane-sub">12 篇未读</span>
+          <button class="icon-btn" aria-label="刷新列表"><svg class="ic" style="--s:16px"><use href="#i-refresh"/></svg></button>
+          <button class="icon-btn" data-on="true" aria-pressed="true" aria-label="只看未读"><svg class="ic" style="--s:16px"><use href="#i-dot"/></svg></button>
+          <button class="icon-btn" aria-label="把当前列表标为已读"><svg class="ic" style="--s:16px"><use href="#i-check"/></svg></button>
+        </div>
+
+        <div class="entry-list">
+          <div class="entry" data-thumb="true" data-active="true">
+            <button class="entry-open">
+              <span class="dot" aria-hidden></span>
+              <span class="entry-mark">H</span>
+              <span class="entry-main">
+                <span class="entry-meta"><span>Hacker News</span><span class="sep">·</span><span>1 小时前</span></span>
+                <span class="entry-title">Show HN: 我用 Go 写了一个 RSS 阅读器，单二进制、零外部依赖</span>
+                <span class="entry-summary">抓取、解析、去重、入库全部在服务端完成，订阅数量只受本机资源约束，不需要任何外部账号。</span>
+              </span>
+              <span class="thumb" aria-hidden><svg class="ic" style="--s:18px"><use href="#i-image"/></svg></span>
+            </button>
+          </div>
+
+          <div class="entry" data-thumb="false">
+            <button class="entry-open">
+              <span class="dot" aria-hidden></span>
+              <span class="entry-mark">L</span>
+              <span class="entry-main">
+                <span class="entry-meta"><span>Lobsters</span><span class="sep">·</span><span>3 小时前</span></span>
+                <span class="entry-title">为什么我们把 CSS 变量当作唯一的取值来源</span>
+                <span class="entry-summary">组件只引用语义 token，不写十六进制值。查不到依据的新取值，不应进入代码。</span>
+              </span>
+            </button>
+          </div>
+
+          <div class="entry" data-thumb="false" data-read="true">
+            <button class="entry-open">
+              <span class="dot" aria-hidden></span>
+              <span class="entry-mark">G</span>
+              <span class="entry-main">
+                <span class="entry-meta"><span>Go Blog</span><span class="sep">·</span><span>5 小时前</span></span>
+                <span class="entry-title">Go 1.26 中值得注意的变化</span>
+                <span class="entry-summary">编译器与标准库的若干调整，以及对现有工具链的影响。</span>
+              </span>
+            </button>
+          </div>
+
+          <div class="entry" data-thumb="true">
+            <button class="entry-open">
+              <span class="dot" aria-hidden></span>
+              <span class="entry-mark">P</span>
+              <span class="entry-main">
+                <span class="entry-meta"><span>Practical Typography</span><span class="sep">·</span><span>昨天</span></span>
+                <span class="entry-title">行宽、行高与字距：正文可读性的三个变量</span>
+                <span class="entry-summary">680px 行宽约合 72 个字符，是长段落连读的舒适区间。</span>
+              </span>
+              <span class="thumb" aria-hidden><svg class="ic" style="--s:18px"><use href="#i-article"/></svg></span>
+            </button>
+          </div>
+
+          <div class="entry" data-thumb="false" data-read="true">
+            <button class="entry-open">
+              <span class="dot" aria-hidden></span>
+              <span class="entry-mark">S</span>
+              <span class="entry-main">
+                <span class="entry-meta"><span>Simon Willison</span><span class="sep">·</span><span>2 天前</span></span>
+                <span class="entry-title">SQLite 作为单文件数据库的取舍</span>
+                <span class="entry-summary">单写者、连接池保持 1，扩大池只会把排队变成 database is locked。</span>
+              </span>
+            </button>
+          </div>
+
+          <div class="entry" data-thumb="false">
+            <button class="entry-open">
+              <span class="dot" aria-hidden></span>
+              <span class="entry-mark">B</span>
+              <span class="entry-main">
+                <span class="entry-meta"><span>Bringhurst 笔记</span><span class="sep">·</span><span>3 天前</span></span>
+                <span class="entry-title">衬线体在小字号下为什么会糊</span>
+                <span class="entry-summary">x-height 较低、笔画对比在 96dpi 上丢失细节，因此列表标题不用衬线。</span>
+              </span>
+            </button>
+          </div>
+
+          <div class="load-more"><button class="btn btn-sm">加载更多</button></div>
+        </div>
+      </section>
+
+      <!-- ============ READER ============ -->
+      <article class="reader" aria-label="阅读栏">
+        <div class="reader-head">
+          <button class="icon-btn" aria-label="返回列表"><svg class="ic" style="--s:16px"><use href="#i-arrow-back"/></svg></button>
+          <span class="head-title">Hacker News</span>
+          <button class="icon-btn" aria-label="收藏"><svg class="ic" style="--s:16px"><use href="#i-star"/></svg></button>
+          <button class="icon-btn" aria-label="在原文中打开"><svg class="ic" style="--s:16px"><use href="#i-open-in-new"/></svg></button>
+        </div>
+
+        <div class="reader-scroll">
+          <div class="article">
+            <div class="eyebrow"><span>Hacker News</span><span>·</span><span>brunasmussen</span></div>
+            <h1 class="article-title">Show HN: 我用 Go 写了一个 RSS 阅读器，单二进制、零外部依赖</h1>
+            <div class="byline">
+              <span>1 小时前</span><span class="sep">/</span><span>news.ycombinator.com</span>
+              <span style="margin-left:auto"><button class="btn btn-sm btn-quiet"><svg class="ic" style="--s:18px"><use href="#i-article"/></svg>抓取全文</button></span>
+            </div>
+
+            <div class="body">
+              <p>我做这个项目的起点很简单：想要一个自己完全掌控的阅读器。抓取、解析、去重、入库全部在服务端完成，客户端只提交 URL。</p>
+              <p>核心工作量其实在服务端。把抓取与额度交给外部服务，订阅规模就受外部策略约束；把这几项职责收进自己的进程，约束只剩本机资源与配置。</p>
+              <h2>为什么是单二进制</h2>
+              <p>Go 编译出的静态链接可执行文件可以跑在 distroless 镜像里，没有 shell、没有包管理器，缩小攻击面。<code>go build</code> 之后约 28 MB，启动是一次进程拉起。</p>
+              <p>数据库用 SQLite，一个文件即备份单位。驱动选纯 Go 实现，因此不需要 CGO，交叉编译不会因为链接器而卡住。连接池保持 1：SQLite 是单写者，扩大池只会把排队变成 <code>database is locked</code>。</p>
+              <blockquote>一个靠 0.03 通过的对比度判据，在任何一次色彩管理或 gamma 差异后都会变成幻觉。</blockquote>
+              <h2>前端部分</h2>
+              <p>前端用 React 与 Vite，和后端同源部署，接口全部相对路径。设计上只做一件事：让文章成为屏幕上唯一响亮的东西。</p>
+              <pre><code>RIVEN_ADDR=":8099" \
+RIVEN_DATA_DIR="./data" \
+./riven</code></pre>
+              <p>完整的部署说明与配置项在仓库的 <a href="#">docs/operations/</a> 目录里。</p>
+            </div>
+
+            <div class="article-foot">
+              <a class="btn" href="#"><svg class="ic" style="--s:14px"><use href="#i-open-in-new"/></svg>阅读原文</a>
+              <button class="btn"><svg class="ic" style="--s:14px"><use href="#i-star"/></svg>收藏</button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+    </div>
+  </div>
+</div>
+
+<!-- ============ GALLERY ============ -->
+<div class="gallery" id="stage-gallery" style="display:none">
+  <div style="max-width:960px;margin:0 auto">
+
+    <h2>色彩：中性四阶 + 品牌两角色</h2>
+    <p class="sub">底色只取中性灰阶，零饱和；品牌色只出现在未读点、主按钮、选中视图与焦点环。悬停下方色块可在深色模式下对照。</p>
+    <div class="swatches">
+      <div class="swatch"><div class="chip" style="background:var(--ground)"></div><div class="meta"><b>ground</b><span>#F3F3F3 / #1C1C1C</span><em>窗口底板</em></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--surface);border-bottom:1px solid var(--line)"></div><div class="meta"><b>surface</b><span>#FFFFFF / #252525</span><em>内容纸面</em></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--surface-2)"></div><div class="meta"><b>surface-2</b><span>#F7F7F7 / #2D2D2D</span><em>rail 与凹槽</em></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--surface-3)"></div><div class="meta"><b>surface-3</b><span>#F0F0F0 / #333333</span><em>控件填充</em></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--brand)"></div><div class="meta"><b>brand</b><span>#005A9E / #79B8F2</span><em>未读、焦点、主填充</em></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--brand-container)"></div><div class="meta"><b>brand-container</b><span>#E8F1FB / #27384A</span><em>品牌淡底</em></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--ink-1)"></div><div class="meta"><b>ink-1</b><span>#242424 / #F5F5F5</span><em>正文</em></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--ink-3)"></div><div class="meta"><b>ink-3</b><span>#616161 / #B0B0B0</span><em>摘要</em></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--ink-4)"></div><div class="meta"><b>ink-4</b><span>#676767 / #A3A3A3</span><em>元信息</em></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--ink-title-read)"></div><div class="meta"><b>ink-title-read</b><span>#4A4A4A / #B8B8B8</span><em>已读标题</em></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--danger)"></div><div class="meta"><b>danger</b><span>#B3261E / #F2B8B5</span><em>破坏性</em></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--warning)"></div><div class="meta"><b>warning</b><span>#6B4400 / #F0C674</span><em>抓取失败</em></div></div>
+    </div>
+
+    <h2>字体：界面无衬线，阅读衬线</h2>
+    <p class="sub">列表标题 15/600、阅读正文 17/400/1.75。2px 字号差加 200 字重差，是「扫一行」与「读一段」的分界。</p>
+    <div class="card">
+      <div class="type-row"><span class="tag">text-32</span><span style="font-family:var(--font-read);font-size:32px;font-weight:600;letter-spacing:-.021em">文章标题</span><span class="spec">32 / 1.24 / 600 · 衬线</span></div>
+      <div class="type-row"><span class="tag">text-20</span><span style="font-size:20px;font-weight:600;letter-spacing:-.021em">设置分区标题</span><span class="spec">20 / 1.35 / 600</span></div>
+      <div class="type-row"><span class="tag">text-17</span><span style="font-family:var(--font-read);font-size:17px;line-height:1.75">阅读正文，行高 1.75，行宽约 72 字符</span><span class="spec">17 / 1.75 / 400 · 衬线</span></div>
+      <div class="type-row"><span class="tag">text-15</span><span style="font-size:15px;font-weight:600;letter-spacing:-.006em">列表标题，两行以内</span><span class="spec">15 / 1.4 / 600</span></div>
+      <div class="type-row"><span class="tag">text-13</span><span style="font-size:13px;color:var(--ink-3)">列表摘要与界面标签</span><span class="spec">13 / 1.5 / 400</span></div>
+      <div class="type-row"><span class="tag">text-11</span><span style="font-size:11px;color:var(--ink-4);font-variant-numeric:tabular-nums">来源名 · 相对时间 · 计数</span><span class="spec">11 / 1.35 / 500</span></div>
+    </div>
+
+    <h2>组件状态</h2>
+    <div class="grid-2">
+      <div class="card">
+        <div class="note" style="margin:0 0 12px;font-weight:600;color:var(--ink-2)">按钮四变体</div>
+        <div class="row"><button class="btn btn-primary">主按钮</button><button class="btn">次级按钮</button><button class="btn btn-quiet">安静按钮</button><button class="btn btn-danger">删除</button></div>
+        <div class="row"><button class="btn btn-sm">小按钮</button><button class="btn btn-sm btn-quiet">小号安静</button><span class="badge">12</span><span class="badge warn">失败</span></div>
+        <div class="hr"></div>
+        <div class="row">
+          <button class="icon-btn" aria-label="收藏"><svg class="ic" style="--s:16px"><use href="#i-star"/></svg></button>
+          <button class="icon-btn" data-on="true" aria-label="已选中"><svg class="ic" style="--s:16px"><use href="#i-dot"/></svg></button>
+          <button class="icon-btn" aria-label="刷新"><svg class="ic" style="--s:16px"><use href="#i-refresh"/></svg></button>
+        </div>
+        <div class="note">图标按钮 28×28，热区 34；触屏时热区扩到 44。</div>
+      </div>
+
+      <div class="card">
+        <div class="note" style="margin:0 0 12px;font-weight:600;color:var(--ink-2)">开关 / 分段 / 徽标</div>
+        <div class="row"><span class="toggle"><span class="switch" role="switch" aria-checked="true"></span>隐藏已读</span>
+          <span class="toggle"><span class="switch" role="switch" aria-checked="false"></span>隐藏私密</span></div>
+        <div class="row">
+          <div class="segmented" role="radiogroup" aria-label="主题">
+            <button role="radio" aria-checked="false">自动</button>
+            <button role="radio" aria-checked="true">浅色</button>
+            <button role="radio" aria-checked="false">深色</button>
+          </div>
+        </div>
+        <div class="row">
+          <div class="segmented" role="radiogroup" aria-label="字体">
+            <button role="radio" aria-checked="true">衬线</button>
+            <button role="radio" aria-checked="false">无衬线</button>
+          </div>
+        </div>
+        <div class="note">深色下选中块加 1px 描边：色阶只有 1.11:1，靠阴影在深色里看不出来。切到深色主题可以看到。</div>
+      </div>
+
+      <div class="card" style="grid-column:1/-1">
+        <div class="note" style="margin:0 0 12px;font-weight:600;color:var(--ink-2)">强调色选择器</div>
+        <div class="accent-picker">
+          <div class="accent-head">
+            <div>
+              <div class="accent-title">强调色</div>
+              <div class="accent-sub">选择应用界面的强调色</div>
+            </div>
+            <div class="accent-current">
+              <span class="dotf" style="background:#005A9E"></span>
+              <span>蓝 · 默认</span>
+              <button class="accent-reset" type="button">恢复默认</button>
+            </div>
+          </div>
+
+          <div class="accent-swatches">
+            <div role="radiogroup" aria-label="强调色" style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="accent-swatch" role="radio" aria-checked="true" aria-label="蓝"
+                      style="background:#0075DB">
+                <svg class="ic mark" style="--s:16px"><use href="#i-check"/></svg></button>
+              <button class="accent-swatch" role="radio" aria-checked="false" aria-label="青"
+                      style="background:#008099"></button>
+              <button class="accent-swatch" role="radio" aria-checked="false" aria-label="绿"
+                      style="background:#188646"></button>
+              <button class="accent-swatch" role="radio" aria-checked="false" aria-label="琥珀"
+                      style="background:#9E6900"></button>
+              <button class="accent-swatch" role="radio" aria-checked="false" aria-label="红"
+                      style="background:#EB0000"></button>
+              <button class="accent-swatch" role="radio" aria-checked="false" aria-label="紫"
+                      style="background:#AB45DE"></button>
+              <button class="accent-swatch" role="radio" aria-checked="false" aria-label="灰"
+                      style="background:#757575"></button>
+            </div>
+            <!-- 第 8 位在 radiogroup 之外：它没有选中态，只是展开色谱 -->
+            <button class="accent-custom" type="button" aria-label="自定义"
+                    aria-expanded="true" aria-controls="accent-spectrum">
+              <svg class="ic" style="--s:14px"><use href="#i-add"/></svg>
+            </button>
+          </div>
+
+          <div class="accent-spectrum" id="accent-spectrum">
+            <div class="spectrum-track" id="spectrum-track" role="slider" tabindex="0" aria-label="自定义色相"
+                 aria-valuemin="0" aria-valuemax="360" aria-valuenow="208" aria-valuetext="蓝色">
+              <div class="spectrum-handle" id="spectrum-handle"></div>
+            </div>
+            <div class="accent-hint">拖动取样，或用 ← → 微调（4°），Shift + ← → 调 1°；Home / End 到两端</div>
+          </div>
+        </div>
+        <div class="note" style="margin-top:10px">
+          7 个纯色槽 + 1 个自定义入口。选中态由<strong>环 + 对勾 + 读数行色名</strong>三条线索共同表达，不依赖颜色——
+          实测 7 个色点的相对亮度落在 0.056–0.132，跨 2.36 倍，分成 7 档后每档仅 1.13 倍，低于人眼靠亮度区分色块所需的 1.3–1.5 倍。
+          所以<strong>色板的顺序不可重排</strong>：位置与名称才是身份，颜色只是外观。
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="note" style="margin:0 0 12px;font-weight:600;color:var(--ink-2)">右键菜单（浮动层）</div>
+        <div class="menu" role="menu">
+          <button role="menuitem"><svg class="ic" style="--s:14px"><use href="#i-folder"/></svg>移动到分类<span class="k">›</span></button>
+          <button role="menuitem"><svg class="ic" style="--s:11px"><use href="#i-lock"/></svg>设为私密</button>
+          <button role="menuitem"><svg class="ic" style="--s:14px"><use href="#i-refresh"/></svg>刷新此源</button>
+          <div class="divider"></div>
+          <button role="menuitem" class="dg"><svg class="ic" style="--s:14px"><use href="#i-delete"/></svg>取消订阅</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="note" style="margin:0 0 12px;font-weight:600;color:var(--ink-2)">反馈</div>
+        <div class="row">
+          <div class="toast ok" role="status"><svg class="ic" style="--s:14px"><use href="#i-check"/></svg>已收藏</div>
+          <div class="toast err" role="alert"><svg class="ic" style="--s:14px"><use href="#i-close"/></svg>无法解析这个地址</div>
+        </div>
+        <div class="note">Toast 用「表面抬高 + 发丝线 + 阴影」表示浮层，不用反色实底——一个全灰界面里最响的块不该只承载「已收藏」这种轻确认。错误项与成功项<strong>形状完全一致</strong>，只有图标着色不同：左侧竖条压在圆角上会切出括号形缺口，既破形又是重复表达。成功 2.6s、错误 5.2s 自动消失；错误项自带 <code style="font-family:var(--font-mono);font-size:11px">role="alert"</code>，读屏立即播报。</div>
+      </div>
+
+      <div class="card" style="grid-column:1/-1">
+        <div class="note" style="margin:0 0 12px;font-weight:600;color:var(--ink-2)">空状态与骨架</div>
+        <div class="grid-2">
+          <div class="empty">
+            <span class="mark"><svg class="ic" style="--s:15px"><use href="#i-rss"/></svg></span>
+            <span class="t">这里还没有文章</span>
+            <span class="b">订阅一个源之后，它的文章会出现在这里。</span>
+          </div>
+          <div style="padding:12px 0">
+            <div class="entry" style="min-height:var(--row-h)">
+              <div class="entry-open">
+                <span class="skel" style="width:8px;height:8px;margin-top:14px;border-radius:999px"></span>
+                <span class="skel" style="width:32px;height:32px;border-radius:8px;margin-top:4px"></span>
+                <span class="entry-main">
+                  <span class="skel" style="width:38%;height:10px"></span>
+                  <span class="skel" style="width:92%;height:15px;margin-top:2px"></span>
+                  <span class="skel" style="width:70%;height:12px;margin-top:4px"></span>
+                </span>
+              </div>
+            </div>
+            <div class="entry" style="min-height:var(--row-h)">
+              <div class="entry-open">
+                <span class="skel" style="width:8px;height:8px;margin-top:14px;border-radius:999px"></span>
+                <span class="skel" style="width:32px;height:32px;border-radius:8px;margin-top:4px"></span>
+                <span class="entry-main">
+                  <span class="skel" style="width:30%;height:10px"></span>
+                  <span class="skel" style="width:84%;height:15px;margin-top:2px"></span>
+                  <span class="skel" style="width:60%;height:12px;margin-top:4px"></span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h2>交互层级：只有三种东西浮起来</h2>
+    <div class="card">
+      <div class="note">菜单与 Toast 用 elevation-1，对话框与抽屉用 elevation-2，分段控件的选中块用 1px 投影。三列主体之间只用 1px 发丝线与色阶，不允许阴影分隔——阴影是「物体浮在桌面上」的语义，用在并排的栏目上会暗示错误的层叠关系。</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const root = document.documentElement
+function press(group, value) {
+  document.querySelectorAll('[data-' + group + ']').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset[group] === value))
+  })
+}
+document.querySelectorAll('[data-vp]').forEach((b) => {
+  b.addEventListener('click', () => { root.dataset.vp = b.dataset.vp; press('vp', b.dataset.vp) })
+})
+document.querySelectorAll('[data-theme]').forEach((b) => {
+  b.addEventListener('click', () => { root.dataset.theme = b.dataset.theme; press('theme', b.dataset.theme) })
+})
+document.querySelectorAll('[data-panel]').forEach((b) => {
+  b.addEventListener('click', () => {
+    const show = b.dataset.panel
+    document.getElementById('stage-app').style.display = show === 'app' ? 'flex' : 'none'
+    document.getElementById('stage-gallery').style.display = show === 'gallery' ? 'block' : 'none'
+    press('panel', show)
+  })
+})
+// the rail toggle only exists below the tablet breakpoint
+const railToggle = document.querySelector('.pane-head .icon-btn')
+function syncToggle() { railToggle.style.display = root.dataset.vp === 'desktop' ? 'none' : 'grid' }
+syncToggle()
+new MutationObserver(syncToggle).observe(root, { attributes: true, attributeFilter: ['data-vp'] })
+
+// 色谱 slider：让「← → 4° / Shift 1° / Home·End / 拖动」的承诺真正生效。
+// 手柄位置 = 色相值；aria-valuenow = 手柄位置取整（可断言判据）；aria-valuetext = 色名。
+const track = document.getElementById('spectrum-track')
+const handle = document.getElementById('spectrum-handle')
+const NAMES = [['红',0],['琥珀',40],['绿',145],['青',190],['蓝',208],['紫',280]]
+let hue = 208
+function nameAt(h) {
+  let best = null
+  for (const [n, c] of NAMES) {
+    let d = Math.abs(h - c); if (d > 180) d = 360 - d
+    if (!best || d < best.d) best = { n, d }
+  }
+  return best.d <= 6 ? best.n : '自定义'
+}
+function setHue(h) {
+  hue = Math.max(0, Math.min(360, h))
+  handle.style.left = (hue / 360 * 100) + '%'
+  track.setAttribute('aria-valuenow', String(Math.round(hue)))
+  track.setAttribute('aria-valuetext', nameAt(hue))
+}
+setHue(hue)
+track.addEventListener('keydown', (e) => {
+  const step = e.shiftKey ? 1 : 4
+  if (e.key === 'ArrowRight') { setHue(hue + step); e.preventDefault() }
+  else if (e.key === 'ArrowLeft') { setHue(hue - step); e.preventDefault() }
+  else if (e.key === 'Home') { setHue(0); e.preventDefault() }
+  else if (e.key === 'End') { setHue(360); e.preventDefault() }
+})
+track.addEventListener('pointerdown', (e) => {
+  const move = (ev) => {
+    const r = track.getBoundingClientRect()
+    setHue((ev.clientX - r.left) / r.width * 360)
+  }
+  move(e)
+  const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+})
+</script>
+</body>
+</html>
