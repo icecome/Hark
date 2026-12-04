@@ -1,11 +1,11 @@
 # Docker 部署
 
-用 Docker Compose 把 hark 部署到服务器，得到网页可访问的 RSS 阅读器。本文覆盖镜像构成、首次初始化、反向代理与升级。
+用 Docker Compose 把踪声部署到服务器，得到网页可访问的 RSS 阅读器。本文覆盖镜像构成、首次初始化、反向代理与升级。
 
 ## 覆盖范围与读者
 
 - 覆盖：镜像构成、部署前置条件、首次初始化流程、反向代理配置、升级与回滚、验收判据。
-- 读者：要把 hark 部署到服务器的人。
+- 读者：要把踪声部署到服务器的人。
 - 不用 Docker 的方式见 [docs/operations/deploy-binary.md](deploy-binary.md)；变量说明见 [docs/operations/configuration.md](configuration.md)。
 
 ## 1. 镜像构成

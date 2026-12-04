@@ -1,6 +1,6 @@
 # 路由清单
 
-本文是 hark 注册的全部 HTTP 路由，从 `internal/handlers/router.go` 直接枚举。新增或删除路由时必须同步更新本文。
+本文是踪声注册的全部 HTTP 路由，从 `internal/handlers/router.go` 直接枚举。新增或删除路由时必须同步更新本文。
 
 ## 覆盖范围与读者
 
