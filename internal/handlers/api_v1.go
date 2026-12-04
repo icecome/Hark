@@ -23,6 +23,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/riven/riven/internal/fetch"
 	"github.com/riven/riven/internal/middleware"
 	"github.com/riven/riven/internal/models"
 )
@@ -53,6 +54,10 @@ type APIFeed struct {
 	Error string `json:"error,omitempty"`
 	// LastFetchedAt is empty until the first poll completes.
 	LastFetchedAt string `json:"lastFetchedAt,omitempty"`
+	// IconStatus says whether a missing icon was looked for: "" (never probed), "ok", "missing"
+	// or "failed". The settings pane uses it to tell "no icon" apart from "not checked yet"
+	// instead of showing the same blank slot for both.
+	IconStatus string `json:"iconStatus,omitempty"`
 }
 
 // APIEntry is one article in a list. `content` is omitted unless requested.
@@ -86,8 +91,14 @@ type APIEntryDetail struct {
 // APIPage is the paginated envelope every list endpoint returns.
 type APIPage struct {
 	Items []APIEntry `json:"items"`
-	// NextCursor is the publishedAt of the last item, to pass back as `before`. Empty when the
-	// page was not full.
+	// NextCursor is the position of the last item, to pass back as `before`. Empty when the page
+	// was not full.
+	//
+	// It carries the entry id alongside the timestamp (`<RFC3339>|<id>`) because a timestamp alone
+	// is not a position. Aggregators and WeChat-to-RSS bridges publish several articles inside the
+	// same second, and "strictly older than T" then drops the rest of that group — measured at 3
+	// lost rows out of 1149 on a real 83-feed import. The id breaks the tie in the same order the
+	// query sorts by.
 	NextCursor string `json:"nextCursor"`
 }
 
@@ -112,11 +123,41 @@ func fail(c *gin.Context, status int, code, message string) {
 // APIServer serves /api/v1.
 type APIServer struct {
 	db *gorm.DB
+	// sched is nil in tests that build the server without a fetch pipeline; Refresh then reports
+	// zero queued rather than panicking.
+	sched *fetch.Scheduler
 }
 
 // NewAPIServer wires the stable API.
-func NewAPIServer(db *gorm.DB) *APIServer {
-	return &APIServer{db: db}
+func NewAPIServer(db *gorm.DB, sched *fetch.Scheduler) *APIServer {
+	return &APIServer{db: db, sched: sched}
+}
+
+// RefreshMine answers POST /api/v1/refresh: poll every feed this account follows, now.
+//
+// The list header's refresh button used to only reload the page it was showing, which reads as
+// "check for new articles" and does nothing of the sort. This is what that button now calls.
+//
+// It answers immediately with a count and lets the scheduler do the fetching: a reader with 200
+// feeds would otherwise hold a request open for minutes and hit the proxy timeout. The client
+// re-reads the list once the fetches land.
+func (h *APIServer) RefreshMine(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+
+	var feeds []models.Feed
+	if err := h.db.Table("feeds").
+		Joins("JOIN subscriptions ON subscriptions.feed_id = feeds.id AND subscriptions.user_id = ?", user.ID).
+		Select("feeds.*").
+		Find(&feeds).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "db_error", "Could not load the feeds")
+		return
+	}
+
+	queued := 0
+	if h.sched != nil {
+		queued = h.sched.RefreshNow(feeds)
+	}
+	c.JSON(http.StatusOK, gin.H{"queued": queued, "total": len(feeds)})
 }
 
 // ------------------------------------------------------------------ feeds
@@ -162,6 +203,7 @@ func (h *APIServer) Feeds(c *gin.Context) {
 			IsPrivate:        sub.IsPrivate,
 			HideFromTimeline: sub.HideFromTimeline,
 			Error:            feed.ErrorMessage,
+			IconStatus:       feed.IconStatus,
 		}
 		if item.Title == "" {
 			item.Title = feed.URL
@@ -208,8 +250,59 @@ func (h *APIServer) Entries(c *gin.Context) {
 		}
 	}
 
+	q := h.scopeQuery(c, user.ID)
+
+	if before := c.Query("before"); before != "" {
+		if t, id, ok := parseEntryCursor(before); ok {
+			// Ties are real: a feed that publishes three articles in one second would otherwise
+			// lose two of them at every page boundary, because the cursor only named the second.
+			if id != "" {
+				q = q.Where(
+					"(entries.published_at < ? OR (entries.published_at = ? AND entries.id < ?))",
+					t, t, id,
+				)
+			} else {
+				q = q.Where("entries.published_at < ?", t)
+			}
+		}
+	}
+
+	var rows []models.Entry
+	// The id is part of the sort as well as the cursor: without a total order the same timestamp
+	// can come back in a different order on the next query and either duplicate or skip rows.
+	if err := q.Select("entries.*").
+		Order("entries.published_at DESC, entries.id DESC").
+		Limit(limit + 1).
+		Scan(&rows).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "db_error", "Could not load entries")
+		return
+	}
+
+	// One extra row is fetched to know whether another page exists; it is not returned.
+	hasMore := len(rows) > limit
+	if hasMore {
+		rows = rows[:limit]
+	}
+
+	withContent := c.Query("withContent") == "true"
+	items := h.assemble(user.ID, rows, withContent)
+
+	page := APIPage{Items: items}
+	if hasMore && len(rows) > 0 {
+		last := rows[len(rows)-1]
+		page.NextCursor = formatEntryCursor(last.PublishedAt, last.ID)
+	}
+	c.JSON(http.StatusOK, page)
+}
+
+// scopeQuery builds the row set a list request selects, without paging.
+//
+// Shared by Entries, Unread and MarkScope so the three can never disagree about what "the current
+// list" means: a count that came from a different filter than the list beside it is the kind of
+// bug that looks like a caching problem for an hour.
+func (h *APIServer) scopeQuery(c *gin.Context, userID string) *gorm.DB {
 	q := h.db.Table("entries").
-		Joins("JOIN subscriptions ON subscriptions.feed_id = entries.feed_id AND subscriptions.user_id = ?", user.ID)
+		Joins("JOIN subscriptions ON subscriptions.feed_id = entries.feed_id AND subscriptions.user_id = ?", userID)
 
 	if feedID := c.Query("feedId"); feedID != "" {
 		q = q.Where("entries.feed_id = ?", feedID)
@@ -249,42 +342,132 @@ func (h *APIServer) Entries(c *gin.Context) {
 
 	switch c.Query("unread") {
 	case "true":
-		q = q.Where("NOT EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", user.ID)
+		q = q.Where("NOT EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", userID)
 	case "false":
-		q = q.Where("EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", user.ID)
+		q = q.Where("EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", userID)
 	}
 
 	if c.Query("starred") == "true" {
 		// Joins takes the table and a condition, not a raw JOIN clause.
-		q = q.Joins("JOIN collections ON collections.entry_id = entries.id AND collections.user_id = ?", user.ID)
+		q = q.Joins("JOIN collections ON collections.entry_id = entries.id AND collections.user_id = ?", userID)
+	}
+	return q
+}
+
+// Unread answers GET /api/v1/unread with the number of unread articles in the current scope.
+//
+// The list header used to print the unread count of the thirty rows it happened to have loaded,
+// which read "4 未读" while the account had 1088. This is the number the header shows instead.
+func (h *APIServer) Unread(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+
+	var n int64
+	q := h.scopeQuery(c, user.ID).
+		Where("NOT EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", user.ID)
+	if err := q.Count(&n).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "db_error", "Could not count unread entries")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"unread": n})
+}
+
+// MarkScope answers POST /api/v1/read-all: mark every article in the current scope read.
+//
+// The header's "mark all read" only touched the loaded page, so a reader with 900 unread saw the
+// count drop by thirty and assumed the button was broken. This expands the same filter the list
+// uses, server-side, in one statement.
+func (h *APIServer) MarkScope(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+
+	var req struct {
+		Read *bool `json:"read"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	read := true
+	if req.Read != nil {
+		read = *req.Read
 	}
 
-	if before := c.Query("before"); before != "" {
-		if t, err := time.Parse(time.RFC3339, before); err == nil {
-			q = q.Where("entries.published_at < ?", t)
-		}
+	var ids []string
+	q := h.scopeQuery(c, user.ID)
+	if read {
+		// Only the unread rows need a mark; re-marking a read one is a no-op that costs a scan.
+		q = q.Where("NOT EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", user.ID)
+	} else {
+		q = q.Where("EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", user.ID)
 	}
-
-	var rows []models.Entry
-	if err := q.Select("entries.*").Order("entries.published_at DESC").Limit(limit + 1).Scan(&rows).Error; err != nil {
+	if err := q.Pluck("entries.id", &ids).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "db_error", "Could not load entries")
 		return
 	}
 
-	// One extra row is fetched to know whether another page exists; it is not returned.
-	hasMore := len(rows) > limit
-	if hasMore {
-		rows = rows[:limit]
+	changed, err := h.applyReadScope(user.ID, ids, read)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "db_error", "Could not save read state")
+		return
 	}
+	c.JSON(http.StatusOK, gin.H{"updated": changed})
+}
 
-	withContent := c.Query("withContent") == "true"
-	items := h.assemble(user.ID, rows, withContent)
-
-	page := APIPage{Items: items}
-	if hasMore && len(items) > 0 {
-		page.NextCursor = items[len(items)-1].PublishedAt
+// applyReadScope writes or clears read marks for a set of entry ids.
+//
+// Writes go in chunks: SQLite caps the number of bound parameters in one statement, and a scope
+// with several thousand articles would otherwise fail with "too many SQL variables".
+func (h *APIServer) applyReadScope(userID string, ids []string, read bool) (int, error) {
+	const chunk = 400
+	total := 0
+	for start := 0; start < len(ids); start += chunk {
+		end := start + chunk
+		if end > len(ids) {
+			end = len(ids)
+		}
+		part := ids[start:end]
+		err := h.db.Transaction(func(tx *gorm.DB) error {
+			if !read {
+				res := tx.Where("user_id = ? AND entry_id IN ?", userID, part).Delete(&models.EntryRead{})
+				total += int(res.RowsAffected)
+				return res.Error
+			}
+			now := time.Now().UTC()
+			rows := make([]models.EntryRead, 0, len(part))
+			for _, id := range part {
+				rows = append(rows, models.EntryRead{UserID: userID, EntryID: id, ReadAt: now})
+			}
+			res := tx.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(rows, chunk)
+			total += len(rows)
+			return res.Error
+		})
+		if err != nil {
+			return total, err
+		}
 	}
-	c.JSON(http.StatusOK, page)
+	return total, nil
+}
+
+// parseEntryCursor splits a `before` value into its timestamp and id parts.
+//
+// Two shapes are accepted: `<RFC3339>|<id>` from this server, and a bare RFC3339 timestamp, which
+// clients built against the earlier contract still send. The bare form falls back to the
+// tie-blind comparison rather than failing the request.
+func parseEntryCursor(raw string) (time.Time, string, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return time.Time{}, "", false
+	}
+	ts, id, found := strings.Cut(raw, "|")
+	t, err := time.Parse(time.RFC3339, ts)
+	if err != nil {
+		return time.Time{}, "", false
+	}
+	if !found {
+		id = ""
+	}
+	return t, id, true
+}
+
+// formatEntryCursor renders the position of one row.
+func formatEntryCursor(published time.Time, id string) string {
+	return published.UTC().Format(time.RFC3339) + "|" + id
 }
 
 // assemble turns entry rows into API items with their per-viewer state.
@@ -472,7 +655,7 @@ func (h *APIServer) Search(c *gin.Context) {
 		Joins("JOIN subscriptions ON subscriptions.feed_id = entries.feed_id AND subscriptions.user_id = ?", user.ID).
 		Where("entries.title LIKE ? OR entries.description LIKE ?", like, like).
 		Select("entries.*").
-		Order("entries.published_at DESC").
+		Order("entries.published_at DESC, entries.id DESC").
 		Limit(50).
 		Scan(&rows).Error
 	if err != nil {
