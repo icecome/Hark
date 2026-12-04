@@ -77,7 +77,10 @@ func (h *Setup) Enrol(c *gin.Context) {
 		return
 	}
 
-	_, user, err := h.store.RedeemEnrolmentToken(auth.HashToken(req.Token))
+	// Every check that can reject the request runs before the token is spent. Redemption writes
+	// UsedAt immediately, so a 409 after it would burn the only way into the account; the peek
+	// resolves the token without touching it.
+	_, pending, err := h.store.PeekEnrolmentToken(auth.HashToken(req.Token))
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"code":    1002,
@@ -86,13 +89,22 @@ func (h *Setup) Enrol(c *gin.Context) {
 		return
 	}
 
-	taken, err := h.store.EmailTaken(email, user.ID)
+	taken, err := h.store.EmailTaken(email, pending.ID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not check the address"})
 		return
 	}
 	if taken {
 		c.JSON(http.StatusConflict, gin.H{"code": 1005, "message": "That email is already in use"})
+		return
+	}
+
+	_, user, err := h.store.RedeemEnrolmentToken(auth.HashToken(req.Token))
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"code":    1002,
+			"message": "This token is invalid, used or expired. An administrator can issue a new one at /admin/users.",
+		})
 		return
 	}
 
@@ -104,7 +116,10 @@ func (h *Setup) Enrol(c *gin.Context) {
 		return
 	}
 	// The token is spent and the account now has a password, so the enrolment path closes here.
-	_ = h.store.InvalidateTokens(user.ID, models.PurposeSetup)
+	if err := h.store.InvalidateTokens(user.ID, models.PurposeSetup); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not close the enrolment path"})
+		return
+	}
 
 	h.auther.issueSession(c, user)
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": NewSessionPayload(user, h.auther.sessionTTL)})

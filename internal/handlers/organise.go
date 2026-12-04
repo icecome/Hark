@@ -165,7 +165,7 @@ func itoa(n int) string {
 
 // ------------------------------------------------------------------ lists
 
-// Lists answers GET /lists/list with the feeds expanded.
+// CreateList answers POST /lists.
 func (h *Organise) CreateList(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 
@@ -201,7 +201,10 @@ func (h *Organise) CreateList(c *gin.Context) {
 	}
 
 	if len(req.FeedIDs) > 0 {
-		h.attachFeeds(list.ID, req.FeedIDs)
+		if err := h.attachFeeds(h.store.DB(), list.ID, req.FeedIDs); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not add the feeds to the list"})
+			return
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"id": list.ID, "title": list.Name}})
 }
@@ -240,9 +243,19 @@ func (h *Organise) UpdateList(c *gin.Context) {
 	}
 
 	// A feedIds array replaces the membership wholesale, which is what the edit dialog sends.
+	// Delete and insert share one transaction: a failure between them would leave the reader with
+	// an empty list and a response saying the edit was saved.
 	if req.FeedIDs != nil {
-		h.store.DB().Where("list_id = ?", list.ID).Delete(&models.ListFeed{})
-		h.attachFeeds(list.ID, req.FeedIDs)
+		err := h.store.DB().Transaction(func(tx *gorm.DB) error {
+			if err := tx.Where("list_id = ?", list.ID).Delete(&models.ListFeed{}).Error; err != nil {
+				return err
+			}
+			return h.attachFeeds(tx, list.ID, req.FeedIDs)
+		})
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not save the list membership"})
+			return
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": nil})
 }
@@ -272,9 +285,12 @@ func (h *Organise) DeleteList(c *gin.Context) {
 }
 
 // attachFeeds links feeds to a list, ignoring ones already present.
-func (h *Organise) attachFeeds(listID string, feedIDs []string) {
+//
+// It returns the insert error rather than swallowing it: the caller's edit replaces the whole
+// membership, so a silent failure leaves the list empty while the response says it was saved.
+func (h *Organise) attachFeeds(tx *gorm.DB, listID string, feedIDs []string) error {
 	if len(feedIDs) == 0 {
-		return
+		return nil
 	}
 	now := time.Now().UTC()
 	rows := make([]models.ListFeed, 0, len(feedIDs))
@@ -287,9 +303,9 @@ func (h *Organise) attachFeeds(listID string, feedIDs []string) {
 		rows = append(rows, models.ListFeed{ListID: listID, FeedID: id, CreatedAt: now})
 	}
 	if len(rows) == 0 {
-		return
+		return nil
 	}
-	h.store.DB().Clauses().CreateInBatches(rows, 100)
+	return tx.CreateInBatches(rows, 100).Error
 }
 
 // ------------------------------------------------------------------ OPML
@@ -521,10 +537,13 @@ func (h *Organise) ImportOPML(c *gin.Context) {
 	}
 	if len(urls) > 0 {
 		var rows []string
-		_ = h.store.DB().Table("subscriptions").
+		if err := h.store.DB().Table("subscriptions").
 			Joins("JOIN feeds ON feeds.id = subscriptions.feed_id").
 			Where("subscriptions.user_id = ? AND feeds.url IN ?", user.ID, urls).
-			Pluck("feeds.url", &rows).Error
+			Pluck("feeds.url", &rows).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not read the existing subscriptions"})
+			return
+		}
 		for _, u := range rows {
 			followed[u] = true
 		}
@@ -632,12 +651,24 @@ func (h *Organise) FeedsPage(c *gin.Context) {
 	_ = feedsTemplate.Execute(c.Writer, gin.H{"Feeds": view, "Now": now.Format("2006-01-02 15:04 UTC")})
 }
 
-// RefreshAll polls every feed that is not backing off, for the admin button.
+// RefreshAll queues a poll for every feed that is not backing off.
+//
+// The answer reports what the scheduler accepted, not how many rows matched: a feed already in
+// flight is skipped, and saying "queued: 1" for a poll that never happened is the kind of number
+// that makes an operator stop trusting the page.
 func (h *Organise) RefreshAll(c *gin.Context) {
 	var feeds []models.Feed
 	now := time.Now().UTC()
-	h.store.DB().Where("next_retry_at IS NULL OR next_retry_at <= ?", now).Find(&feeds)
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"queued": len(feeds)}})
+	if err := h.store.DB().Where("next_retry_at IS NULL OR next_retry_at <= ?", now).Find(&feeds).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not load the feeds"})
+		return
+	}
+
+	queued := 0
+	if h.sched != nil {
+		queued = h.sched.RefreshNow(feeds)
+	}
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"queued": queued, "total": len(feeds)}})
 }
 
 // ------------------------------------------------------------------ helpers

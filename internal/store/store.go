@@ -195,6 +195,30 @@ func (s *Store) RedeemEnrolmentToken(tokenHash string) (*models.AuthToken, *mode
 	return &tok, user, nil
 }
 
+// PeekEnrolmentToken resolves a token without spending it.
+//
+// The enrolment handler has to answer two questions before it writes anything: is this token
+// usable, and does the address the caller chose belong to somebody else? Redemption writes UsedAt,
+// so asking it first would burn the credential on a request that goes on to fail.
+func (s *Store) PeekEnrolmentToken(tokenHash string) (*models.AuthToken, *models.User, error) {
+	var tok models.AuthToken
+	err := s.db.Where("token_hash = ? AND purpose = ?", tokenHash, models.PurposeSetup).First(&tok).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil, auth.ErrInvalidToken
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if tok.UsedAt != nil || time.Now().UTC().After(tok.ExpiresAt) {
+		return nil, nil, auth.ErrInvalidToken
+	}
+	user, err := s.UserByID(tok.UserID)
+	if err != nil || user.Disabled {
+		return nil, nil, auth.ErrInvalidToken
+	}
+	return &tok, user, nil
+}
+
 // HasEnrolmentToken reports whether any enrolment token can still be redeemed.
 //
 // This is a page-level question, not an account-level one: the /setup form is reachable to anyone

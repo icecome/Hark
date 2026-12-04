@@ -577,11 +577,18 @@ func leadImage(media, description, content string) string {
 }
 
 // Entry answers GET /api/v1/entries/:id with one article and its stored full text.
+//
+// The lookup goes through scopeQuery so the ownership rule is the same one the list uses: an
+// entry outside the caller's subscriptions answers 404 rather than leaking a shared row.
 func (h *APIServer) Entry(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 
 	var entry models.Entry
-	if err := h.db.First(&entry, "id = ?", c.Param("id")).Error; err != nil {
+	err := h.scopeQuery(c, user.ID).
+		Where("entries.id = ?", c.Param("id")).
+		Select("entries.*").
+		Scan(&entry).Error
+	if err != nil || entry.ID == "" {
 		fail(c, http.StatusNotFound, "not_found", "No such entry")
 		return
 	}
@@ -649,10 +656,11 @@ func (h *APIServer) Search(c *gin.Context) {
 		return
 	}
 
+	// scopeQuery, not a hand-built join: a feed marked "never in any aggregate" or one excluded as
+	// private has to stay out of search too, and that rule lives in one place.
 	like := "%" + term + "%"
 	var rows []models.Entry
-	err := h.db.Table("entries").
-		Joins("JOIN subscriptions ON subscriptions.feed_id = entries.feed_id AND subscriptions.user_id = ?", user.ID).
+	err := h.scopeQuery(c, user.ID).
 		Where("entries.title LIKE ? OR entries.description LIKE ?", like, like).
 		Select("entries.*").
 		Order("entries.published_at DESC, entries.id DESC").

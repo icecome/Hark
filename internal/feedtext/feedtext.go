@@ -8,53 +8,28 @@
 package feedtext
 
 import (
-	"html"
-	"regexp"
 	"strings"
+
+	"golang.org/x/net/html"
 )
 
-// elementBlock matches an element together with its content.
-//
-// Go's regexp has no backreferences, so each element is written out rather than sharing a capture
-// group. Only elements whose content is never visible text belong here.
-var elementBlock = regexp.MustCompile(
-	`(?is)<script(?:\s[^>]*)?>.*?</script>` +
-		`|<style(?:\s[^>]*)?>.*?</style>` +
-		`|<noscript(?:\s[^>]*)?>.*?</noscript>` +
-		`|<iframe(?:\s[^>]*)?>.*?</iframe>` +
-		`|<object(?:\s[^>]*)?>.*?</object>` +
-		`|<embed(?:\s[^>]*)?>.*?</embed>`,
-)
+// blockTags end a line. Everything not listed is inline: the tag disappears and the text between
+// stays. <br> is included because it ends a line without any content of its own.
+var blockTags = map[string]bool{
+	"address": true, "article": true, "aside": true, "blockquote": true, "br": true,
+	"dd": true, "div": true, "dl": true, "dt": true, "fieldset": true, "figcaption": true,
+	"figure": true, "footer": true, "form": true, "h1": true, "h2": true, "h3": true,
+	"h4": true, "h5": true, "h6": true, "header": true, "hr": true, "li": true,
+	"main": true, "nav": true, "ol": true, "p": true, "pre": true, "section": true,
+	"table": true, "tbody": true, "td": true, "tfoot": true, "th": true, "thead": true,
+	"tr": true, "ul": true,
+}
 
-// anyTag matches one element, opening or closing, with optional attributes.
-var anyTag = regexp.MustCompile(`(?s)<[^>]+>`)
-
-// commentPattern strips HTML comments.
-var commentPattern = regexp.MustCompile(`(?s)<!--.*?-->`)
-
-// spaceRun collapses runs of spaces and tabs. Newlines are left alone here: they are the paragraph
-// breaks the block pass inserted, and squashing them is what turned "one two three" out of a
-// three-paragraph body.
-var spaceRun = regexp.MustCompile(`[\t ]{2,}`)
-
-// linePadding drops spaces around newlines, and blankLineRun caps consecutive blank lines at one.
-var linePadding = regexp.MustCompile(`[ \t]*\n[ \t]*`)
-var blankLineRun = regexp.MustCompile(`\n{3,}`)
-
-// pipelineTag caches the per-element break patterns; building them once per call would show up in
-// a profile when a feed has hundreds of entries.
-var breakPatterns = func() []*regexp.Regexp {
-	tags := []string{
-		"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6",
-		"section", "article", "blockquote", "pre", "table", "hr", "dd", "dt",
-	}
-	out := make([]*regexp.Regexp, 0, len(tags))
-	for _, tag := range tags {
-		// <br>, <br/>, <br /> and <br class="x"> all end a line.
-		out = append(out, regexp.MustCompile(`(?i)<\s*/?\s*`+tag+`(?:\s[^>]*)?/?>`))
-	}
-	return out
-}()
+// hiddenTags carry no visible text. Their content is skipped entirely, including nested markup.
+var hiddenTags = map[string]bool{
+	"script": true, "style": true, "noscript": true, "iframe": true,
+	"object": true, "embed": true, "template": true, "svg": true,
+}
 
 // ToText turns an HTML fragment into plain text suitable for a Markdown renderer.
 //
@@ -62,6 +37,10 @@ var breakPatterns = func() []*regexp.Regexp {
 // the renderer escapes nothing and shows no tags. Inline tags such as <b> and <a> simply
 // disappear, which loses emphasis — acceptable for a summary line, and the reading pane has the
 // full article.
+//
+// The tokenizer, not a regular expression: a `>` inside an attribute value (`<a title="a > b">`)
+// ends a regex match in the wrong place, and the tail of the tag then shows up as text. The
+// standard tokenizer handles quoting, comments and raw-text elements the way a browser does.
 func ToText(raw string) string {
 	if raw == "" {
 		return ""
@@ -72,35 +51,121 @@ func ToText(raw string) string {
 		return strings.TrimSpace(raw)
 	}
 
-	out := raw
+	var out strings.Builder
+	out.Grow(len(raw))
 
-	// Elements whose content is never text, before anything else so their bodies cannot leak.
-	out = elementBlock.ReplaceAllString(out, " ")
-	out = commentPattern.ReplaceAllString(out, " ")
+	// skip counts nesting inside a hidden element: a <script> that contains "<script>" in a string
+	// literal must not end the skip early.
+	skip := 0
+	lastWasBreak := true // leading whitespace is trimmed, so the first line starts clean
 
-	// Block boundaries become line breaks before the tags themselves are removed.
-	for _, re := range breakPatterns {
-		out = re.ReplaceAllString(out, "\n")
+	writeBreak := func() {
+		if lastWasBreak {
+			return
+		}
+		out.WriteByte('\n')
+		lastWasBreak = true
 	}
 
-	// Everything else is inline: remove the tag, keep the text between tags.
-	out = anyTag.ReplaceAllString(out, "")
+	z := html.NewTokenizer(strings.NewReader(raw))
+	for {
+		tt := z.Next()
+		if tt == html.ErrorToken {
+			break
+		}
 
-	// Entities are decoded last. Decoding before stripping would turn "&lt;p&gt;" into a tag that
-	// the stripper then removes, losing text the publisher escaped on purpose.
-	out = html.UnescapeString(out)
+		switch tt {
+		case html.TextToken:
+			if skip > 0 {
+				continue
+			}
+			text := string(z.Text())
+			// Collapse runs of spaces and tabs; newlines are handled by the block pass below.
+			text = collapseSpaces(text)
+			if text == "" {
+				continue
+			}
+			if lastWasBreak {
+				text = strings.TrimLeft(text, " \n")
+				if text == "" {
+					continue
+				}
+			}
+			out.WriteString(text)
+			lastWasBreak = false
 
-	out = spaceRun.ReplaceAllString(out, " ")
-	out = linePadding.ReplaceAllString(out, "\n")
-	out = blankLineRun.ReplaceAllString(out, "\n\n")
+		case html.StartTagToken, html.SelfClosingTagToken:
+			name, _ := z.TagName()
+			tag := string(name)
+			if hiddenTags[tag] {
+				if tt == html.StartTagToken {
+					skip++
+				}
+				continue
+			}
+			if skip > 0 {
+				continue
+			}
+			if blockTags[tag] {
+				writeBreak()
+			}
 
-	return strings.TrimSpace(out)
+		case html.EndTagToken:
+			name, _ := z.TagName()
+			tag := string(name)
+			if hiddenTags[tag] {
+				if skip > 0 {
+					skip--
+				}
+				continue
+			}
+			if skip > 0 {
+				continue
+			}
+			if blockTags[tag] {
+				writeBreak()
+			}
+		}
+	}
+
+	// Cap blank runs at one empty line and trim the ends.
+	lines := strings.Split(out.String(), "\n")
+	kept := make([]string, 0, len(lines))
+	for _, line := range lines {
+		line = strings.TrimRight(line, " ")
+		if line == "" {
+			if len(kept) == 0 || kept[len(kept)-1] == "" {
+				continue
+			}
+		}
+		kept = append(kept, line)
+	}
+	for len(kept) > 0 && kept[len(kept)-1] == "" {
+		kept = kept[:len(kept)-1]
+	}
+	return strings.Join(kept, "\n")
 }
 
-// IsHTML reports whether a string looks like it contains markup.
-//
-// Used to decide whether a feed's `content` needs to stay as HTML (the reading pane renders it) or
-// whether it is plain text that should be escaped instead.
-func IsHTML(raw string) bool {
-	return anyTag.MatchString(raw) || strings.Contains(raw, "&lt;")
+// collapseSpaces folds runs of spaces and tabs into one space. Newlines inside a text node become
+// spaces too: HTML treats them as whitespace, and the paragraph structure comes from block tags.
+func collapseSpaces(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	space := false
+	for _, r := range s {
+		switch r {
+		case ' ', '\t', '\n', '\r':
+			space = true
+		default:
+			if space && b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			space = false
+			b.WriteRune(r)
+		}
+	}
+	if space && b.Len() > 0 {
+		b.WriteByte(' ')
+	}
+	return b.String()
 }

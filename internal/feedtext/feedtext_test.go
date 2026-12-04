@@ -79,18 +79,6 @@ func TestToTextDropsScriptAndStyle(t *testing.T) {
 	}
 }
 
-func TestIsHTML(t *testing.T) {
-	if !IsHTML("<p>x</p>") {
-		t.Error("markup should be detected")
-	}
-	if !IsHTML("escaped &lt;b&gt;") {
-		t.Error("escaped markup should be detected")
-	}
-	if IsHTML("plain text") {
-		t.Error("plain text misdetected as markup")
-	}
-}
-
 func contains(haystack, needle string) bool {
 	return len(needle) == 0 || indexOf(haystack, needle) >= 0
 }
@@ -107,3 +95,29 @@ func indexOf(haystack, needle string) int {
 // newline keeps the separator assertions readable; embedding a raw line break in a string
 // literal is what broke this file twice.
 const newline = "\n"
+
+// A ">" inside an attribute value is legal HTML, and the old regex stripper ended the tag there:
+// the tail of the tag then showed up as visible text. These three shapes are the regression guard.
+func TestToTextHandlesAngleBracketsInAttributes(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{`<a title="a > b">visible text</a>`, "visible text"},
+		{`<img alt="x > y" src="/a.png">tail`, "tail"},
+		{`<div title="1 > 0">x</div>`, "x"},
+	}
+	for _, c := range cases {
+		if got := ToText(c.in); got != c.want {
+			t.Errorf("%q: got %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// A quoted ">" must not be confused with the end of a comment either.
+func TestToTextDropsComments(t *testing.T) {
+	got := ToText(`<p>keep</p><!-- <p>gone</p> --><p>also</p>`)
+	if contains(got, "gone") {
+		t.Errorf("comment content leaked: %q", got)
+	}
+	if !contains(got, "keep") || !contains(got, "also") {
+		t.Errorf("content lost: %q", got)
+	}
+}

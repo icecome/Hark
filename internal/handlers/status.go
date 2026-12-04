@@ -20,13 +20,12 @@ func NewStatus(cfg *config.Config) *Status {
 
 // Configs answers GET /status/configs.
 //
-// The client calls this before anything else and uses it to decide whether AI exists, whether a
-// paid plan is on offer, and how many subscriptions it may create. Reporting PAYMENT_ENABLED false
-// with unlimited ceilings is what makes every feature available without a gate: there is no gate
-// to bypass because the server does not impose one.
+// The client calls this before anything else and uses it to decide which features to draw. This
+// instance has no AI and no paid plan, so both are reported off; the ceilings are unlimited
+// because the server imposes no quota, and a number that is never enforced would only mislead the
+// UI into hiding a control that works.
 func (h *Status) Configs(c *gin.Context) {
-	cfg := DefaultStatusConfigs(true)
-	// Point the client at the configured RSSHub instance so rsshub:// links resolve.
+	cfg := DefaultStatusConfigs(false)
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": cfg})
 }
 

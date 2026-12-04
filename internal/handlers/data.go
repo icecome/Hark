@@ -322,24 +322,40 @@ func (h *Data) MarkRead(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": nil})
 }
 
-// applyRead writes or removes read marks in one transaction.
+// applyRead writes or removes read marks, in chunks.
+//
+// "Mark this whole feed read" can hand this function every id in a source with thousands of
+// articles, and SQLite caps the number of bound parameters in one statement: a single IN list
+// fails with "too many SQL variables". Re-reading an entry the reader already finished is routine
+// (opening a page twice, a retried request), so duplicates are dropped by the database rather than
+// by a pre-check that would race with a concurrent mark.
 func (h *Data) applyRead(userID string, entryIDs []string, read bool) error {
-	return h.store.DB().Transaction(func(tx *gorm.DB) error {
-		if !read {
-			return tx.Where("user_id = ? AND entry_id IN ?", userID, entryIDs).
-				Delete(&models.EntryRead{}).Error
+	const chunk = 400
+	for start := 0; start < len(entryIDs); start += chunk {
+		end := start + chunk
+		if end > len(entryIDs) {
+			end = len(entryIDs)
 		}
-		now := time.Now().UTC()
-		rows := make([]models.EntryRead, 0, len(entryIDs))
-		for _, id := range entryIDs {
-			rows = append(rows, models.EntryRead{UserID: userID, EntryID: id, ReadAt: now})
+		part := entryIDs[start:end]
+
+		err := h.store.DB().Transaction(func(tx *gorm.DB) error {
+			if !read {
+				return tx.Where("user_id = ? AND entry_id IN ?", userID, part).
+					Delete(&models.EntryRead{}).Error
+			}
+			now := time.Now().UTC()
+			rows := make([]models.EntryRead, 0, len(part))
+			for _, id := range part {
+				rows = append(rows, models.EntryRead{UserID: userID, EntryID: id, ReadAt: now})
+			}
+			return tx.Clauses(clause.OnConflict{DoNothing: true}).
+				CreateInBatches(rows, chunk).Error
+		})
+		if err != nil {
+			return err
 		}
-		// Re-reading an entry the reader already finished is routine (opening a page twice, a
-		// retried request), so duplicates are dropped by the database rather than by a pre-check
-		// that would race with a concurrent mark.
-		return tx.Clauses(clause.OnConflict{DoNothing: true}).
-			CreateInBatches(rows, 200).Error
-	})
+	}
+	return nil
 }
 
 // Collections answers GET /collections as the starred entries of this user, most recent first.
@@ -440,7 +456,10 @@ func (h *Data) Lists(c *gin.Context) {
 	out := make([]gin.H, 0, len(rows))
 	for _, l := range rows {
 		var feedIDs []string
-		_ = h.store.DB().Model(&models.ListFeed{}).Where("list_id = ?", l.ID).Pluck("feed_id", &feedIDs).Error
+		if err := h.store.DB().Model(&models.ListFeed{}).Where("list_id = ?", l.ID).Pluck("feed_id", &feedIDs).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not load the list members"})
+			return
+		}
 		if feedIDs == nil {
 			feedIDs = []string{}
 		}
