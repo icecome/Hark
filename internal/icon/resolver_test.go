@@ -1,0 +1,422 @@
+package icon
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Every case here is a shape a real site was observed to produce. The resolver's job is narrow —
+// site URL in, icon URL out — so the tests drive it through httptest rather than mocking the
+// pieces, which is what caught the unquoted-attribute and HTML-as-ico cases during design.
+
+// site builds a test server whose root serves html and whose other paths serve the given images.
+func site(t *testing.T, html string, files map[string]struct{ contentType, body string }) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if f, ok := files[r.URL.Path]; ok {
+			w.Header().Set("Content-Type", f.contentType)
+			_, _ = w.Write([]byte(f.body))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(html))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func png(path string) struct{ contentType, body string } {
+	return struct{ contentType, body string }{"image/png", "PNG"}
+}
+
+func TestResolveStandardIconLink(t *testing.T) {
+	srv := site(t, `<html><head><link rel="icon" href="/favicon.png"></head><body></body></html>`,
+		map[string]struct{ contentType, body string }{"/favicon.png": png("/favicon.png")})
+
+	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if got.URL != srv.URL+"/favicon.png" {
+		t.Fatalf("url = %q, want %q", got.URL, srv.URL+"/favicon.png")
+	}
+	if got.Source != SourceLinkIcon {
+		t.Fatalf("source = %q, want %q", got.Source, SourceLinkIcon)
+	}
+}
+
+func TestResolveUnquotedAttributes(t *testing.T) {
+	// blog.icecome.com publishes exactly this shape: no quotes around any attribute value.
+	srv := site(t, `<html><head><link rel=icon href=/logo.png></head><body></body></html>`,
+		map[string]struct{ contentType, body string }{"/logo.png": png("/logo.png")})
+
+	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if got.URL != srv.URL+"/logo.png" {
+		t.Fatalf("url = %q", got.URL)
+	}
+}
+
+func TestResolvePrefers180x180(t *testing.T) {
+	// lug.ustc.edu.cn declares thirteen apple-touch-icons; the square 180 is the right pick.
+	srv := site(t, `<html><head>
+<link rel="apple-touch-icon" sizes="57x57" href="/a57.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/a180.png">
+<link rel="apple-touch-icon" sizes="72x72" href="/a72.png">
+</head><body></body></html>`, map[string]struct{ contentType, body string }{
+		"/a57.png":  png("57"),
+		"/a180.png": png("180"),
+		"/a72.png":  png("72"),
+	})
+
+	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if got.URL != srv.URL+"/a180.png" {
+		t.Fatalf("url = %q, want the 180x180", got.URL)
+	}
+	if got.Source != SourceAppleTouch {
+		t.Fatalf("source = %q", got.Source)
+	}
+}
+
+func TestResolveRelativePath(t *testing.T) {
+	srv := site(t, `<html><head><link rel="icon" href="../img/i.png"></head><body></body></html>`,
+		map[string]struct{ contentType, body string }{"/img/i.png": png("i")})
+
+	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if !strings.HasSuffix(got.URL, "/img/i.png") {
+		t.Fatalf("url = %q, want it resolved against the site root", got.URL)
+	}
+}
+
+func TestResolveProtocolRelative(t *testing.T) {
+	srv := site(t, `<html><head><link rel="icon" href="//cdn.example.com/x.png"></head><body></body></html>`, nil)
+	// The CDN host does not exist, so verification fails and the fallback is tried. What matters
+	// is that the resolver did not crash or return the bare "//cdn..." string.
+	got, err := NewResolver(2*time.Second).Resolve(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if strings.HasPrefix(got.URL, "//") {
+		t.Fatalf("url = %q, want an absolute URL or empty", got.URL)
+	}
+}
+
+func TestResolveDataURIRejected(t *testing.T) {
+	srv := site(t, `<html><head><link rel="icon" href="data:image/png;base64,AAAA"></head><body></body></html>`,
+		map[string]struct{ contentType, body string }{"/favicon.ico": {"image/x-icon", "ICO"}})
+
+	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	// The data: URI is dropped, so the convention takes over.
+	if !strings.HasSuffix(got.URL, "/favicon.ico") {
+		t.Fatalf("url = %q, want the /favicon.ico fallback", got.URL)
+	}
+	if got.Source != SourceFaviconICO {
+		t.Fatalf("source = %q", got.Source)
+	}
+}
+
+func TestResolveManifestIcons(t *testing.T) {
+	manifest := `{"icons":[{"src":"/m192.png","sizes":"192x192","type":"image/png"}]}`
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<html><head><link rel="manifest" href="/m.json"></head><body></body></html>`))
+	})
+	mux.HandleFunc("/m.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/manifest+json")
+		_, _ = w.Write([]byte(manifest))
+	})
+	mux.HandleFunc("/m192.png", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write([]byte("PNG"))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if !strings.HasSuffix(got.URL, "/m192.png") {
+		t.Fatalf("url = %q, want the manifest icon", got.URL)
+	}
+	if got.Source != SourceManifest {
+		t.Fatalf("source = %q", got.Source)
+	}
+}
+
+func TestResolveFallsBackToFaviconICO(t *testing.T) {
+	// haijiaoshi.com: no declarations at all, but /favicon.ico is a real icon.
+	srv := site(t, `<html><head><title>no icons here</title></head><body></body></html>`,
+		map[string]struct{ contentType, body string }{"/favicon.ico": {"image/x-icon", "ICO"}})
+
+	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if !strings.HasSuffix(got.URL, "/favicon.ico") || got.Source != SourceFaviconICO {
+		t.Fatalf("got %q from %q", got.URL, got.Source)
+	}
+}
+
+func TestResolveHTMLMasqueradingAsFavicon(t *testing.T) {
+	// blog.icecome.com answers /favicon.ico with an HTML error page and a 200. Storing that URL
+	// would give the reader a permanently broken image, so it must count as "no icon".
+	srv := site(t, `<html><head></head><body></body></html>`,
+		map[string]struct{ contentType, body string }{
+			"/favicon.ico": {"text/html; charset=utf-8", "<html>not found</html>"},
+		})
+
+	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if got.URL != "" {
+		t.Fatalf("url = %q, want empty", got.URL)
+	}
+}
+
+func TestResolveNoIconAnywhere(t *testing.T) {
+	srv := site(t, `<html><head><title>plain</title></head><body></body></html>`, nil)
+
+	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if got.URL != "" {
+		t.Fatalf("url = %q, want empty", got.URL)
+	}
+}
+
+func TestResolveNonHTMLIsNotAnError(t *testing.T) {
+	// A site URL that points at a feed is a data problem, not a network one: it must not be
+	// retried, so it comes back as "no icon" rather than ErrUnreachable.
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/rss+xml")
+		_, _ = w.Write([]byte(`<?xml version="1.0"?><rss></rss>`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if got.URL != "" {
+		t.Fatalf("url = %q, want empty", got.URL)
+	}
+}
+
+func TestResolveServerErrorIsRetryable(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	_, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	if !errors.Is(err, ErrUnreachable) {
+		t.Fatalf("err = %v, want ErrUnreachable", err)
+	}
+}
+
+func TestResolveTimeoutIsRetryable(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<html></html>`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	_, err := NewResolver(50*time.Millisecond).Resolve(context.Background(), srv.URL)
+	if err == nil {
+		t.Fatal("expected a timeout error")
+	}
+	if !errors.Is(err, ErrUnreachable) {
+		t.Fatalf("err = %v, want ErrUnreachable", err)
+	}
+}
+
+func TestResolveEmptyOrInvalidSiteURL(t *testing.T) {
+	r := NewResolver(time.Second)
+	for _, raw := range []string{"", "   ", "not a url", "ftp://example.com", "mailto:a@b.c"} {
+		got, err := r.Resolve(context.Background(), raw)
+		if err != nil {
+			t.Errorf("%q: unexpected error %v", raw, err)
+		}
+		if got.URL != "" {
+			t.Errorf("%q: url = %q, want empty", raw, got.URL)
+		}
+	}
+}
+
+func TestResolveStopsAtBody(t *testing.T) {
+	// An icon declared after <body> is not honoured: browsers read the head, and a page that
+	// hides a link in the body is not making a real declaration.
+	srv := site(t, `<html><head></head><body><link rel="icon" href="/late.png"></body></html>`,
+		map[string]struct{ contentType, body string }{"/late.png": png("late")})
+
+	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if strings.Contains(got.URL, "late.png") {
+		t.Fatalf("url = %q, want the body declaration ignored", got.URL)
+	}
+}
+
+func TestResolveDeclaredButBrokenFallsThrough(t *testing.T) {
+	// The declared icon 404s. The convention is still worth trying.
+	srv := site(t, `<html><head><link rel="icon" href="/missing.png"></head><body></body></html>`,
+		map[string]struct{ contentType, body string }{"/favicon.ico": {"image/x-icon", "ICO"}})
+
+	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if !strings.HasSuffix(got.URL, "/favicon.ico") {
+		t.Fatalf("url = %q, want the convention after a broken declaration", got.URL)
+	}
+}
+
+func TestResolveRedirectsChangeTheBase(t *testing.T) {
+	// A site that redirects / to /home must resolve a relative href against /home, not /.
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			http.Redirect(w, r, "/home/", http.StatusFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<html><head><link rel="icon" href="i.png"></head><body></body></html>`))
+	})
+	mux.HandleFunc("/home/i.png", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write([]byte("PNG"))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	got, err := NewResolver(5*time.Second).Resolve(context.Background(), srv.URL+"/")
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if !strings.HasSuffix(got.URL, "/home/i.png") {
+		t.Fatalf("url = %q, want it resolved against the post-redirect path", got.URL)
+	}
+}
+
+func TestSizeScore(t *testing.T) {
+	cases := map[string]int{
+		"":        400, // no size at all ranks with "any"
+		"any":     400,
+		"16x16":   16,
+		"32x32":   32,
+		"180x180": 1000,
+		"192x192": 192,
+		"512x512": 512,
+		"300x100": 150, // non-square is halved
+		"garbage": 0,
+	}
+	for in, want := range cases {
+		if got := sizeScore(in); got != want {
+			t.Errorf("sizeScore(%q) = %d, want %d", in, got, want)
+		}
+	}
+}
+
+func TestTypeScore(t *testing.T) {
+	if typeScore("image/svg+xml") <= typeScore("image/png") {
+		t.Error("svg should outrank png")
+	}
+	if typeScore("image/png") <= typeScore("image/webp") {
+		t.Error("png should outrank webp")
+	}
+	if typeScore("image/x-icon") != 0 {
+		t.Error("ico should score zero")
+	}
+}
+
+func TestResolveHref(t *testing.T) {
+	base := mustParse(t, "https://example.com/dir/page")
+	cases := map[string]string{
+		"/a.png":                   "https://example.com/a.png",
+		"a.png":                    "https://example.com/dir/a.png",
+		"../b.png":                 "https://example.com/b.png",
+		"//cdn.example.com/c":      "https://cdn.example.com/c",
+		"https://x.example/d":      "https://x.example/d",
+		"data:image/png;base64,AA": "",
+		"javascript:alert(1)":      "",
+		"":                         "",
+		"   ":                      "",
+	}
+	for in, want := range cases {
+		if got := resolveHref(in, base); got != want {
+			t.Errorf("resolveHref(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestIsImageType(t *testing.T) {
+	cases := map[string]bool{
+		"image/png":                 true,
+		"image/svg+xml":             true,
+		"IMAGE/PNG":                 true,
+		"image/png; charset=binary": true,
+		"text/html":                 false,
+		"application/octet-stream":  false,
+		"":                          false,
+	}
+	for in, want := range cases {
+		if got := isImageType(in); got != want {
+			t.Errorf("isImageType(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
+
+func TestParseManifestIcons(t *testing.T) {
+	body := []byte(`{"icons":[{"src":"/a.png","sizes":"192x192","type":"image/png"},{"src":""},{"src":"/b.svg","type":"image/svg+xml"}]}`)
+	got := parseManifestIcons(body)
+	if len(got) != 2 {
+		t.Fatalf("got %d icons, want 2 (the empty src is dropped)", len(got))
+	}
+	if got[0].href != "/a.png" || got[1].href != "/b.svg" {
+		t.Fatalf("unexpected icons: %+v", got)
+	}
+
+	if len(parseManifestIcons([]byte("not json"))) != 0 {
+		t.Error("a non-JSON body should yield no icons")
+	}
+}
+
+func mustParse(t *testing.T, raw string) *url.URL {
+	t.Helper()
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("parse %q: %v", raw, err)
+	}
+	return u
+}
