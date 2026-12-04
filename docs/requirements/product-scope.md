@@ -56,7 +56,6 @@ riven 把这四件事放在自己的进程里：
 | 订阅 CRUD、已读、收藏、分组（lists）、分类、OPML 导入导出 | `internal/handlers/` |
 | 全文提取 | `internal/readability/` |
 | 阅读偏好（隐藏已读源、隐藏私有源、按站点合并） | `internal/handlers/preferences.go`、`/api/v1/preferences` |
-| 多账号切换器（一个浏览器保存多个登录会话） | `internal/handlers/accounts.go` |
 | 主题层（独立目录，服务端注入） | `theme/` |
 | 自建前端 | `webapp/` |
 | 维护子命令（全文回填、ID 回填、统计） | `cmd/riven/subcommands.go` |
@@ -87,7 +86,9 @@ riven 把这四件事放在自己的进程里：
 | M7 | AI 中继 | 未开始 |
 | M8 | SMTP 邮箱验证与邮件重置密码 | 未开始 |
 
-基线之后新增的能力（不在原里程碑内）：自建前端改为默认启用、`/api/v1/*` 稳定接口、阅读偏好、多账号切换器。
+基线之后新增的能力（不在原里程碑内）：自建前端改为默认启用、`/api/v1/*` 稳定接口、阅读偏好。
+
+多账号切换器曾实现过，后来整体移除：一个浏览器一个登录，换账号即退出再登。理由见 [docs/reference/routes.md](../reference/routes.md) 第 3 节。
 
 代码中 `internal/feedtext/` 提供了把 HTML 转纯文本的独立实现与测试，用于列表摘要，不属于上述任何阶段。
 

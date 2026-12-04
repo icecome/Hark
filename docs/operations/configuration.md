@@ -19,7 +19,6 @@ riven 的全部配置来自环境变量。本文列出每个变量的默认值�
 | `RIVEN_APP_DIR` | `/app` | 路径 | 自建前端构建产物；留空则回退到 `RIVEN_WEB_DIR` |
 | `RIVEN_THEME_DIR` | `/theme` | 路径 | 主题包目录 |
 | `RIVEN_SESSION_DAYS` | `30` | 整数，最小 1 | 登录有效期（天） |
-| `RIVEN_MAX_ACCOUNTS` | `8` | 整数，最小 1 | 一个浏览器会话组可保存的登录数上限 |
 | `RIVEN_SETUP_TOKEN_HOURS` | `24` | 整数 | 一次性令牌有效期（小时） |
 | `RIVEN_FETCH_INTERVAL_MINUTES` | `120` | 整数，最小 1 | 订阅源默认抓取间隔（分钟） |
 | `RIVEN_FETCH_TIMEOUT_SECONDS` | `15` | 整数 | 单次抓取超时（秒） |
@@ -75,16 +74,7 @@ riven 的全部配置来自环境变量。本文列出每个变量的默认值�
 | --- | --- |
 | 默认 | 30 |
 | 约束 | 小于 1 时启动失败，报错 `RIVEN_SESSION_DAYS must be at least 1, got N` |
-| 影响 | 会话过期时间；切换器里的每条记录独立计时 |
-
-### RIVEN_MAX_ACCOUNTS
-
-| 项目 | 说明 |
-| --- | --- |
-| 默认 | 8 |
-| 约束 | 小于 1 时启动失败 |
-| 含义 | 一个浏览器会话组里可以保存、可切回的登录数上限，不是站点的用户数上限 |
-| 暴露方式 | 响应头 `X-Riven-Max-Accounts` |
+| 影响 | 会话过期时间 |
 
 ### RIVEN_SETUP_TOKEN_HOURS
 
@@ -180,7 +170,6 @@ riven 的全部配置来自环境变量。本文列出每个变量的默认值�
 | 变量 | 规则 | 失败信息 |
 | --- | --- | --- |
 | `RIVEN_SESSION_DAYS` | 至少 1 | `RIVEN_SESSION_DAYS must be at least 1, got N` |
-| `RIVEN_MAX_ACCOUNTS` | 至少 1 | `RIVEN_MAX_ACCOUNTS must be at least 1, got N` |
 | `RIVEN_FETCH_INTERVAL_MINUTES` | 至少 1 | `RIVEN_FETCH_INTERVAL_MINUTES must be at least 1, got N` |
 | `RIVEN_FETCH_CONCURRENCY` | 1 至 64 | `RIVEN_FETCH_CONCURRENCY must be 1..64, got N` |
 
@@ -234,7 +223,7 @@ environment:
 | 订阅数超过数百 | 提高 `RIVEN_FETCH_CONCURRENCY` 到 16，同时观察内存 |
 | 更新频率要求高 | 降低 `RIVEN_FETCH_INTERVAL_MINUTES`，配合目标站限流情况 |
 | 网络慢或目标站响应慢 | 提高 `RIVEN_FETCH_TIMEOUT_SECONDS` 到 30 |
-| 用户按共享终端使用 | 降低 `RIVEN_SESSION_DAYS`，降低 `RIVEN_MAX_ACCOUNTS` |
+| 用户按共享终端使用 | 降低 `RIVEN_SESSION_DAYS` |
 
 ## 8. 修改配置后的生效方式
 

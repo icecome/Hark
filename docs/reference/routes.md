@@ -27,28 +27,28 @@
 | --- | --- | --- |
 | GET | `/health` | `status.Health` |
 | GET | `/api/setup/status` | `setup.Status` |
-| GET | `/api/setup/token-hint` | `setup.TokenHint` |
-| POST | `/api/login` | `auther.Login` |
-| POST | `/api/login/token` | `auther.LoginWithToken` |
+| POST | `/api/setup/enrol` | `setup.Enrol`（用一次性令牌设定邮箱与密码） |
+| POST | `/api/login` | `auther.Login`（唯一的登录方式） |
 | GET | `/status/configs` | `status.Configs` |
 | GET | `/better-auth/get-providers` | `auther.GetProviders` |
 
 `/status/configs` 刻意公开：渲染层在登录前就会调用它，既读功能开关也当作可达性探针。要求登录会返回 401，探针判定接口不可达，读者永远到不了登录页。
 
-## 3. 账号切换器
+## 3. 账号与会话
 
-登录门禁，但切换列表单独放宽，理由见第 6 节。
+一个浏览器只持有一个登录。没有账号列表，也没有切换接口：要换账号就退出登录，再在登录页用另一个账号的邮箱和密码登进来。
 
 | 方法 | 路径 | 处理器 | 需要登录 |
 | --- | --- | --- | --- |
-| GET | `/api/v1/accounts/current` | `accounts.Current` | 是 |
-| POST | `/api/v1/accounts/list` | `accounts.List` | 否 |
-| POST | `/api/v1/accounts/switch` | `accounts.Switch` | 否 |
-| POST | `/api/v1/accounts/add` | `accounts.Add` | 是 |
-| POST | `/api/v1/accounts/relogin` | `accounts.Relogin` | 是 |
-| DELETE | `/api/v1/accounts/:publicId` | `accounts.Remove` | 是 |
+| POST | `/api/login` | `auther.Login` | 否 |
+| POST | `/better-auth/sign-in/email` | `auther.SignInWithEmail` | 否 |
+| POST | `/better-auth/sign-out` | `auther.SignOut` | 否 |
+| GET | `/better-auth/get-session` | `auther.GetSession` | 否 |
+| PATCH | `/account` | `auther.UpdateProfile` | 是 |
 
-响应头 `X-Riven-Max-Accounts` 携带当前实例允许保存的会话数上限。
+`PATCH /account` 改自己的邮箱、显示名和密码。改密码必须提供当前密码，改完服务端会清掉该账号的全部会话并重新签发当前这一个，所以其他设备上的登录同时失效。
+
+`/api/v1/accounts/*` 已整体移除。曾经存在过一套多账号切换器（列表、切换、添加、重新登录、移除），它需要一个「添加账号」表单，而那个表单容易被读成「创建账号」——实际上它只是拿已有账号的密码再登一次。删掉之后，创建账号只剩管理员页面一条路径，登录只剩登录页一条路径。
 
 ## 4. 纯 HTML 页面
 
@@ -151,12 +151,6 @@
 | GET | `/api/v1/categories` | `org.Categories` | 复用兼容接口实现 |
 | GET | `/api/v1/subscriptions/export` | `org.ExportOPML` | 复用兼容接口实现 |
 | GET | `/api/v1/settings` | `data.Settings` | 复用兼容接口实现 |
-
-### 6.1 账号切换器为什么不属于普通登录分组
-
-浏览器只保存一个登录 cookie，所以「多账号」的实现方式是一个实时会话加一份可切回的会话清单。切换入口不能复用旧行：令牌哈希是单向的，切换时服务端新签一个会话并丢弃被替换的那个。
-
-切换清单本身不是凭据：`PublicID` 只用来命名一个会话，不能用来认证任何东西。因此清单接口放在登录门禁之外，当前登录失效时读者仍能看到其他账号并切过去。
 
 ## 7. 管理员
 

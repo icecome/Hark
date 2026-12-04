@@ -22,9 +22,9 @@ docker compose up -d --build
 docker compose logs riven | grep token
 ```
 
-浏览器打开 `http://<服务器>:8080/setup`，粘贴令牌，改邮箱、设密码。
+浏览器打开 `http://<服务器>:8080/setup`，粘贴令牌，填写邮箱、设定密码。
 
-首次启动自动创建管理员账号 `admin@example.com`，**没有默认密码**：唯一入口是日志里的一次性令牌，默认 24 小时有效、只能用一次。
+首次启动自动创建管理员账号 `admin@example.com`，**没有默认密码**：进入实例的唯一凭据是日志里的一次性令牌，默认 24 小时有效、只能用一次。令牌在 `/setup` 这一步被消费，之后登录页只有账号密码一种方式。
 
 完整的部署、反向代理、升级与回滚流程见 [docs/operations/deploy-docker.md](docs/operations/deploy-docker.md)。
 
@@ -37,10 +37,10 @@ docker compose logs riven | grep token
 | 创建普通用户 | `/admin/users` 创建，得到一次性令牌 |
 | 停用或启用 | `/admin/users` 行尾按钮 |
 | 重发令牌 | `/admin/users` 的 Issue token |
-| 改自己的邮箱密码 | `/setup/profile` |
+| 改自己的密码 | 设置 → 账号 |
 | 看抓取状态 | `/admin/feeds`，30 秒自动刷新 |
 
-新账号没有密码，只有令牌。登录后强制设置邮箱与密码，与首次启动的管理员同一路径。
+新账号可以带初始密码，也可以只发令牌。只发令牌时，持有人必须先到 `/setup` 用令牌设定邮箱与密码，令牌在这一步失效；此后与首次启动的管理员同一路径，只用账号密码登录。
 
 抓取是共享的：`feeds` 与 `entries` 跨用户共享，`subscriptions`、已读、收藏按用户隔离。10 个人订阅同一个源，抓取压力不变。
 

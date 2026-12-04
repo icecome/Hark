@@ -27,7 +27,6 @@
 | 日志关键字 | 原因 | 处置 |
 | --- | --- | --- |
 | `RIVEN_SESSION_DAYS must be at least 1` | 变量值非法 | 改成大于等于 1 的整数 |
-| `RIVEN_MAX_ACCOUNTS must be at least 1` | 变量值非法 | 同上 |
 | `RIVEN_FETCH_INTERVAL_MINUTES must be at least 1` | 变量值非法 | 同上 |
 | `RIVEN_FETCH_CONCURRENCY must be 1..64` | 超出范围 | 改到 1 至 64 |
 | `create data dir` | 数据目录不可写 | 检查卷挂载与目录属主 |
@@ -55,7 +54,6 @@ lsof -i :8080        # 或 Windows: netstat -ano | findstr :8080
 | --- | --- | --- |
 | HTTPS 访问但 `RIVEN_SECURE_COOKIES=false` 或未开代理转发 | 看浏览器是否保存了 cookie | 按 [deploy-docker.md](deploy-docker.md#53-代理后的配置) 设置 |
 | 通过代理访问但未设置可信代理 | 应用日志里客户端 IP 全是代理地址 | 设置 `RIVEN_TRUSTED_PROXIES` |
-| 浏览器装了两个标签页共用一个会话组 | 复现时可观察到 | 在账号切换器里确认当前会话 |
 
 ### 3.2 访问 `/setup` 提示没有令牌
 
@@ -235,7 +233,6 @@ docker compose exec riven /riven backfill-text
 | 错误信息 | 来源 | 含义 | 处置 |
 | --- | --- | --- | --- |
 | `RIVEN_SESSION_DAYS must be at least 1, got N` | 启动校验 | 会话天数非法 | 改为大于等于 1 |
-| `RIVEN_MAX_ACCOUNTS must be at least 1, got N` | 启动校验 | 会话组上限非法 | 改为大于等于 1 |
 | `RIVEN_FETCH_INTERVAL_MINUTES must be at least 1, got N` | 启动校验 | 抓取间隔非法 | 改为大于等于 1 |
 | `RIVEN_FETCH_CONCURRENCY must be 1..64, got N` | 启动校验 | 并发数越界 | 改到 1 至 64 |
 | `create data dir <路径>` | 启动 | 数据目录创建失败 | 检查挂载与权限 |

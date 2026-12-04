@@ -34,19 +34,35 @@
 
 渲染层不校验会话令牌的来源与签发方，只要求结构正确。这是本项目能实现自托管认证的前提。
 
-## 3. 端点分组
+`POST /api/admin/users` 创建普通账号，请求体 `{email, name, password?}`：
 
-### 3.1 认证与初始化
+| 结果 | 含义 |
+| --- | --- |
+| 200 + `{id, email, token}` | 账号已创建。`password` 为空时 `token` 是唯一的进入方式 |
+| 400 | 邮箱无效、用了占位地址 `admin@example.com`、或密码少于 8 位 |
+| 409 | 邮箱已被其他账号占用 |
 
-| 方法 | 路径 | 作用 |
+`handle` 由邮箱本地部分派生且列唯一。两个只在 `@` 之后不同的地址（`icecome@qq.com` 与 `icecome@gmail.com`）会派生同一个 handle，因此服务端在插入前用计数器补后缀（`icecome`、`icecome2`…），而不是让唯一索引报错。
+
+`POST /api/setup/enrol` 是首次初始化的唯一入口，请求体 `{token, email, password}`：
+
+| 结果 | 含义 |
+| --- | --- |
+| 200 + 会话 cookie | 令牌已消费，账号的邮箱与密码已设定，直接进入 |
+| 400 | 邮箱无效、用的是占位地址 `admin@example.com`、密码少于 8 位，或字段缺失 |
+| 401 | 令牌无效、已使用或已过期 |
+| 409 | 邮箱已被其他账号占用 |
+
+令牌不是登录凭据：`/api/login/token` 已移除，令牌不能直接建立会话。
+
+没有密码的账号在四条校验入口上得到同一类回答，而不是「邮箱或密码不正确」：
+
+| 入口 | 状态 | `code` |
 | --- | --- | --- |
-| GET | `/better-auth/get-session` | 当前会话 |
-| POST | `/better-auth/sign-out` | 退出 |
-| GET | `/better-auth/get-providers` | 登录方式列表 |
-| POST | `/api/login` | 邮箱密码登录 |
-| POST | `/api/login/token` | 一次性令牌登录 |
-| POST | `/api/setup/profile` | 提交初始邮箱与密码 |
-| PATCH | `/account` | 修改自己的资料 |
+| `POST /api/login` | 403 | `1007` |
+| `POST /better-auth/sign-in/email` | 403 | `1007` |
+
+区分靠的是 `auth.CheckPassword` 的返回值：账号没有密码时返回 `ErrAccountNotEnrolled`，密码不匹配时返回 `ErrBadPassword`。前者是「从未有过密码」，后者才是「输错了」。未知邮箱与错误密码仍然给出完全相同的回答，登录表单不会变成地址探测器。
 
 ### 3.2 配置与探测
 
