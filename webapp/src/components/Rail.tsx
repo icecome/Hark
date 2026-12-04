@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react"
+import { memo, useCallback, useMemo, useState } from "react"
 
 import type { Category, Feed, ReadingList } from "../api"
 import { displayName, hostOf, initialOf } from "../lib/format"
@@ -78,16 +78,15 @@ const VIEW_ICONS: Record<number, React.ReactNode> = {
  *
  * A site row exists because the same publisher often ships several feeds — a main feed, a tag feed,
  * a comments feed — and listing all of them flat makes the sidebar unreadable. Folding them behind
- * one host is what the "group by site" preference turns on.
+ * one host is what the "group by site" preference turns on, and with it on the site row is the top
+ * level of the tree: the folders are not drawn at all.
  */
 type TreeRow =
   | { kind: "feed"; feed: Feed }
   | { kind: "site"; host: string; feeds: Feed[] }
 
 /** Folds feeds that share a host, keeping the order in which each host first appeared. */
-function buildRows(feeds: Feed[], enabled: boolean): TreeRow[] {
-  if (!enabled) return feeds.map((feed) => ({ kind: "feed" as const, feed }))
-
+function buildRows(feeds: Feed[]): TreeRow[] {
   const byHost = new Map<string, Feed[]>()
   const order: string[] = []
   for (const feed of feeds) {
@@ -144,10 +143,14 @@ export const Rail = memo(function Rail({
 
   // The preference only applies while the reader is looking at unread: hiding a feed that still
   // has articles would make the sidebar disagree with the list beside it.
-  const visibleFeeds = useMemo(
-    () => (unreadOnly && hideReadFeeds ? feeds.filter((feed) => feed.unread > 0) : feeds),
-    [feeds, unreadOnly, hideReadFeeds],
-  )
+  //
+  // The view tab filters this tree the same way it filters the timeline. The buttons sit above the
+  // subscriptions and read as navigation, so a tab that changed only the list beside them left the
+  // tree showing every view at once - the reader could not tell which sources the tab contained.
+  const visibleFeeds = useMemo(() => {
+    const byView = view === ALL_VIEWS ? feeds : feeds.filter((feed) => feed.view === view)
+    return unreadOnly && hideReadFeeds ? byView.filter((feed) => feed.unread > 0) : byView
+  }, [feeds, unreadOnly, hideReadFeeds, view])
 
   const { grouped, loose } = useMemo(() => {
     const byCategory = new Map<string, Feed[]>()
@@ -174,6 +177,8 @@ export const Rail = memo(function Rail({
   const folderRows = useMemo(() => {
     const rows = new Map<string, { key: string; name: string; view: number }>()
     for (const category of categories) {
+      // The category list is server-side and spans every view; the tree is showing one tab.
+      if (view !== ALL_VIEWS && category.view !== view) continue
       rows.set(categoryKey(category.name, category.view), {
         key: categoryKey(category.name, category.view),
         name: category.name,
@@ -189,10 +194,24 @@ export const Rail = memo(function Rail({
       const byName = a.name.localeCompare(b.name, "zh-CN")
       return byName !== 0 ? byName : a.view - b.view
     })
-  }, [categories, visibleFeeds])
+  }, [categories, visibleFeeds, view])
 
   const unreadByCategory = (key: string) =>
     (grouped.get(key) ?? []).reduce((sum, feed) => sum + feed.unread, 0)
+
+  const toggleSite = useCallback(
+    (host: string) => setCollapsedSites((current) => ({ ...current, [host]: current[host] !== true })),
+    [],
+  )
+
+  // "Group by site" is a different top level, not a second level. Folo's version of this preference
+  // drops the folders entirely: the first thing in the tree is the site, and the feeds sit under it.
+  // Folding sites *inside* each folder produced "folder > site > feed" - a third level nobody asked
+  // for, and the folder names it kept were the ones the preference was meant to replace.
+  const siteRows = useMemo(
+    () => (groupFeedsBySite ? buildRows(visibleFeeds) : null),
+    [visibleFeeds, groupFeedsBySite],
+  )
 
   return (
     <>
@@ -227,18 +246,18 @@ export const Rail = memo(function Rail({
         )}
       </div>
 
-      {/* The view row is the timeline switcher, and it is the only one: four glyphs sit flat on
-       * the rail with no pill or tray behind them, so it reads as navigation rather than as a
+      {/* The view row is the session's scope switcher, and it is the only one: four glyphs sit flat
+       * on the rail with no pill or tray behind them, so it reads as navigation rather than as a
        * toolbar. Selection is carried by the accent ink alone — no plate, no weight change.
        *
        * The captions stay in the DOM and are hidden by CSS at the desktop width. A 264px rail
        * cannot give five captions even spacing, and layers / text / chat / image / play are the
        * five most distinguishable shapes in the set.
        *
-       * `role="group"` with `aria-pressed`, not `tablist`: these buttons filter the one list beside
-       * them rather than switch between panels, so there is no tabpanel to point at and no tab
-       * keyboard model to honour. `aria-pressed` is the same idiom the unread filter uses in the
-       * list header, which is the other multi-choice filter in the window. */}
+       * `role="group"` with `aria-pressed`, not `tablist`: these buttons narrow the tree below them
+       * and the one list beside them rather than switch between panels, so there is no tabpanel to
+       * point at and no tab keyboard model to honour. `aria-pressed` is the same idiom the unread
+       * filter uses in the list header, which is the other multi-choice filter in the window. */}
       <div className="view-row" role="group" aria-label="视图筛选">
         <button
           className="view-btn"
@@ -306,80 +325,101 @@ export const Rail = memo(function Rail({
          * smaller than reconciling it. The add button that lived on it moves to the group's first
          * row as a hover affordance, which is where every other add action in this app lives. */}
         <div className="nav-group nav-group-feeds">
-          {folderRows.map((folder) => {
-            const children = grouped.get(folder.key) ?? []
-            const open = collapsed[folder.key] !== true
-            const active =
-              selection.kind === "category" &&
-              selection.name === folder.name &&
-              selection.view === folder.view
-            return (
-              <div key={folder.key}>
-                {/* Two controls, not one nested inside the other: the caret folds the folder and
-                 * the label selects it, and a button cannot legally contain a button. */}
-                <div className="nav-row" aria-current={active ? "true" : undefined}>
-                  <button
-                    className="nav-caret-btn"
-                    data-open={open ? "true" : "false"}
-                    onClick={() =>
-                      setCollapsed((current) => ({ ...current, [folder.key]: open }))
-                    }
-                    aria-label={open ? `折叠 ${folder.name}` : `展开 ${folder.name}`}
-                  >
-                    <IconChevronRight size={12} />
-                  </button>
-                  <button
-                    className="nav-row-label"
-                    onClick={() =>
-                      onSelect({ kind: "category", name: folder.name, view: folder.view })
-                    }
-                    onContextMenu={(event) => onCategoryMenu(event, folder.name, folder.view)}
-                    title={folder.name}
-                  >
-                    <span className="nav-text">{folder.name}</span>
-                    {unreadByCategory(folder.key) > 0 && (
-                      <span className="nav-count">{unreadByCategory(folder.key)}</span>
+          {/* Two shapes for the same tree, chosen by the preference rather than nested: with site
+           * grouping on, the site is the top level and folders are not drawn at all; with it off,
+           * folders are the top level and sites are not folded. */}
+          {siteRows !== null ? (
+            <FeedRows
+              rows={siteRows}
+              selection={selection}
+              collapsedSites={collapsedSites}
+              onToggleSite={toggleSite}
+              onSelect={onSelect}
+              onFeedMenu={onFeedMenu}
+            />
+          ) : (
+            <>
+              {folderRows.map((folder) => {
+                const children = grouped.get(folder.key) ?? []
+                const open = collapsed[folder.key] !== true
+                const active =
+                  selection.kind === "category" &&
+                  selection.name === folder.name &&
+                  selection.view === folder.view
+                return (
+                  <div key={folder.key}>
+                    {/* Two controls, not one nested inside the other: the caret folds the folder and
+                     * the label selects it, and a button cannot legally contain a button. */}
+                    <div className="nav-row" aria-current={active ? "true" : undefined}>
+                      <button
+                        className="nav-caret-btn"
+                        data-open={open ? "true" : "false"}
+                        onClick={() =>
+                          setCollapsed((current) => ({ ...current, [folder.key]: open }))
+                        }
+                        aria-label={open ? `折叠 ${folder.name}` : `展开 ${folder.name}`}
+                      >
+                        <IconChevronRight size={12} />
+                      </button>
+                      <button
+                        className="nav-row-label"
+                        onClick={() =>
+                          onSelect({ kind: "category", name: folder.name, view: folder.view })
+                        }
+                        onContextMenu={(event) => onCategoryMenu(event, folder.name, folder.view)}
+                        title={folder.name}
+                      >
+                        <span className="nav-text">{folder.name}</span>
+                        {unreadByCategory(folder.key) > 0 && (
+                          <span className="nav-count">{unreadByCategory(folder.key)}</span>
+                        )}
+                      </button>
+                      <button
+                        className="row-more"
+                        aria-label={`${folder.name} 的更多操作`}
+                        onClick={(event) => onCategoryMenu(event, folder.name, folder.view)}
+                      >
+                        <IconMore size={14} />
+                      </button>
+                    </div>
+                    {open && (
+                      <FeedRows
+                        rows={children.map((feed) => ({ kind: "feed" as const, feed }))}
+                        selection={selection}
+                        collapsedSites={collapsedSites}
+                        onToggleSite={toggleSite}
+                        onSelect={onSelect}
+                        onFeedMenu={onFeedMenu}
+                        child
+                      />
                     )}
-                  </button>
-                  <button
-                    className="row-more"
-                    aria-label={`${folder.name} 的更多操作`}
-                    onClick={(event) => onCategoryMenu(event, folder.name, folder.view)}
-                  >
-                    <IconMore size={14} />
-                  </button>
-                </div>
-                {open && (
-                  <FeedRows
-                    rows={buildRows(children, groupFeedsBySite)}
-                    selection={selection}
-                    collapsedSites={collapsedSites}
-                    onToggleSite={(host) =>
-                      setCollapsedSites((current) => ({ ...current, [host]: current[host] !== true }))
-                    }
-                    onSelect={onSelect}
-                    onFeedMenu={onFeedMenu}
-                    child
-                  />
-                )}
-              </div>
-            )
-          })}
+                  </div>
+                )
+              })}
 
-          <FeedRows
-            rows={buildRows(loose, groupFeedsBySite)}
-            selection={selection}
-            collapsedSites={collapsedSites}
-            onToggleSite={(host) =>
-              setCollapsedSites((current) => ({ ...current, [host]: current[host] !== true }))
-            }
-            onSelect={onSelect}
-            onFeedMenu={onFeedMenu}
-          />
+              <FeedRows
+                rows={loose.map((feed) => ({ kind: "feed" as const, feed }))}
+                selection={selection}
+                collapsedSites={collapsedSites}
+                onToggleSite={toggleSite}
+                onSelect={onSelect}
+                onFeedMenu={onFeedMenu}
+              />
+            </>
+          )}
 
           {!loading && feeds.length === 0 && (
             <p className="hint" style={{ padding: "8px 8px 0" }}>
               还没有订阅源。用右上角的加号添加，或在设置里导入 OPML。
+            </p>
+          )}
+
+          {/* An empty tree is a legitimate state - a view tab with nothing filed under it, or the
+           * "hide read feeds" preference with every feed read - and a blank column with no
+           * explanation reads as a failed load. */}
+          {!loading && feeds.length > 0 && visibleFeeds.length === 0 && (
+            <p className="hint" style={{ padding: "8px 8px 0" }}>
+              {view === ALL_VIEWS ? "没有符合当前筛选的订阅源。" : "该视图下还没有订阅源。"}
             </p>
           )}
         </div>

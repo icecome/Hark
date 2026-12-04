@@ -366,10 +366,11 @@ body.is-resizing * {
 
 .rail-search-icon {
   position: absolute;
-  /* The plate starts on the 12px gutter and the magnifier's path insets ~1.4px inside its own box,
-   * so the box has to sit 1.4px left of the plate's edge for the painted edge to land on 12. The
-   * value is negative on purpose; it cancels the glyph's optical inset, it does not indent it. */
-  left: -1.4px;
+  /* The icon sits inside the filled plate, not on its edge. A negative `left` used to cancel the
+   * glyph's own optical inset, which pushed the painted edge onto the plate's border and read as
+   * the magnifier being clipped by the field. 8px is the plate padding, so the glyph shares the
+   * rail's one grid, and the field's 28px text padding still clears the 14px icon box by 6px. */
+  left: var(--hs-plate-pad);
   display: grid;
   place-items: center;
   color: var(--hs-ink-4);

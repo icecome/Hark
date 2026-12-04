@@ -498,6 +498,31 @@ async function main() {
     check("OPML import parses the file", res.status === 200, `${res.status} ${res.text.slice(0, 120)}`)
     check("both outlines are found", res.json?.data?.found === 2, JSON.stringify(res.json?.data?.found))
 
+    // A Folo export files its feeds under view tabs, not folders. Reading those tabs as folders put
+    // every imported feed in a folder called "Articles" while all of them claimed view 0.
+    const folo = `<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0"><head><title>Folo</title></head><body>
+  <outline text="Articles"><outline text="博客"><outline type="rss" text="Feed One" xmlUrl="${feedURL}"/></outline></outline>
+  <outline text="SocialMedia"><outline type="rss" text="Feed Two" xmlUrl="https://example.com/other.xml"/></outline>
+</body></opml>`
+    res = await http("/subscriptions/import", { method: "POST", body: JSON.stringify({ content: folo }) })
+    const foloItems = res.json?.data?.items ?? []
+    const article = foloItems.find((item) => item.url === feedURL)
+    const social = foloItems.find((item) => item.url === "https://example.com/other.xml")
+    check(
+      "a Folo export files feeds by view, not by folder",
+      article?.view === 0 && article?.category === "博客" && social?.view === 1 && social?.category === "",
+      JSON.stringify(foloItems.map((item) => [item.category, item.view])),
+    )
+
+    // Any other file keeps its folder names: a reader's own "Articles" folder is not a view tab.
+    res = await http("/subscriptions/import", { method: "POST", body: JSON.stringify({ content: opml }) })
+    check(
+      "an ordinary OPML keeps its folders and carries no view",
+      res.json?.data?.items?.every((item) => item.view === undefined),
+      JSON.stringify(res.json?.data?.items?.map((item) => item.view)),
+    )
+
     // ------------------------------------------------------------ M4: full text
     res = await http("/entries/content", { method: "POST", body: JSON.stringify({ entryId: entryID }) })
     check("full-text extraction succeeds", res.status === 200, `${res.status} ${res.text.slice(0, 160)}`)

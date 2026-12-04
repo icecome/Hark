@@ -82,7 +82,7 @@
 | GET | `/feeds` | 源信息 |
 | POST | `/feeds/refresh` | 立即抓取 |
 | GET | `/subscriptions/export` | 导出 OPML。`?redact=1` 时把 URL 里的密钥类查询参数替换为 `REDACTED`，用于对外分享的文件；不带参数时导出完整 URL，作为备份 |
-| POST | `/subscriptions/import` | 解析 OPML 并返回其中每个源，不实际订阅。`items[].existing` 表示本账号已关注该源；文件夹保留完整层级，形如 `Articles/博客` |
+| POST | `/subscriptions/import` | 解析 OPML 并返回其中每个源，不实际订阅。`items[].existing` 表示本账号已关注该源；文件夹保留完整层级，形如 `Articles/博客`。`head/title` 为 `Folo` 时按 Folo 视图解析：顶层 `Articles`、`SocialMedia`、`Pictures`、`Videos` 映射为 `view` 0~3 且不进入分类路径，`items[].view` 随之给出；其余文件不带 `view` 字段 |
 
 ### 3.4 阅读与状态
 

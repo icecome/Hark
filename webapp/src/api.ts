@@ -566,6 +566,8 @@ export interface ImportItem {
   url: string
   title: string
   category: string
+  /** The view tab the file filed this feed under. Only a Folo export carries one. */
+  view?: number
   /** True when this account already follows the URL, so a re-import can say so. */
   existing: boolean
 }

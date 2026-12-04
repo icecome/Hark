@@ -410,7 +410,7 @@ function GeneralPane({
       />
       <ToggleRow
         title="按网站分组订阅源"
-        desc="同一站点的多个订阅在侧栏折叠成一条，减少重复。"
+        desc="不按文件夹分组，订阅源列表顶层直接是网站；同一站点的多个订阅折叠在网站下。"
         checked={preferences.groupFeedsBySite}
         onChange={(groupFeedsBySite) => onPreferences({ groupFeedsBySite })}
       />
@@ -1287,6 +1287,7 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
               url: item.url,
               title: item.title || undefined,
               category: item.category || undefined,
+              view: item.view,
             })
             if (outcome.existing) already += 1
             else added += 1

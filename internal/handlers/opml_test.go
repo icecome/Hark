@@ -42,6 +42,111 @@ func TestParseOPMLKeepsTheFolderPath(t *testing.T) {
 	}
 }
 
+func TestParseOPMLReadsFoloViews(t *testing.T) {
+	// The shape a Folo export actually has: view tabs at the top level, folders below them, and
+	// feeds either one level down (inside a folder) or directly under the tab.
+	doc := `<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0"><head><title>Folo</title></head><body>
+  <outline text="Articles">
+    <outline text="博客">
+      <outline text="BlogFinder" type="rss" xmlUrl="https://bf.example.com/feed.xml"/>
+    </outline>
+  </outline>
+  <outline text="SocialMedia">
+    <outline text="微博" type="rss" xmlUrl="https://b.example.com/feed.xml"/>
+  </outline>
+  <outline text="Pictures">
+    <outline text="壁纸" type="rss" xmlUrl="https://p.example.com/feed.xml"/>
+  </outline>
+  <outline text="Videos">
+    <outline text="B站" type="rss" xmlUrl="https://v.example.com/feed.xml"/>
+  </outline>
+</body></opml>`
+
+	out, err := parseOPML(doc)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+
+	type want struct {
+		category string
+		view     int
+	}
+	wants := map[string]want{
+		"https://bf.example.com/feed.xml": {category: "博客", view: 0},
+		"https://b.example.com/feed.xml":  {category: "", view: 1},
+		"https://p.example.com/feed.xml":  {category: "", view: 2},
+		"https://v.example.com/feed.xml":  {category: "", view: 3},
+	}
+	if len(out) != len(wants) {
+		t.Fatalf("got %d outlines, want %d", len(out), len(wants))
+	}
+	for _, o := range out {
+		w, ok := wants[o.XMLURL]
+		if !ok {
+			t.Errorf("%s: unexpected outline", o.XMLURL)
+			continue
+		}
+		if o.Category != w.category {
+			t.Errorf("%s: category %q, want %q", o.XMLURL, o.Category, w.category)
+		}
+		if o.View == nil {
+			t.Errorf("%s: view is nil, want %d", o.XMLURL, w.view)
+			continue
+		}
+		if *o.View != w.view {
+			t.Errorf("%s: view %d, want %d", o.XMLURL, *o.View, w.view)
+		}
+	}
+}
+
+func TestParseOPMLKeepsOrdinaryFilesFreeOfViews(t *testing.T) {
+	// A file from another reader can hold a folder called "Articles". Reading that as a view tab
+	// would move the reader's feeds to a tab they never chose, so the marker is the head title.
+	doc := `<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0"><head><title>My subscriptions</title></head><body>
+  <outline text="Articles">
+    <outline text="BlogFinder" type="rss" xmlUrl="https://bf.example.com/feed.xml"/>
+  </outline>
+</body></opml>`
+
+	out, err := parseOPML(doc)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(out) != 1 {
+		t.Fatalf("got %d outlines, want 1", len(out))
+	}
+	if out[0].Category != "Articles" {
+		t.Errorf("category = %q, want Articles", out[0].Category)
+	}
+	if out[0].View != nil {
+		t.Errorf("view = %d, want nil for a non-Folo file", *out[0].View)
+	}
+}
+
+func TestParseOPMLFoloUnknownTabIsAFolder(t *testing.T) {
+	// There is no audio tab in this instance, so "Audios" stays a folder rather than being dropped
+	// or silently filed under view 0 with the name removed.
+	doc := `<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0"><head><title>Folo</title></head><body>
+  <outline text="Audios">
+    <outline text="播客" type="rss" xmlUrl="https://a.example.com/feed.xml"/>
+  </outline>
+</body></opml>`
+
+	out, err := parseOPML(doc)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if out[0].Category != "Audios" {
+		t.Errorf("category = %q, want Audios", out[0].Category)
+	}
+	if out[0].View != nil {
+		t.Errorf("view = %d, want nil", *out[0].View)
+	}
+}
+
 func TestParseOPMLDropsDuplicateURLs(t *testing.T) {
 	doc := `<opml version="2.0"><body>
   <outline text="one" type="rss" xmlUrl="https://dup.example.com/feed.xml"/>

@@ -487,6 +487,10 @@ type ImportItem struct {
 	URL      string `json:"url"`
 	Title    string `json:"title"`
 	Category string `json:"category"`
+	// View is the tab the feed was filed under, set only for a Folo export whose top level carries
+	// view tabs. Omitted otherwise, so the client leaves the subscription's own view alone instead
+	// of filing every imported feed under view 0.
+	View *int `json:"view,omitempty"`
 	// Existing is true when this account already follows the URL. The client counts those
 	// separately: reporting a re-import as "imported 83" when 83 were already there is a lie the
 	// reader cannot see through.
@@ -559,6 +563,7 @@ func (h *Organise) ImportOPML(c *gin.Context) {
 			URL:      o.XMLURL,
 			Title:    o.Text,
 			Category: o.Category,
+			View:     o.View,
 			Existing: followed[h.storeURL(o.XMLURL)],
 		})
 	}

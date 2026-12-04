@@ -1144,17 +1144,17 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
   // whole reading screen behind it.
   const selectSidebar = useCallback((next: Selection) => {
     setSelection(next)
-    // The view filter only applies to the aggregate timelines, so a feed or folder would show
-    // everything while the rail still highlighted a view. Clearing it keeps the highlight honest.
-    if (next.kind !== "all" && next.kind !== "unread") setActiveView(ALL_VIEWS)
+    // The view tab filters the rail as well as the aggregate timelines, so picking a row from the
+    // filtered tree must not clear it: the reader chose that tab to narrow the tree, and clearing
+    // it here would repaint every other view's folders under the row they just clicked.
     setRailOpen(false)
     setMobileView("list")
   }, [])
   const openAddFeed = useCallback(() => setShowAddFeed(true), [])
   const openRail = useCallback(() => setRailOpen(true), [])
   const toggleUnreadOnly = useCallback(() => setUnreadOnly((current) => !current), [])
-  // A view is a filter on the aggregate timelines. Choosing one from a feed or a folder has to move
-  // the reader to that timeline first, or the click would appear to do nothing.
+  // A view narrows both the timeline and the rail, so choosing one from a feed or a folder has to
+  // move the reader to the aggregate timeline: that row is not in the tree they just narrowed.
   const changeView = useCallback((next: number) => {
     setActiveView(next)
     setSelection((current) =>

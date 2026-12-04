@@ -20,7 +20,14 @@ import (
 type opmlDocument struct {
 	XMLName xml.Name `xml:"opml"`
 	Version string   `xml:"version,attr"`
+	Head    opmlHead `xml:"head"`
 	Body    opmlBody `xml:"body"`
+}
+
+// opmlHead carries the export's own title, which is the one reliable marker of where a file came
+// from: Folo writes `<title>Folo</title>` and nothing else in the document says so.
+type opmlHead struct {
+	Title string `xml:"title"`
 }
 
 type opmlBody struct {
@@ -46,6 +53,45 @@ type parsedOutline struct {
 	// loses the hierarchy: a file that files 42 feeds under "Articles / 博客" would come back as
 	// twelve flat folders called "博客" and lose the fact that they belonged to one group.
 	Category string
+	// View is the tab the feed was filed under, read from a Folo export's top-level outlines.
+	// Nil means the file carried no view at all, which is every ordinary OPML document; the
+	// import must not write 0 over a subscription the reader already filed elsewhere.
+	View *int
+}
+
+// foloExportTitle is the head title a Folo export carries. It is the only marker in the document:
+// Folo expresses its view grouping as plain nested outlines, with no attribute of its own.
+const foloExportTitle = "folo"
+
+// foloViews maps the top-level outline names of a Folo export to this instance's view numbers.
+//
+// "Audios" is absent on purpose. There is no audio tab here (see webapp/src/lib/views.ts), so an
+// outline with that name is read as an ordinary folder instead of being dropped.
+var foloViews = map[string]int{
+	"articles":    0,
+	"socialmedia": 1,
+	"pictures":    2,
+	"videos":      3,
+}
+
+// isFoloExport reports whether the document came from Folo.
+//
+// Without this check every Folo file loses its views twice: the view names land in the category
+// column as "Articles/博客", and every feed is filed under view 0.
+func isFoloExport(doc *opmlDocument) bool {
+	return strings.EqualFold(strings.TrimSpace(doc.Head.Title), foloExportTitle)
+}
+
+// foloView resolves a top-level outline name to a view number, but only for a Folo export.
+//
+// A folder a reader happened to call "Articles" in another reader is not a view tab, and reading
+// it as one would move that reader's feeds to a tab they never chose.
+func foloView(name string, folo bool) (int, bool) {
+	if !folo {
+		return 0, false
+	}
+	view, ok := foloViews[strings.ToLower(strings.TrimSpace(name))]
+	return view, ok
 }
 
 // categorySeparator joins the folder path. A slash reads as a path in every reader's UI and is
@@ -71,10 +117,12 @@ func parseOPML(content string) ([]parsedOutline, error) {
 		return nil, err
 	}
 
+	folo := isFoloExport(doc)
+
 	var out []parsedOutline
 	seen := map[string]bool{}
-	var walk func(outlines []opmlOutline, path []string)
-	walk = func(outlines []opmlOutline, path []string) {
+	var walk func(outlines []opmlOutline, path []string, view *int)
+	walk = func(outlines []opmlOutline, path []string, view *int) {
 		for _, o := range outlines {
 			name := strings.TrimSpace(o.Text)
 			if name == "" {
@@ -91,22 +139,30 @@ func parseOPML(content string) ([]parsedOutline, error) {
 					Text:     name,
 					XMLURL:   url,
 					Category: joinCategory(path),
+					View:     view,
 				})
 				continue
 			}
 			if len(o.Outlines) > 0 {
 				next := path
-				if name != "" {
+				nextView := view
+				// A Folo export puts its view tabs at the top level and its folders below them.
+				// The view name is a tab, not a folder: it becomes the subscription's view and
+				// stays out of the category path, or every feed comes back filed under a folder
+				// called "Articles" while all of them claim view 0.
+				if value, ok := foloView(name, folo); ok && view == nil && len(path) == 0 {
+					nextView = &value
+				} else if name != "" {
 					next = append(append([]string{}, path...), name)
 				}
-				walk(o.Outlines, next)
+				walk(o.Outlines, next, nextView)
 				continue
 			}
 			// An outline with neither a feed nor children. Reported so the summary can say so.
 			out = append(out, parsedOutline{Text: name})
 		}
 	}
-	walk(doc.Body.Outlines, nil)
+	walk(doc.Body.Outlines, nil, nil)
 
 	// Outlines without a URL are reported to the client as skipped, but a document where none of
 	// them carried a feed is not an import at all — it is the wrong file, and saying so is the
