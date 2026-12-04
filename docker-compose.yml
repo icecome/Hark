@@ -2,6 +2,7 @@ services:
   hark:
     build: .
     image: hark:latest
+    user: "0:0"
     container_name: hark
     ports:
       - "18082:8080"
@@ -9,7 +10,6 @@ services:
       # 所有持久状态都在这个目录中：备份时复制它，恢复时用它迁移主机。
       - ./data:/data
     environment:
-      user: "0:0"
       # 首次启动时会把初始化令牌打印到日志，查看命令：docker compose logs hark
       HARK_FETCH_INTERVAL_MINUTES: "120"
       HARK_SESSION_DAYS: "30"
