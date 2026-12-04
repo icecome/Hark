@@ -4,7 +4,7 @@
 
 ## 覆盖范围与读者
 
-- 覆盖：五个脚本的职责、参数、依赖、输出判据。
+- 覆盖：仓库内脚本的职责、参数、依赖、输出判据。
 - 读者：要构建前端、跑验收、或排查界面问题的开发者。
 - 相关：命令行为见 [docs/reference/cli.md](cli.md)，部署流程见 [docs/operations/deploy-docker.md](../operations/deploy-docker.md)。
 
@@ -12,11 +12,11 @@
 
 | 脚本 | 用途 | 依赖 | 需要网络 |
 | --- | --- | --- | --- |
-| `verify.mjs` | 端到端验收，82 项检查 | 已构建的二进制 | 否 |
-| `update-web.mjs` | 用渲染层构建产物刷新 `web/` | 该渲染层仓库的检出 | 可选 |
-| `brand.mjs` | 改写 `web/index.html` 的品牌元数据 | 无 | 否 |
-| `sw-passthrough.mjs` | 让渲染层的 Service Worker 放行 API 请求 | 无 | 否 |
+| `verify.mjs` | 端到端验收，86 项检查 | 已构建的二进制 | 否 |
 | `inspect.mjs` | 用真实浏览器测量界面结构 | 检出目录中的 Playwright | 是（本机服务） |
+| `check-tokens.mjs` | 静态检查设计 token 的引用与死代码 | 无 | 否 |
+| `verify-accent.mjs` | 验证强调色 7 套色板的全部对比度门槛；可从任意色相推导一整套 token | 无 | 否 |
+| `icons.mjs` 等 | 图标集生成与对照预览 | 无 | 否 |
 
 ## 2. verify.mjs
 
@@ -33,7 +33,9 @@ node scripts/verify.mjs
 | 数据目录 | 一次性临时目录，跑完不保留 |
 | 网络 | 不需要，假源是本机 HTTP 服务 |
 
-覆盖范围：首次启动、初始化流程、兼容接口端点、订阅真实假源、增量轮询、已读状态、分类、分组、OPML、全文提取、管理员页面、主题文件可访问性、品牌替换、账号隔离。
+覆盖范围：首次启动、初始化流程、兼容接口端点、订阅真实假源、增量轮询、已读状态、分类、分组、OPML、全文提取、管理员页面、主题文件可访问性、账号隔离。
+
+不覆盖前端构建产物的内容。`web/` 是外部渲染层的产物，不入版本控制；断言它的标题或主题注入会让一份从未构建过前端的检出必然失败。页面路由只断言「返回 HTML 而不是 JSON 404」，两种前端、以及都没有时的说明页都算通过。
 
 输出：每项打印 `ok` 或 `FAIL`，最后打印 `verified — N checks passed`。
 
@@ -41,70 +43,7 @@ node scripts/verify.mjs
 
 新增功能时优先在这里加一项检查，而不是另起测试脚本。
 
-## 3. update-web.mjs
-
-```bash
-node scripts/update-web.mjs           # 从已有的构建输出复制
-node scripts/update-web.mjs --build   # 先跑 vite build 再复制
-```
-
-| 参数 | 说明 |
-| --- | --- |
-| 无参数 | 从 `repo/apps/desktop/out/web` 复制到 `web/` |
-| `--build` | 先执行构建，再复制 |
-
-| 项目 | 说明 |
-| --- | --- |
-| 前置条件 | 仓库根存在 `repo/` 检出；不存在时脚本退出并提示 `web/` 已就绪无需运行 |
-| 代价 | 重建需要完整的约 400 MB 单仓与多分钟安装，因此不放进镜像构建 |
-| 副作用 | 复制完成后自动执行 `brand.mjs` |
-
-`web/` 已在本机构建完成，日常部署不需要运行此脚本。
-
-## 4. brand.mjs
-
-```bash
-node scripts/brand.mjs
-```
-
-| 项目 | 说明 |
-| --- | --- |
-| 作用 | 把渲染层构建产物里的外部品牌元数据改成本项目需要的形态 |
-| 修改对象 | `web/index.html` |
-| 幂等性 | 是，重复运行得到相同结果 |
-| 调用方 | `update-web.mjs` 在复制后自动调用 |
-
-改写内容：
-
-| 项目 | 处理 |
-| --- | --- |
-| 标题与描述 | 替换为自托管实例的名称与说明 |
-| canonical 链接 | 删除指向外部的链接 |
-| App Store 推广横幅 | 删除 |
-| 社交账号信息 | 删除 |
-| 结构化数据 | 去掉外部产品信息 |
-| `robots` | 改为 `noindex`，私有实例不应被索引 |
-
-生产构建会把 `<head>` 压成一行且去掉属性间的空格（形如 `<meta name="author"content="...">`），因此脚本中的每个模式都允许标签内零空白。
-
-## 5. sw-passthrough.mjs
-
-```bash
-node scripts/sw-passthrough.mjs
-```
-
-| 项目 | 说明 |
-| --- | --- |
-| 作用 | 让渲染层的 Service Worker 把 API 请求直接放行到网络 |
-| 修改对象 | `web/sw.js` |
-| 幂等性 | 是，已存在的保护会被替换而不是叠加 |
-| 调用方 | `update-web.mjs` 流程的一部分 |
-
-问题背景：构建产物的 workbox 路由匹配器没有排除 API。一次被缓存的 `get-session` 会活过它的 cookie：读者退出、cookie 被删除、页面重载，worker 仍从缓存返回旧的已登录响应，账号退不出去。
-
-做法：worker 的路由表是压缩过的，直接改写很脆弱。脚本改为在最前面插入第二个 `fetch` 监听器。监听器按注册顺序执行，所以它先看到请求，对 API 路径直接发普通网络请求，其余请求原样放行。
-
-## 6. inspect.mjs
+## 3. inspect.mjs
 
 ```bash
 node scripts/inspect.mjs                      # 布局报告
@@ -129,7 +68,19 @@ node scripts/inspect.mjs --sel ".some-el"     # 单个选择器的详情
 
 这个脚本存在的原因：项目早期靠猜渲染层的 DOM，产生了多次错误修复。现在所有布局判断都先测量再改。
 
-## 7. 脚本清单的维护
+## 3b. verify-accent.mjs
+
+| 项 | 说明 |
+| --- | --- |
+| 用法 | `node scripts/verify-accent.mjs`（全表）；`node scripts/verify-accent.mjs --derive <hue> <sat>`（从色相推导） |
+| 依赖 | 无（纯 Node，零第三方包） |
+| 输出 | 7 套强调色 × 9 项对比度门槛，末尾 `FAILS: n`；`n > 0` 时退出码 1 |
+| 纸面口径 | 以 `docs/design/design-system.md` 2.2 的 A 套为准，**不是** `webapp/src/styles/tokens.css` 的现值 |
+| 相关 | 规范见 [docs/design/accent-theming.md](../design/accent-theming.md) 第 14 章 |
+
+**这个脚本是强调色规范里所有对比度数字的唯一权威。** 规范里的表可能与脚本输出不同步，冲突时以脚本为准——表会过时，脚本不会。
+
+## 4. 脚本清单的维护
 
 新增脚本时：
 
