@@ -129,28 +129,6 @@ func (s *Store) CreateToken(userID string, purpose models.TokenPurpose, payload,
 	}).Error
 }
 
-// ConsumeToken marks a token used and returns it, or ErrNotFound when it is unknown, expired or
-// already spent. Callers cannot tell those apart on purpose.
-func (s *Store) ConsumeToken(tokenHash string, purpose models.TokenPurpose) (*models.AuthToken, error) {
-	var tok models.AuthToken
-	err := s.db.Where("token_hash = ? AND purpose = ?", tokenHash, purpose).First(&tok).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, auth.ErrInvalidToken
-	}
-	if err != nil {
-		return nil, err
-	}
-	now := time.Now().UTC()
-	if tok.UsedAt != nil || now.After(tok.ExpiresAt) {
-		return nil, auth.ErrInvalidToken
-	}
-	tok.UsedAt = &now
-	if err := s.db.Save(&tok).Error; err != nil {
-		return nil, err
-	}
-	return &tok, nil
-}
-
 // InvalidateTokens drops the unused tokens of one purpose for a user, so a reissued setup token
 // does not leave the previous one alive.
 func (s *Store) InvalidateTokens(userID string, purpose models.TokenPurpose) error {

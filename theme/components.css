@@ -271,7 +271,7 @@ textarea {
 
 input:not([type="checkbox"]):not([type="radio"]):hover,
 textarea:hover {
-  background-color: var(--hk-surface-3) !important;
+  background-color: var(--hk-surface-high) !important;
 }
 
 input:focus-visible,
@@ -379,7 +379,7 @@ main:focus-visible,
 [data-hk-col="content"] article code {
   font-family: var(--hk-font-mono);
   font-size: 0.92em;
-  background-color: var(--hk-surface-2);
+  background-color: var(--hk-surface-high);
   border-radius: var(--hk-radius-xs);
   padding: 0.12em 0.36em;
 }

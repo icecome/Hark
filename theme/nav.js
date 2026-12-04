@@ -52,9 +52,9 @@
   function markBrand() {
     var header = R.select.brandHeader()
     if (!header) return
-    if (header.querySelector("[data-" + P + "-brand-tile]")) return
+    if (R.select.brandTile()) return
 
-    var svgs = header.querySelectorAll("svg")
+    var svgs = R.select.brandSvgs()
     var logos = []
     for (var i = 0; i < svgs.length; i++) {
       var rect = svgs[i].getBoundingClientRect()

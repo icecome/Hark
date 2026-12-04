@@ -299,21 +299,19 @@ func NewSubscriptionDTO(s *models.Subscription, f *models.Feed) SubscriptionDTO 
 // EntryDTO is the inner `entries` object of EntryWithFeed. `content` is omitted unless the request
 // asked for it, matching the SDK's Omit<> on the way in.
 type EntryDTO struct {
-	ID           string  `json:"id"`
-	GUID         string  `json:"guid"`
-	Title        string  `json:"title"`
-	URL          string  `json:"url"`
-	Description  string  `json:"description"`
-	Content      *string `json:"content,omitempty"`
-	Author       string  `json:"author"`
-	AuthorURL    string  `json:"authorUrl,omitempty"`
-	AuthorAvatar string  `json:"authorAvatar,omitempty"`
-	Media        any     `json:"media"`
-	Categories   any     `json:"categories"`
-	Attachments  any     `json:"attachments"`
-	Language     string  `json:"language,omitempty"`
-	PublishedAt  string  `json:"publishedAt"`
-	InsertedAt   string  `json:"insertedAt"`
+	ID          string  `json:"id"`
+	GUID        string  `json:"guid"`
+	Title       string  `json:"title"`
+	URL         string  `json:"url"`
+	Description string  `json:"description"`
+	Content     *string `json:"content,omitempty"`
+	Author      string  `json:"author"`
+	Media       any     `json:"media"`
+	Categories  any     `json:"categories"`
+	Attachments any     `json:"attachments"`
+	Language    string  `json:"language,omitempty"`
+	PublishedAt string  `json:"publishedAt"`
+	InsertedAt  string  `json:"insertedAt"`
 }
 
 // EntryWithFeedDTO mirrors EntryWithFeed: {read, view, from, feeds, entries, collections?}.

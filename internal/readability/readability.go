@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	readability "github.com/go-shiori/go-readability"
@@ -134,84 +133,4 @@ func (e *Extractor) Extract(ctx context.Context, rawURL string, headers map[stri
 		Byline:  article.Byline,
 		Length:  article.Length,
 	}, nil
-}
-
-// ------------------------------------------------------------------ cache
-
-// Cache stores extracted bodies.
-//
-// Extraction is the most expensive thing this service does — a full page download plus a DOM parse
-// — and the same article is re-read far more often than it changes. A bounded in-memory cache turns
-// repeat opens into a map lookup.
-type Cache struct {
-	mu    sync.RWMutex
-	items map[string]cacheEntry
-	// order records insertion sequence so the oldest key can be evicted without a full scan.
-	order []string
-	limit int
-}
-
-type cacheEntry struct {
-	result  *Result
-	expires time.Time
-}
-
-// NewCache builds a cache holding at most limit articles.
-func NewCache(limit int) *Cache {
-	if limit < 1 {
-		limit = 500
-	}
-	return &Cache{items: map[string]cacheEntry{}, limit: limit}
-}
-
-// ttl is how long an extracted article is reused. Long enough to cover a reading session, short
-// enough that a corrected article shows up the next day.
-const ttl = 24 * time.Hour
-
-// Get returns a cached result.
-func (c *Cache) Get(url string) (*Result, bool) {
-	if c == nil {
-		return nil, false
-	}
-	c.mu.RLock()
-	entry, ok := c.items[url]
-	c.mu.RUnlock()
-	if !ok || time.Now().After(entry.expires) {
-		return nil, false
-	}
-	return entry.result, true
-}
-
-// Put stores a result, evicting the oldest entry when full.
-func (c *Cache) Put(url string, result *Result) {
-	if c == nil || result == nil {
-		return
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	if _, exists := c.items[url]; !exists {
-		c.order = append(c.order, url)
-	}
-	c.items[url] = cacheEntry{result: result, expires: time.Now().Add(ttl)}
-
-	// Evict from the front until the map is back under the limit. Re-inserting an existing key
-	// leaves a stale entry in order; it is skipped here when it comes up.
-	for len(c.items) > c.limit && len(c.order) > 0 {
-		oldest := c.order[0]
-		c.order = c.order[1:]
-		if _, still := c.items[oldest]; still {
-			delete(c.items, oldest)
-		}
-	}
-}
-
-// Len reports how many entries are cached, for the health endpoint.
-func (c *Cache) Len() int {
-	if c == nil {
-		return 0
-	}
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return len(c.items)
 }

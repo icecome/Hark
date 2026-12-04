@@ -63,11 +63,21 @@ func RequireUser() gin.HandlerFunc {
 }
 
 // RequireAdmin gates the management pages.
+//
+// A program gets 401 JSON; a browser navigation is sent to the sign-in screen, which is the app
+// shell at "/". The old redirect named "/login", a path this server does not serve.
 func RequireAdmin() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		user := CurrentUser(c)
 		if user == nil {
-			c.Redirect(http.StatusFound, "/login?next="+c.Request.URL.Path)
+			if wantsJSON(c) {
+				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+					"code":    1000,
+					"message": "Authentication required",
+				})
+				return
+			}
+			c.Redirect(http.StatusFound, "/")
 			c.Abort()
 			return
 		}

@@ -42,6 +42,11 @@ import { join } from "node:path"
 
 const STYLES_DIR = join(process.cwd(), "webapp", "src", "styles")
 const TOKENS_FILE = "tokens.css"
+// The theme layer has its own namespace and its own tokens.css. It is scanned separately: a var()
+// on a token the theme never declares renders as nothing, with no build error, which is how the
+// theme shipped two undefined surface tokens.
+const THEME_DIR = join(process.cwd(), "theme")
+const THEME_TOKENS_FILE = "tokens.css"
 
 const DECLARATION = /^\s*(--[a-z0-9-]+)\s*:/gim
 const REFERENCE = /var\(\s*(--[a-z0-9-]+)/gi
@@ -211,4 +216,60 @@ if (unused.length > 0) {
 
 console.log(`\nchecked ${files.length} stylesheet(s): ${[...used.keys()].length} referenced, ${defined.size} defined`)
 
-process.exit(missing.length > 0 || (process.argv.includes("--strict") && unused.length > 0) ? 1 : 0)
+
+// ---------------------------------------------------------------- theme layer
+//
+// Same question for theme/: every var(--hk-*) it references must be declared in
+// theme/tokens.css. Unused declarations there are not reported, because the theme is a package
+// other builds consume and a token may exist for a rule this repository does not render.
+const themeFiles = readdirSync(THEME_DIR).filter((name) => name.endsWith(".css"))
+const themeSources = themeFiles.map((name) => [name, readFileSync(join(THEME_DIR, name), "utf8")])
+const themeTokens = themeSources.find(([name]) => name === THEME_TOKENS_FILE)
+if (!themeTokens) {
+  console.error(`check-tokens: ${THEME_TOKENS_FILE} not found in ${THEME_DIR}`)
+  process.exit(2)
+}
+
+// Declarations are collected across the whole package: components.css declares the renderer own
+// --fo-* hooks locally. Comments are stripped first, and a var() with a fallback is skipped
+// because the browser has something to use when the token is absent.
+const themeDefined = new Set(themeSources.flatMap(([, source]) => declarations(source)))
+const themeMissing = new Map()
+for (const [name, source] of themeSources) {
+  // Drop /* ... */ spans. The text before the first opener is kept whole, or the first character
+  // of every file would be lost.
+  const code = source
+    .split("/*")
+    .map((part, index) => (index === 0 ? part : part.slice(part.indexOf("*/") + 2)))
+    .join(" ")
+  let at = code.indexOf("var(--hk-")
+  while (at >= 0) {
+    const open = code.indexOf("(", at)
+    const close = code.indexOf(")", open)
+    if (close < 0) break
+    const token = code.slice(open + 1, close).trim()
+    const hasFallback = code.slice(open + 1, close).includes(",")
+    if (!hasFallback && token.startsWith("--hk-") && !themeDefined.has(token)) {
+      if (!themeMissing.has(token)) themeMissing.set(token, new Set())
+      themeMissing.get(token).add(name)
+    }
+    at = code.indexOf("var(--hk-", close)
+  }
+}
+const themeMissingList = [...themeMissing.keys()].sort()
+
+if (themeMissingList.length > 0) {
+  console.error(`
+THEME MISSING  ${themeMissingList.length} token(s) referenced but not defined in theme/${THEME_TOKENS_FILE}:`)
+  for (const token of themeMissingList) console.error(line(token, [...themeMissing.get(token)].join(", ")))
+} else {
+  console.log(`THEME    every var(--hk-*) resolves to a declaration in theme/${THEME_TOKENS_FILE}`)
+}
+
+process.exit(
+  missing.length > 0 ||
+    themeMissingList.length > 0 ||
+    (process.argv.includes("--strict") && unused.length > 0)
+    ? 1
+    : 0,
+)

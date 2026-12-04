@@ -8,7 +8,6 @@ package auth
 import (
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base32"
 	"encoding/hex"
 	"errors"
@@ -103,11 +102,6 @@ func HashToken(plain string) string {
 	normalised := strings.ToUpper(strings.NewReplacer("-", "", " ", "").Replace(plain))
 	sum := sha256.Sum256([]byte(normalised))
 	return hex.EncodeToString(sum[:])
-}
-
-// SameHash compares two hex digests in constant time.
-func SameHash(a, b string) bool {
-	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 
 // SessionTTL reports how long a new session lasts.

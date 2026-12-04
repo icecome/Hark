@@ -9,7 +9,7 @@
 >
 > 状态：**设计规范，尚未实施**。当前代码仍是旧视觉（蓝灰底、rail 玻璃材质、`--hs-accent` 系列）。本文描述的取值一律尚未进入 `tokens.css`。
 >
-> **实施者须知**：本文里的 `--hs-*` 多数**尚不存在**。实施时必须同时对照两份：`webapp/src/styles/tokens.css`（现值）与本文（目标值），按第 9 章三批迁移。**只读本文无法实施，只读 tokens.css 无法知道目标**——这不是文档缺陷，是「设计先于实现」的固有状态。实施完成后，本文应取代 [tokens.md](tokens.md)。
+> **实施者须知**：本文里的 `--hs-*` 多数**尚不存在**。实施时必须同时对照两份：`webapp/src/styles/tokens.css`（现值）与本文（目标值），按第 9 章三批迁移。**只读本文无法实施，只读 tokens.css 无法知道目标**——这不是文档缺陷，是「设计先于实现」的固有状态。
 >
 > 事实来源：`AGENTS.md`、`docs/api/v1.md`、`webapp/src/styles/tokens.css`、`app.css`（2855 行）、`webapp/src/components/*.tsx`。所有对比度数值由 `node .testdata/contrast3.mjs` 按 WCAG 2.1 相对亮度公式实测得出，不是估算。
 
@@ -1073,7 +1073,6 @@ html[data-theme="dark"] {
 | 本文件 | 设计系统唯一入口，冲突时以本文为准 |
 | [accent-theming.md](accent-theming.md) | 强调色可更换：7 套色板实测值、推导算法、调色板组件与交互（本文件第 14 章） |
 | [ux-spec.md](ux-spec.md) | Phase 2 体验规范全文（849 行）：8 个任务、站点地图、10 张线框、10 条流程、25 个组件、30 条验收 |
-| [tokens.md](tokens.md) | **旧版** token 规范，描述的是当前代码状态；实施完成后本文取代它 |
 | [design-system-preview.html](design-system-preview.html) | 可切换主题与视口的视觉预览 |
 | `scripts/check-tokens.mjs` | token 完整性门禁 |
 | `.testdata/contrast3.mjs` | 对比度实测脚本（输出本文 2.6 的全部数值） |

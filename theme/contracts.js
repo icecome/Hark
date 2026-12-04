@@ -18,7 +18,7 @@
   var R = (window.Hark = window.Hark || {})
 
   /** Contract version. Bumped when an entry's meaning changes, not when one is added. */
-  R.CONTRACT_VERSION = 3
+  R.CONTRACT_VERSION = 4
 
   /**
    * Namespaces every attribute and custom property this layer writes.
@@ -138,6 +138,31 @@
     },
 
     /** The brand header inside the sidebar. */
+    brandTile: {
+      primary: function () {
+        var header = R.select.brandHeader()
+        return header ? header.querySelector(R.attr("brand-tile")) : null
+      },
+      fallback: null,
+      note: "the replacement wordmark, once this layer has built it",
+    },
+    brandSvgs: {
+      primary: function () {
+        var header = R.select.brandHeader()
+        return header ? header.querySelectorAll("svg") : []
+      },
+      fallback: null,
+      note: "the renderer's own logo SVGs, hidden in favour of the wordmark",
+    },
+
+    markedColumns: {
+      primary: function () {
+        return document.querySelectorAll(R.attr("col"))
+      },
+      fallback: null,
+      note: "the column markers this layer writes; read back to clear them between passes",
+    },
+
     brandHeader: {
       primary: function () {
         var side = R.select.sidebarColumn()

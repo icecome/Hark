@@ -26,7 +26,7 @@
 
   /** Removes the role markers so a pass never stacks them. */
   function clearColumns() {
-    var stale = document.querySelectorAll("[data-" + P + "-col]")
+    var stale = R.select.markedColumns()
     for (var i = 0; i < stale.length; i++) stale[i].removeAttribute("data-" + P + "-col")
   }
 

@@ -3,7 +3,7 @@
 // Two groups, and the split matters: everything the reader owns (subscriptions, read marks,
 // stars, lists, settings) carries a user id, while feeds and entries are shared. A feed fetched
 // once serves every user subscribed to it, which is what keeps the scheduler cheap when several
-// people follow the same site (see PLAN-cloud-client.md §7.4).
+// people follow the same site (one fetch serves every subscriber).
 package models
 
 import "time"
@@ -25,9 +25,7 @@ const (
 type TokenPurpose string
 
 const (
-	PurposeSetup     TokenPurpose = "setup"
-	PurposeVerify    TokenPurpose = "verify_email"
-	PurposeResetPass TokenPurpose = "reset_password"
+	PurposeSetup TokenPurpose = "setup"
 )
 
 // User is an account.
@@ -197,14 +195,8 @@ type ListFeed struct {
 	CreatedAt time.Time `gorm:"not null"`
 }
 
-// Category is a folder a subscription can be filed under, per view.
-type Category struct {
-	ID     string `gorm:"primaryKey;size:32"`
-	UserID string `gorm:"size:32;not null;index"`
-	Name   string `gorm:"size:120;not null"`
-	View   int    `gorm:"not null;default:0"`
-}
-
+// There is no categories table. A folder is the string on a subscription, and the list of folders
+// is a GROUP BY over it: a second table would let the two disagree about which folders exist.
 // Setting stores one settings tab as JSON, matching Folo's per-tab sync.
 type Setting struct {
 	UserID    string    `gorm:"primaryKey;size:32"`
@@ -226,7 +218,6 @@ func AllModels() []any {
 		&Collection{},
 		&List{},
 		&ListFeed{},
-		&Category{},
 		&Setting{},
 	}
 }
