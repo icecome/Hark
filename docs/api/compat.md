@@ -65,8 +65,8 @@
 | DELETE | `/subscriptions/:feedId` | 取消订阅 |
 | GET | `/feeds` | 源信息 |
 | POST | `/feeds/refresh` | 立即抓取 |
-| GET | `/subscriptions/export` | 导出 OPML |
-| POST | `/subscriptions/import` | 导入 OPML |
+| GET | `/subscriptions/export` | 导出 OPML。`?redact=1` 时把 URL 里的密钥类查询参数替换为 `REDACTED`，用于对外分享的文件；不带参数时导出完整 URL，作为备份 |
+| POST | `/subscriptions/import` | 解析 OPML 并返回其中每个源，不实际订阅。`items[].existing` 表示本账号已关注该源；文件夹保留完整层级，形如 `Articles/博客` |
 
 ### 3.4 阅读与状态
 

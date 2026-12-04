@@ -143,6 +143,9 @@
 | POST | `/api/v1/entries/:id/star` | `api.Star` | 同上 |
 | DELETE | `/api/v1/entries/:id/star` | `api.Star` | 同上 |
 | GET | `/api/v1/search` | `api.Search` | [v1.md](../api/v1.md#8-get-apiv1search) |
+| GET | `/api/v1/unread` | `api.Unread` | 当前筛选下的未读总数，参数与 `/api/v1/entries` 相同 |
+| POST | `/api/v1/read-all` | `api.MarkScope` | 把当前筛选下的全部文章标为已读，参数同上 |
+| POST | `/api/v1/refresh` | `api.RefreshMine` | 立即抓取本账号的全部订阅源，返回排队数 |
 | GET | `/api/v1/preferences` | `api.GetPreferences` | [v1.md](../api/v1.md#9-阅读偏好) |
 | PATCH | `/api/v1/preferences` | `api.UpdatePreferences` | 同上 |
 | GET | `/api/v1/categories` | `org.Categories` | 复用兼容接口实现 |

@@ -26,6 +26,7 @@ docs/
 │   ├── modules.md            后端模块职责、依赖方向、扩展方式
 │   ├── data-model.md         数据表、索引、迁移方式
 │   ├── frontends.md          两套前端（自建 webapp 与兼容前端）的并存与切换
+│   ├── feed-icons.md         订阅源图标的来源、抓取、存储与展示
 │   └── theme.md              主题层的契约、模块与注入顺序
 ├── api/                      接口契约
 │   ├── v1.md                 自建前端的稳定接口 /api/v1/*
@@ -43,9 +44,14 @@ docs/
 │   ├── scripts.md            scripts/ 下每个脚本的用途、用法、前置条件
 │   └── naming.md             命名约定：模块路径、环境变量、cookie、主题前缀
 ├── design/                   视觉规范与图示素材
-│   ├── tokens.md             设计 token 命名、对比度基线、组件状态矩阵
-│   ├── current-settings.png  设置页现状截图
-│   └── current-timeline.png  时间线现状截图
+│   ├── design-system.md      **设计系统入口**：色彩、字体、间距、组件、IA、迁移、裁决记录
+│   ├── accent-theming.md     强调色可更换规范：7 套色板实测、推导算法、调色板组件与交互
+│   ├── ux-spec.md            体验规范全文：站点地图、线框、交互流程、无障碍、45 条验收
+│   ├── design-system-preview.html  可切换主题与视口的视觉预览
+│   ├── tokens.md             旧版 token 规范（描述当前代码；实施后由 design-system.md 取代）
+│   ├── current-settings.png  设置页现状截图（迁移前）
+│   ├── current-timeline.png  时间线现状截图（**旧版界面**：含已下线的 AI 总结与评论数，不可作现状基线）
+│   └── redesign-preview.html 早期前后对比预览（历史产物）
 ```
 
 ## 文档类型与适用场景

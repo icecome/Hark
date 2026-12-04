@@ -17,8 +17,8 @@
 
 反直觉事实，先记住再动手：
 
-- 仓库根就是部署单元。`web/`、`webapp/`、`theme/`、`cmd/`、`internal/` 平级，没有 `cloud/` 这一层。
-- 同时存在两套前端与两套接口。`webapp/` 读 `/api/v1/*`；`web/`（兼容前端）读根级路径。两者共用同一批数据表。
+- 仓库根就是部署单元。`webapp/`、`theme/`、`cmd/`、`internal/` 平级，没有 `cloud/` 这一层。
+- 两套接口并存。`webapp/` 读 `/api/v1/*`；兼容前端读根级路径。两者共用同一批数据表。兼容前端的产物不在本仓库，只有设置 `RIVEN_WEB_DIR` 时才会被服务。
 - `/sync/state` 与 `/sync/delta` **故意返回 404**。这是让渲染层退回全量刷新的机制，不要"修好"它。
 - 自建前端优先级高于渲染层：`RIVEN_APP_DIR/index.html` 存在时直接用它，`RIVEN_WEB_DIR` 只作回退。
 - `theme/` 只对兼容前端生效，对 `webapp/` 无影响。
@@ -39,9 +39,10 @@
 | `internal/feed/` | RSS/Atom/JSON Feed 解析 | 解析与测试 | 数据库访问 |
 | `internal/feedtext/` | HTML 转纯文本 | 转换与测试 | 网络访问 |
 | `internal/readability/` | 全文提取 | go-readability 封装 | 数据库访问 |
+| `internal/icon/` | 从站点 HTML 解析图标地址 | `golang.org/x/net/html` | 数据库访问、调度 |
 | `internal/snowflake/` | 有序 ID 生成 | ID 生成 | 业务判断 |
 | `webapp/` | 自建前端源码 | 组件、hook、样式 | 构建产物（`dist/` 已忽略） |
-| `web/` | 兼容前端构建产物 | 只读 | **手改**（重建即覆盖） |
+| （外部） | 兼容前端构建产物，由 `RIVEN_WEB_DIR` 指定 | 只读 | **手改**（重建即覆盖） |
 | `theme/` | 主题层 | 契约、模块、样式 | 引用自建前端的类名 |
 | `scripts/` | 构建与验收脚本 | Node 脚本 | 依赖本地绝对路径 |
 | `docs/` | 项目文档 | 见 `docs/README.md` | 未登记的游离文档 |
@@ -55,17 +56,17 @@
 # 后端
 go build -o dist/riven.exe ./cmd/riven    # 退出码 0，产物约 28 MB
 go vet ./...                              # 无输出
-go test ./...                             # 3 个包，23 个测试函数，全部 ok
+go test ./...                             # 5 个包，66 个测试函数，全部 ok
 
 # 端到端验收（自带本地假源，不访问外网）
-node scripts/verify.mjs                   # verified — 82 checks passed
+node scripts/verify.mjs                   # verified — 86 checks passed
 
 # 自建前端
 cd webapp && npm install && npm run build # tsc -b 后 vite build，产物 webapp/dist
 
 # 本地起实例
 RIVEN_ADDR=":8099" RIVEN_DATA_DIR="./.testdata/a" \
-RIVEN_APP_DIR="./webapp/dist" RIVEN_WEB_DIR="./web" RIVEN_THEME_DIR="./theme" \
+RIVEN_APP_DIR="./webapp/dist" RIVEN_THEME_DIR="./theme" \
 ./dist/riven.exe
 
 # 子命令
@@ -83,6 +84,7 @@ RIVEN_APP_DIR="./webapp/dist" RIVEN_WEB_DIR="./web" RIVEN_THEME_DIR="./theme" \
 ```
 cmd → handlers → middleware → auth → store → models → database
                   ├→ fetch → feed
+                  │       └→ icon
                   ├→ readability
                   └→ snowflake
 ```
@@ -153,8 +155,8 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 **R6 `feeds` 表的 `etag`、`last_modified` 必须显式写 `column:`。**
 依据：GORM 会把 `ETag` 派生成 `e_tag`，而查询里写的是 `etag`，运行期才报错；SQLite 不支持改列名。
 
-**R7 `web/` 里的文件不手改。**
-依据：下次 `scripts/update-web.mjs` 会整体覆盖。需要调整用 `scripts/brand.mjs` 或 `theme/`。
+**R7 兼容前端的产物文件不手改。**
+依据：该目录是外部渲染层的构建输出，重建即覆盖。需要调整用 `theme/`；本项目自带的界面改 `webapp/`。
 
 **R8 主题层只通过 `contracts.js` 取 DOM。**
 依据：直接写选择器的改动在渲染层结构变化时无法定位失效点；契约自检能把问题收在一处。
@@ -172,7 +174,7 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 | 提交 `dist/`、`web/`、`webapp/dist/` | 构建产物，可重建；会让 diff 不可读 |
 | 提交 `data/`、`.demo/`、`.testdata/`、`*.db` | 含账号与会话等凭据，属于运行时状态 |
 | 提交 `repo/` | 嵌套 git 仓库，记录为空 gitlink，克隆后缺失 |
-| 手改 `web/index.html` 或 `web/sw.js` | 重建即覆盖 |
+| 手改兼容前端的产物文件 | 重建即覆盖，且该产物不在本仓库维护 |
 | 用 `localStorage` 存登录凭据 | 服务端只把令牌放在 HttpOnly cookie 里，目的是不让 JavaScript 读到 |
 | 在 `internal/handlers/` 里起 goroutine 做后台任务 | 抓取有自己的调度器 |
 | 给 `image`、`url` 这类字段硬编码域名 | 同源部署，一律相对路径 |
@@ -184,9 +186,9 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 
 | 坑 | 处置 |
 | --- | --- |
-| 渲染层 Service Worker 缓存 `get-session`，退出登录后仍然返回已登录 | `node scripts/sw-passthrough.mjs`，插入前置 `fetch` 监听器放行 API |
-| 生产构建把 `<head>` 压成一行且属性间无空格 | `brand.mjs` 的正则允许标签内零空白 |
+| 渲染层 Service Worker 缓存 `get-session`，退出登录后仍然返回已登录 | 只在挂载外部渲染层产物时出现；用 `RIVEN_APP_DIR` 指回 `webapp/dist`，或在浏览器里清除该站点的 Service Worker |
 | 渲染层产出 `/assets`、`/vendor`、`/locales` 多个子目录 | 用 `NoRoute` + 动态查找，不硬编码目录清单（硬编码曾导致白屏） |
+| 验收脚本断言前端产物内容，干净克隆必然失败 | 只断言本仓库拥有的东西：主题文件可达、页面路由返回 HTML。产物内容不在验收范围内 |
 | 旧数据带十六进制 ID，点开文章报 not found | `./riven backfill-ids --dry-run` 确认后执行，需先停服务 |
 | `description` 里存 HTML，列表显示字面标签 | `./riven backfill-text --dry-run` 确认后执行 |
 | 开发服务器代理只覆盖固定前缀 | 新增根级接口路径时同步改 `webapp/vite.config.ts` 的 `server.proxy` |
@@ -203,6 +205,7 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 | 模块与依赖 | [docs/architecture/modules.md](docs/architecture/modules.md) |
 | 数据模型 | [docs/architecture/data-model.md](docs/architecture/data-model.md) |
 | 两套前端 | [docs/architecture/frontends.md](docs/architecture/frontends.md) |
+| 订阅源图标 | [docs/architecture/feed-icons.md](docs/architecture/feed-icons.md) |
 | 主题层 | [docs/architecture/theme.md](docs/architecture/theme.md) |
 | 自建接口 | [docs/api/v1.md](docs/api/v1.md) |
 | 兼容接口 | [docs/api/compat.md](docs/api/compat.md) |

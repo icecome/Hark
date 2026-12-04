@@ -78,17 +78,17 @@ lsof -i :8080        # 或 Windows: netstat -ano | findstr :8080
 
 判据：响应体是提示缺少前端构建产物的页面。
 
-原因：`RIVEN_APP_DIR` 与 `RIVEN_WEB_DIR` 都不存在 `index.html`。
+原因：`RIVEN_APP_DIR` 与 `RIVEN_WEB_DIR` 都没有 `index.html`。镜像默认只带 `/app`，`/web` 只有在外部挂载时才有。
 
 ```bash
-docker compose exec riven ls /app/index.html /web/index.html
+docker compose exec riven ls /app/index.html
 ```
 
 | 结果 | 处置 |
 | --- | --- |
-| `/app` 缺失 | 重新构建镜像（`webapp` 阶段） |
-| `/app` 缺失但 `/web` 在 | 设置 `RIVEN_APP_DIR=""` 回退到渲染层 |
-| 两者都缺 | 检查构建上下文是否包含 `web/` 与 `webapp/` |
+| `/app` 缺失 | 重新构建镜像，确认 `webapp` 阶段的 `npm run build` 成功 |
+| `/app` 缺失但挂了 `/web` | 设置 `RIVEN_APP_DIR=""` 回退到外部渲染层产物 |
+| 两者都缺 | 构建 `webapp/`；镜像本身不再打包第二个前端 |
 
 ### 4.2 界面空白，控制台无报错
 
@@ -107,25 +107,21 @@ docker compose exec riven ls /app/index.html /web/index.html
 
 判据：浏览器标签显示的是渲染层自带的品牌名，而不是本实例的名称。
 
-原因：`web/index.html` 的品牌改写没有执行。
+只会在挂载了外部渲染层产物（`RIVEN_WEB_DIR`）时出现。仓库不再提供改写该产物元数据的脚本，因此处置方式是把 `RIVEN_APP_DIR` 指回自建前端产物：
 
 ```bash
-node scripts/brand.mjs
+RIVEN_APP_DIR="./webapp/dist" ./dist/riven.exe
 ```
 
-该脚本幂等，重复执行结果一致。若 `web/` 刚被重建，确认 `update-web.mjs` 的复制步骤后自动调用了品牌改写。
+自建前端的标题写在 `webapp/index.html` 里，随源码一起维护。
 
 ### 4.4 退出登录退不出去，刷新后又是登录状态
 
 判据：点退出，页面重载后仍是已登录。
 
-原因：渲染层的 Service Worker 缓存了 `get-session` 响应，缓存活过 cookie。
+只会在挂载了外部渲染层产物时出现：它的 Service Worker 缓存了 `get-session` 响应，缓存活过 cookie。自建前端不注册 Service Worker，不存在这个问题。
 
-```bash
-node scripts/sw-passthrough.mjs
-```
-
-脚本在 `sw.js` 最前面插入一个 `fetch` 监听器，让 API 路径直接走网络。幂等，重复执行会替换已有的保护而不是叠加。
+处置：改用自建前端（`RIVEN_APP_DIR` 指向 `webapp/dist`），或在浏览器里清除该站点的 Service Worker。
 
 ### 4.5 `/settings` 在浏览器里返回 JSON
 

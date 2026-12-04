@@ -99,8 +99,8 @@ riven 把这四件事放在自己的进程里：
 | --- | --- |
 | `go build -o dist/riven.exe ./cmd/riven` | 通过，产物约 28 MB |
 | `go vet ./...` | 通过，无告警 |
-| `go test ./...` | 通过，3 个包共 23 个测试函数 |
-| `node scripts/verify.mjs` | 通过，82 项检查全绿 |
+| `go test ./...` | 通过，5 个包共 66 个测试函数 |
+| `node scripts/verify.mjs` | 通过，86 项检查全绿 |
 
 ## 待确认事项
 

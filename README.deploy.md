@@ -65,19 +65,9 @@ npm run build   # 先 tsc 类型检查，再 vite build，产物在 webapp/dist
 
 `npm run dev` 会把接口请求代理到 `127.0.0.1:8080`，也就是服务端默认端口。改了 `RIVEN_ADDR` 就同步改 `webapp/vite.config.ts` 的 proxy。
 
-### 刷新兼容前端
+### 兼容前端（可选）
 
-`web/` 已是构建产物，日常部署不需要动它。只有同步渲染层版本时才需要重建：
-
-```sh
-node scripts/update-web.mjs --build
-```
-
-该脚本需要仓库根存在 `repo/` 检出（一份独立的外部前端仓库，不入本项目版本控制）。不存在时脚本会退出并提示 `web/` 已就绪、无需运行。
-
-构建产物里的品牌元数据由 `scripts/brand.mjs` 改写：标题、描述、Open Graph、结构化数据里的第三方产品信息全部替换，`robots` 改为 `noindex`，第三方应用商店推广与外部 canonical 链接删除。该脚本由 `update-web.mjs` 在复制后自动调用。
-
-`scripts/sw-passthrough.mjs` 让渲染层的 Service Worker 放行 API 请求，避免缓存的会话响应活过它的 cookie。
+本项目只自带一个前端：`webapp/` 编译出的产物。旧渲染层是可选的回退路径，仓库不提供检出或刷新它的脚本，也不把它的产物纳入版本控制。需要时自行准备产物目录，并把 `RIVEN_WEB_DIR` 指过去；`RIVEN_APP_DIR` 有 `index.html` 时优先用它。
 
 ## 接口
 
@@ -140,9 +130,9 @@ node scripts/update-web.mjs --build
 ```sh
 go build -o dist/riven.exe ./cmd/riven
 go vet ./...
-go test ./...                    # 3 个包共 23 个测试函数
+go test ./...                    # 5 个包共 66 个测试函数
 
-node scripts/verify.mjs          # 端到端验收，82 项检查，自带假源
+node scripts/verify.mjs          # 端到端验收，86 项检查，自带假源
 ```
 
 `verify.mjs` 起真实进程与本地假源，用 HTTP 驱动整个产品，不访问外网。

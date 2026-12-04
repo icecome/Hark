@@ -11,7 +11,7 @@ riven 把 RSS 订阅的抓取、解析、去重、入库全部放在自己的进
 | 界面 | 位置 | 接口面 | 默认 |
 | --- | --- | --- | --- |
 | 自建前端 | `webapp/`，React 19 + Vite 6 | `/api/v1/*`，本项目定义的稳定契约 | 镜像默认启用 |
-| 兼容前端 | `web/`，第三方渲染层构建产物 | 根级路径，由该渲染层的既有契约决定 | 回退路径 |
+| 兼容前端 | 第三方渲染层产物，目录由 `RIVEN_WEB_DIR` 指定 | 根级路径，由该渲染层的既有契约决定 | 可选回退路径，仓库不自带 |
 
 两套界面共用同一批数据表，切换只改一个环境变量，不需要重新构建镜像。
 
@@ -146,16 +146,16 @@ go test ./...
 node scripts/verify.mjs
 ```
 
-`verify.mjs` 起真实进程与本地假源，用 HTTP 驱动整个产品，不访问外网。通过判据是输出 `verified — 82 checks passed`。
+`verify.mjs` 起真实进程与本地假源，用 HTTP 驱动整个产品，不访问外网。通过判据是输出 `verified — 86 checks passed`。
 
 ### 开发模式
 
 前后端分开跑，前端热更新：
 
-终端一，后端固定 8080：
+终端一，后端固定 8099：
 
 ```sh
-RIVEN_ADDR=":8080" RIVEN_DATA_DIR="./.demo" ./dist/riven.exe
+RIVEN_ADDR=":8099" RIVEN_DATA_DIR="./.demo" ./dist/riven.exe
 ```
 
 终端二，前端开发服务器默认 5273：
@@ -164,7 +164,7 @@ RIVEN_ADDR=":8080" RIVEN_DATA_DIR="./.demo" ./dist/riven.exe
 cd webapp && npm run dev
 ```
 
-开发服务器的代理目标写死在 `webapp/vite.config.ts`，指向 `127.0.0.1:8080`。
+开发服务器的代理目标写死在 `webapp/vite.config.ts`，指向 `127.0.0.1:8099`。改端口时两处要一起改：`vite.config.ts` 的 `server.proxy` 与这里的 `RIVEN_ADDR`，否则前端拿到的是代理连不上的 502。
 
 ### 实现概要
 
@@ -204,7 +204,7 @@ cd webapp && npm run dev
 | `RIVEN_ADDR` | `:8080` | 监听地址 |
 | `RIVEN_DATA_DIR` | `/data` | 数据库目录，备份单位 |
 | `RIVEN_APP_DIR` | `/app` | 自建前端产物，置空则回退到 `RIVEN_WEB_DIR` |
-| `RIVEN_WEB_DIR` | `/web` | 兼容前端产物 |
+| `RIVEN_WEB_DIR` | `/web` | 兼容前端产物；只有挂载外部准备的目录时才需要 |
 | `RIVEN_THEME_DIR` | `/theme` | 主题包，置空则不注入 |
 | `RIVEN_SECURE_COOKIES` | `false` | 走 HTTPS 后设为 `true` |
 | `RIVEN_TRUSTED_PROXIES` | 空 | 反向代理地址，逗号分隔，用于取回真实客户端 IP |

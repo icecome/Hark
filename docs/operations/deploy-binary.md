@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | Go | 1.26 或以上 | `go version` |
 | Node.js | 22 或以上（只在需要改自建前端时） | `node -v` |
-| 已构建的前端 | `webapp/dist` 或 `web/` 至少一个存在 | `ls webapp/dist/index.html web/index.html` |
+| 已构建的前端 | `webapp/dist/index.html` 存在 | `ls webapp/dist/index.html` |
 
 SQLite 驱动是纯 Go 实现，因此不需要 CGO、不需要本地 C 编译器。
 
@@ -40,7 +40,6 @@ go build -o dist/riven.exe ./cmd/riven
 RIVEN_ADDR=":8099" \
 RIVEN_DATA_DIR="./.testdata/a" \
 RIVEN_APP_DIR="./webapp/dist" \
-RIVEN_WEB_DIR="./web" \
 RIVEN_THEME_DIR="./theme" \
 ./dist/riven.exe
 ```
@@ -50,7 +49,7 @@ RIVEN_THEME_DIR="./theme" \
 | `RIVEN_ADDR` | 监听端口，避免与已有服务冲突 |
 | `RIVEN_DATA_DIR` | 数据目录；指向工作区内便于删除重建 |
 | `RIVEN_APP_DIR` | 自建前端产物；不存在时自动回退 |
-| `RIVEN_WEB_DIR` | 兼容前端产物 |
+| `RIVEN_WEB_DIR` | 兼容前端产物；只在本仓库之外准备好该目录时才需要设置 |
 | `RIVEN_THEME_DIR` | 主题包 |
 
 首次启动会打印初始化令牌，浏览器打开 `http://127.0.0.1:8099/setup` 完成初始化。
@@ -67,15 +66,9 @@ npm run build
 
 `build` 先执行 `tsc -b`（类型检查，失败即中断），再执行 `vite build`，产物在 `webapp/dist`。
 
-### 4.2 兼容前端
+### 4.2 兼容前端（可选）
 
-`web/` 已是构建产物，日常不需要重建。需要重建时磁盘上必须有该渲染层仓库的检出（`repo/`）：
-
-```bash
-node scripts/update-web.mjs --build
-```
-
-细节见 [docs/reference/scripts.md](../reference/scripts.md)。
+本项目只自带一个前端：`webapp/` 编译出的 `webapp/dist`。若还要挂载旧渲染层，需要在本仓库之外准备好它的构建产物目录，然后把 `RIVEN_WEB_DIR` 指过去。仓库不再提供检出或刷新该产物的脚本，也不把产物纳入版本控制。
 
 ## 5. 开发模式
 
@@ -100,7 +93,7 @@ cd webapp && npm run dev
 | 编译 | `go build -o dist/riven.exe ./cmd/riven` | 退出码 0 |
 | 静态检查 | `go vet ./...` | 无输出 |
 | 单元测试 | `go test ./...` | 全部 `ok` |
-| 端到端验收 | `node scripts/verify.mjs` | 输出 `verified — 82 checks passed` |
+| 端到端验收 | `node scripts/verify.mjs` | 输出 `verified — 86 checks passed` |
 | 服务可达 | `curl -sI http://127.0.0.1:8099/health` | 200 |
 | 探针 | `RIVEN_ADDR=":8099" ./dist/riven.exe -health` | 退出码 0 |
 
@@ -112,7 +105,7 @@ cd webapp && npm run dev
 | --- | --- |
 | 正常停止 | Ctrl+C，进程优雅关闭 |
 | 清空数据重来 | 停止后删除 `RIVEN_DATA_DIR` 目录 |
-| 只切回旧界面 | `RIVEN_APP_DIR=""` 重启 |
+| 只切回旧界面 | `RIVEN_APP_DIR=""` 且 `RIVEN_WEB_DIR` 指向外部准备的产物目录，重启 |
 
 删除数据目录前确认绝对路径是本机工作区内的目录，不要对生产数据执行。
 
@@ -122,6 +115,6 @@ cd webapp && npm run dev
 | --- | --- | --- |
 | 编译报 `go.mod requires go >= 1.26` | Go 版本过低 | 升级 Go |
 | 启动报 `migrate: ...` | 数据库结构与代码不匹配 | 备份后查看错误详情，参见 [docs/operations/troubleshooting.md](troubleshooting.md) |
-| 访问首页 503 | 两套前端目录都不存在 | 先构建 `webapp`，或确认 `web/` 存在 |
+| 访问首页 503 | 没有可用的前端构建产物 | 在 `webapp/` 下执行 `npm run build`，或把 `RIVEN_APP_DIR` 指向已有的产物目录 |
 | 前端页面能开但接口 404 | 开发服务器代理未覆盖该路径 | 补充 `webapp/vite.config.ts` 的代理配置 |
 | `npm run build` 报类型错误 | TypeScript 严格模式未通过 | 修类型，不要放宽 `tsconfig.json` |

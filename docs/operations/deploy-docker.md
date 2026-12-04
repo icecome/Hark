@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | `webapp` | `node:22-alpine` | 自建前端编译产物 `/app/dist` |
 | `server` | `golang:1.26-alpine` | 静态二进制 `/riven`（`CGO_ENABLED=0`） |
-| 运行阶段 | `gcr.io/distroless/static-debian12:nonroot` | 上述两者 + `web/` + `theme/` |
+| 运行阶段 | `gcr.io/distroless/static-debian12:nonroot` | 上述两者 + `theme/` |
 
 运行镜像里没有 shell、没有包管理器、没有 libc 依赖。可执行文件只有 `/riven`，因此探活由二进制自身的 `-health` 完成。
 
@@ -26,7 +26,6 @@
 | --- | --- | --- |
 | `/riven` | 服务二进制 | `server` 阶段构建 |
 | `/app` | 自建前端产物 | `webapp` 阶段构建 |
-| `/web` | 兼容前端产物 | 构建上下文中的 `web/` |
 | `/theme` | 主题包 | 构建上下文中的 `theme/` |
 | `/data` | SQLite 与运行时状态 | 卷，持久化 |
 
@@ -44,7 +43,7 @@
 
 ### 3.1 上传部署单元
 
-仓库根目录就是完整的部署单元。`web/` 已包含渲染层构建产物，`webapp/` 在镜像构建时编译，不需要在服务器上准备 Node 环境。
+仓库根目录就是完整的部署单元。`webapp/` 在镜像构建时编译，不需要在服务器上准备 Node 环境。
 
 ```bash
 scp -r riven/ user@server:~/
@@ -181,7 +180,7 @@ healthcheck 由 `docker-compose.yml` 定义，间隔 30 秒，超时 5 秒，重
 | --- | --- | --- |
 | `docker compose up` 报端口占用 | 宿主 8080 已被占用 | 改映射端口或停掉占用进程 |
 | healthcheck 一直 `starting` | 进程启动失败，看日志 | `docker compose logs riven` |
-| 访问首页 503 | 两套前端目录都不在，或构建产物缺失 | 检查镜像内 `/app` 与 `/web` 是否存在 |
+| 访问首页 503 | 镜像里没有前端产物 | 确认 `webapp` 阶段构建成功，且 `/app/index.html` 存在 |
 | 登录后立即掉线 | 通过 HTTPS 访问但 `RIVEN_SECURE_COOKIES=false`，或反之 | 按第 5.3 节对齐 |
 | 抓取全部失败 | 容器内出站网络受限 | 在容器内验证出站连通性，参见 [docs/operations/troubleshooting.md](troubleshooting.md) |
 
