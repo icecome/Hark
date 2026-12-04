@@ -136,7 +136,10 @@ type Subscription struct {
 	ID     string `gorm:"primaryKey;size:32"`
 	UserID string `gorm:"size:32;not null;uniqueIndex:idx_sub_user_feed"`
 	FeedID string `gorm:"size:32;not null;uniqueIndex:idx_sub_user_feed;index"`
-	// View is Folo's view type (0 articles, 1 social, 2 picture, 3 video, 4 podcast).
+	// View is the view tab this subscription is filed under, matching Folo's own set: 0 articles,
+	// 1 social, 2 picture, 3 video. There is no podcast value; the four tabs are what the sidebar
+	// navigates and what the client's `<select>` can produce, so a fifth would be a stored value no
+	// surface reaches.
 	View             int    `gorm:"not null;default:0"`
 	Category         string `gorm:"size:120;index"`
 	Title            string `gorm:"size:255"`

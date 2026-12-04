@@ -633,7 +633,7 @@ html[data-theme="dark"] {
 - **图标族**：Material Symbols Rounded（vendored，`components/material-symbols.tsx`）。
 - **字重**：默认 filled / weight 400；`outlined`（weight 500）只用于两处——「全部」视图的空心圈、星标未收藏态。
 - **状态用容器，不用形状切换**：同一图标的开/关两态必须是同一字形。
-- **尺寸阶梯**：11（徽标）/ 12（caret）/ 14（按钮、rail 行图标）/ 16（工具栏）/ 20（视图行、空状态）/ 24（对话框标题）。
+- **尺寸阶梯**：11（徽标）/ 12（caret）/ 14（按钮、rail 行图标）/ 16（工具栏）/ 24（视图行）/ 20（空状态）/ 24（对话框标题）。
 - **光学偏移**：保留 `-0.09em` 统一左偏移（Material Symbols 路径左侧内缩 1.5–2.1px），caret 单独 `-0.31em`。
 
 **缺少的字形**：`components/material-symbols.tsx` 的 56 个导出里**没有 warning/error 类字形**。抓取失败警示字形必须通过 `scripts/icons.mjs` 生成，不许手写路径。
@@ -709,7 +709,7 @@ html[data-theme="dark"] {
 ### 6.2 为什么是三栏
 
 - **不是单栏列表+详情**：核心动作是 `j/k` 连跳，单栏每次都发生视图替换，列表位置丢失。
-- **不是标签页**：五视图筛选的是**同一份列表数据**，用 `tablist` 会暗示五个独立 panel。视图行保持 `role="group"` + `aria-pressed`。
+- **不是标签页**：四视图筛选的是**同一份列表数据**，用 `tablist` 会暗示四个独立 panel。视图行保持 `role="group"` + `aria-pressed`。
 - **代价**：1024px 以下必然牺牲一栏，所以断点的职责是「决定牺牲哪栏、怎么找回」。
 
 ### 6.3 侧栏顺序与理由

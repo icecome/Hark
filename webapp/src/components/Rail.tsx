@@ -12,7 +12,6 @@ import {
   IconImage,
   IconLayers,
   IconLock,
-  IconMic,
   IconMore,
   IconPlus,
   IconRss,
@@ -59,19 +58,17 @@ function categoryKey(name: string, view: number): string {
 
 /** The icon for each view, matching the labels in lib/views.
  *
- * These have to be recognisable at a glance: "social" is a conversation, not a dot, and "podcast"
- * is a microphone rather than a generic feed glyph. A circle is ambiguous next to the unread dot in
- * the list, which is exactly the confusion this set avoids.
+ * These have to be recognisable at a glance: "social" is a conversation, not a dot. A circle is
+ * ambiguous next to the unread dot in the list, which is exactly the confusion this set avoids.
  *
  * A view glyph carries no state and never changes shape. Selection is the accent plate and the
- * accent ink on the button (see `.view-btn[aria-pressed]`), so all five read as one filled set and
+ * accent ink on the button (see `.view-btn[aria-pressed]`), so all four read as one filled set and
  * nothing doubles as both "outline" and "filled" depending on the row. */
 const VIEW_ICONS: Record<number, React.ReactNode> = {
-  0: <IconText size={20} />,
-  1: <IconSocial size={20} />,
-  2: <IconImage size={20} />,
-  3: <IconVideo size={20} />,
-  4: <IconMic size={20} />,
+  0: <IconText size={24} />,
+  1: <IconSocial size={24} />,
+  2: <IconImage size={24} />,
+  3: <IconVideo size={24} />,
 }
 
 /**
@@ -227,13 +224,13 @@ export const Rail = memo(function Rail({
         )}
       </div>
 
-      {/* The view row is the timeline switcher, and it is the only one: five glyphs sit flat on
+      {/* The view row is the timeline switcher, and it is the only one: four glyphs sit flat on
        * the rail with no pill or tray behind them, so it reads as navigation rather than as a
        * toolbar. Selection is carried by the accent ink alone — no plate, no weight change.
        *
-       * The captions stay in the DOM and are hidden by CSS at the desktop width. A 248px rail
-       * cannot give five captions even spacing, and text / chat / image / play / mic are the five
-       * most distinguishable shapes in the set.
+       * The captions stay in the DOM and are hidden by CSS at the desktop width. A 264px rail
+       * cannot give five captions even spacing, and layers / text / chat / image / play are the
+       * five most distinguishable shapes in the set.
        *
        * `role="group"` with `aria-pressed`, not `tablist`: these buttons filter the one list beside
        * them rather than switch between panels, so there is no tabpanel to point at and no tab
@@ -247,7 +244,7 @@ export const Rail = memo(function Rail({
           aria-label="全部视图"
           onClick={() => onViewChange(ALL_VIEWS)}
         >
-          <IconLayers size={20} />
+          <IconLayers size={24} />
           <span className="view-btn-label">全部</span>
         </button>
         {VIEWS.map((item) => (
@@ -259,7 +256,7 @@ export const Rail = memo(function Rail({
             aria-label={item.label}
             onClick={() => onViewChange(item.value)}
           >
-            {VIEW_ICONS[item.value] ?? <IconText size={20} />}
+            {VIEW_ICONS[item.value] ?? <IconText size={24} />}
             <span className="view-btn-label">{item.label}</span>
           </button>
         ))}

@@ -43,7 +43,7 @@ type APIFeed struct {
 	// property of the subscription rather than of the feed, which is why the sidebar cannot read it
 	// from the feed table.
 	Category string `json:"category"`
-	// View is the viewer's tab grouping (0..4), also per subscription.
+	// View is the viewer's tab grouping (0..3), also per subscription.
 	View int `json:"view"`
 	// IsPrivate keeps this subscription out of the aggregated timeline when the reader asks for
 	// that; the flag lives on the subscription, not the feed.
@@ -234,7 +234,7 @@ func (h *APIServer) Feeds(c *gin.Context) {
 //
 //	feedId      limit to one feed
 //	feedIds     comma-separated feed ids, for a folder or a list
-//	view        numeric view (0..4); omitted or -1 means every view
+//	view        numeric view (0..3); omitted or -1 means every view
 //	unread      "true" for unread only, "false" for read only
 //	starred     "true" for starred only
 //	limit       1..100, default 30
@@ -320,7 +320,7 @@ func (h *APIServer) scopeQuery(c *gin.Context, userID string) *gorm.DB {
 			q = q.Where("entries.feed_id IN ?", ids)
 		}
 	}
-	// -1 is "all views". Subscriptions store 0..4, so filtering on -1 would match nothing.
+	// -1 is "all views". Subscriptions store 0..3, so filtering on -1 would match nothing.
 	if raw := c.Query("view"); raw != "" {
 		if v, err := strconv.Atoi(raw); err == nil && v >= 0 {
 			q = q.Where("subscriptions.view = ?", v)

@@ -102,7 +102,7 @@ func (h *Data) Entries(c *gin.Context) {
 	// View -1 is "All", which means every view rather than a view numbered -1.
 	//
 	// Filtering on the raw value produced an empty timeline for the All tab: subscriptions are
-	// stored with view 0..4, so `view = -1` matched nothing, and clicking a feed in All showed
+	// stored with view 0..3, so `view = -1` matched nothing, and clicking a feed in All showed
 	// "no content" while the same feed worked in its own view.
 	if req.View != nil && *req.View >= 0 {
 		q = q.Where("subscriptions.view = ?", *req.View)

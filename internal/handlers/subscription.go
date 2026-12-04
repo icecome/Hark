@@ -55,6 +55,10 @@ func (h *Subscription) Subscribe(c *gin.Context) {
 	}
 
 	req.URL = strings.TrimSpace(req.URL)
+	if req.View != nil && !validView(*req.View) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "view must be 0..3"})
+		return
+	}
 	if req.URL == "" && req.FeedID != "" {
 		// Following an existing feed by id, which is what the discover page does.
 		var existing models.Feed
@@ -165,6 +169,10 @@ func (h *Subscription) Update(c *gin.Context) {
 	var req UpdateSubscriptionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "Malformed request"})
+		return
+	}
+	if req.View != nil && !validView(*req.View) {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "view must be 0..3"})
 		return
 	}
 
@@ -377,4 +385,13 @@ func humanFeedError(err error) string {
 		msg = strings.TrimPrefix(msg, prefix)
 	}
 	return msg
+}
+
+// validView reports whether a view value is one the UI can show.
+//
+// The set is Folo's own four tabs (0 articles, 1 social, 2 picture, 3 video). A stored value outside
+// it would be a subscription the sidebar has no row for, and the reader could reach it only through
+// the aggregated timeline - so it is refused at the edge rather than written and hidden.
+func validView(view int) bool {
+	return view >= 0 && view <= 3
 }

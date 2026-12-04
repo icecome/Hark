@@ -456,25 +456,26 @@ body.is-resizing * {
  *   1. No tray behind the row. A filled container turned it into a segmented control, which reads
  *      as "pick one option"; sitting directly on the material puts it in the same family as the
  *      subscription rows below it, which is what it is - a filter over them.
- *   2. No plate behind the selected glyph. Five equal glyphs at 20px with one drawn in the accent
+ *   2. No plate behind the selected glyph. Five equal glyphs at 24px with one drawn in the accent
  *      is unambiguous, and the plate was competing with the rail's own selected row 24px further
  *      down. Colour alone carries selection here because nothing else in this row is coloured.
  *
- * The labels stay in the DOM as `title` and `aria-label` instead of as visible text: a 248px rail
- * cannot give six 10px captions even spacing, and layers / text / forum / image / video / mic are
- * six clearly distinguishable shapes. */
+ * The labels stay in the DOM as `title` and `aria-label` instead of as visible text: a 264px rail
+ * cannot give five 10px captions even spacing, and layers / text / forum / image / video are five
+ * clearly distinguishable shapes. */
 .view-row {
   display: grid;
-  /* Six glyphs, not five: "all views" plus the five content types. The track count has to match the
-   * button count exactly - a five-track grid with six buttons wraps the sixth onto a second row,
-   * and that looks like a layout bug rather than like a missing option. */
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-auto-rows: 28px;
+  /* Five glyphs: "all views" plus the four content types. The track count has to match the button
+   * count exactly - a six-track grid with five buttons leaves an empty track on the right that
+   * reads as a broken layout, and a five-track grid with six buttons wraps the sixth onto a second
+   * row. lib/views.ts owns the count; this declaration mirrors it. */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: 32px;
   grid-auto-flow: row;
   align-items: center;
-  /* No gap: `gap` shrinks each track and leaves the union 10px short of the field's width, which
-   * is what put the sixth glyph 4px inside the right edge. Spacing between the glyphs comes from
-   * the cell being wider than its 20px icon, not from a gutter between cells. */
+  /* No gap: `gap` shrinks each track and leaves the union short of the field's width, which is
+   * what put the last glyph inside the right edge. Spacing between the glyphs comes from the cell
+   * being wider than its 24px icon, not from a gutter between cells. */
   gap: 0;
   /* Equal tracks, equal gaps. `minmax(0, 1fr)` rather than `1fr` so a caption can never inflate a
    * track past the rail; the tracks are then identical and the glyphs are centred in them, so the
@@ -486,28 +487,40 @@ body.is-resizing * {
  * gutter and the last track ends on it. No per-cell pull-out: an earlier `margin-left: -8px` on the
  * first cell moved the axis 8px PAST the gutter, which is the 22px reading this replaces.
  *
- * The cell fills its track rather than being a fixed box centred inside it. A 28px cell centred in
- * a 37px track put the glyph 10px right of the gutter, which is the second wrong reading this
- * replaces. With the cell stretched, the cell's first pixel IS the gutter, and the hover plate is
- * the width of a navigation row plate.
+ * The cell fills its track rather than being a fixed box centred inside it. A fixed box centred in
+ * a track put the glyph right of the gutter, which is the second wrong reading this replaces. With
+ * the cell stretched, the cell's first pixel IS the gutter, and the hover plate is the width of a
+ * navigation row plate.
  *
- * The glyph is a 20px mark inside a 16px slot: 2px of symmetric overflow, so the slot's centre and
- * therefore the axis are unchanged. */
+ * The glyph is a 24px mark centred in a 32px cell: 4px of symmetric breathing room above and below,
+ * and at the default 264px rail each of the five cells is 48px wide, so there are 12px either side
+ * of the mark. The extra size is what makes the four shapes separable at a glance; at 20px the
+ * image and video marks read as two dark rectangles in the same row. */
 .view-btn {
+  position: relative;
   display: grid;
   place-items: center;
-  /* `1fr` tracks already make six equal cells whose union is exactly the field's width, so the
-   * cell itself must not carry a fixed width - that was what pulled the row 14px short on the
-   * right and left the first cell 4px in. The glyph inside is centred in the cell, and the cell's
-   * first pixel is the gutter. */
+  /* `1fr` tracks already make five equal cells whose union is exactly the field's width, so the
+   * cell itself must not carry a fixed width - that was what pulled the row short on the right and
+   * left the first cell inset. The glyph inside is centred in the cell, and the cell's first pixel
+   * is the gutter. */
   width: auto;
   min-width: 0;
-  height: 28px;
+  height: 32px;
   border-radius: var(--rs-radius-sm);
   color: var(--rs-ink-3);
   transition:
     color var(--rs-dur-1) var(--rs-ease-enter),
     background-color var(--rs-dur-1) var(--rs-ease-enter);
+}
+
+/* A 32px cell is a 32px hit area, and these are the row's primary controls. The pseudo-element
+ * widens the target to 44px vertically without changing the painted plate or the track widths -
+ * the same trick `.row-more` uses, and the one ux-spec §10 lists as missing for this control. */
+.view-btn::before {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
 }
 
 .view-btn:hover {
@@ -519,23 +532,23 @@ body.is-resizing * {
   color: var(--rs-brand);
 }
 
-/* The view row's glyphs are 20px, so the same 0.09em inset applies; without it the first view
- * icon's painted edge sat 3.6px right of the search field's icon above it, which is the visible
- * symptom in the report. */
+/* The optical inset is a property of the Material Symbols path, not of the icon size, so the same
+ * 0.09em applies at 24px as it did at 20px. Without it the first view icon's painted edge sat right
+ * of the search field's icon above it, which is the visible symptom in the report. */
 .view-btn > svg {
   margin-left: -0.09em;
 }
 
 /* The first and last glyphs are inset by half a track, not pinned to the row's edges.
  *
- * Pinning them (the previous attempt) made the glyphs start on the gutter but squeezed the four
- * inner tracks: at 496px the six icon gaps measured 94 / 71 / 77 / 73 / 98. Equal tracks with a
- * centred glyph is the layout that is actually symmetric, and the half-track inset at each end is
- * the same optical breathing room a row's icon has inside its own plate. */
+ * Pinning them (the previous attempt) made the glyphs start on the gutter but squeezed the inner
+ * tracks: at 496px the icon gaps measured unevenly. Equal tracks with a centred glyph is the layout
+ * that is actually symmetric, and the half-track inset at each end is the same optical breathing
+ * room a row's icon has inside its own plate. */
 
 /* The caption never renders. It stays in the DOM because the button's accessible name is built
  * from it first and `aria-label` second, and because a future variant that has room for captions
- * should not have to re-add them. At 248px and in the drawer alike, the row is five glyphs and the
+ * should not have to re-add them. At 264px and in the drawer alike, the row is five glyphs and the
  * accessible name comes from aria-label.
  *
  * Two lines were tried here and both were worse: a 10px caption under a 20px glyph inside a 30px

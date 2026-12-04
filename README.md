@@ -256,7 +256,7 @@ docker compose start riven
 }
 ```
 
-`view` 是数字枚举：0 文章、1 社交、2 图片、3 视频、4 播客。无订阅时返回 `{"items": []}`，不返回 `null`。
+`view` 是数字枚举：0 文章、1 社交、2 图片、3 视频，与 Folo 的四个视图标签一致。无订阅时返回 `{"items": []}`，不返回 `null`。
 
 ### `GET /api/v1/entries`
 
