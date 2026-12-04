@@ -43,6 +43,7 @@ _bak-*/
 docs/
 *.md
 !README.md
+!THIRD-PARTY-NOTICES.md
 
 # test and tooling leftovers
 *.log
