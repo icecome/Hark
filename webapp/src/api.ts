@@ -30,6 +30,8 @@ export interface Feed {
   hideFromTimeline: boolean
   error?: string
   lastFetchedAt?: string
+  /** Whether a missing icon was looked for: "" (never), "ok", "missing" or "failed". */
+  iconStatus?: string
 }
 
 /** Reader preferences stored on the server, so they follow the account. */
@@ -71,7 +73,12 @@ export interface EntryDetail {
 /** A page of articles. */
 export interface Page {
   items: Entry[]
-  /** Pass back as `before` to continue. Empty when this was the last page. */
+  /**
+   * Pass back as `before` to continue. Empty when this was the last page.
+   *
+   * Opaque: it is `<timestamp>|<id>` on the wire. Treat it as a token and never parse it, so a
+   * change to how ties are broken does not need a matching change here.
+   */
   nextCursor: string
 }
 
@@ -426,11 +433,12 @@ export async function subscribe(input: {
   category?: string
   title?: string
   view?: number
-}): Promise<void> {
-  await request<Envelope<unknown>>("/subscriptions", {
+}): Promise<{ existing: boolean }> {
+  const body = await request<Envelope<{ existing?: boolean } | null>>("/subscriptions", {
     method: "POST",
     body: JSON.stringify(input),
   })
+  return { existing: Boolean(body.data && "existing" in body.data && body.data.existing) }
 }
 
 /** Renames a subscription or refiles it under another folder. */
@@ -484,6 +492,16 @@ export async function refreshFeed(feedId: string): Promise<number> {
   return body.data.added
 }
 
+/**
+ * Polls every feed this account follows, now.
+ *
+ * Answers immediately with how many feeds were queued; the fetches land in the background, so the
+ * caller re-reads the list afterwards rather than waiting on this promise for new articles.
+ */
+export async function refreshAllFeeds(): Promise<{ queued: number; total: number }> {
+  return request<{ queued: number; total: number }>("/api/v1/refresh", { method: "POST" })
+}
+
 // ---------------------------------------------------------------- entries
 
 /** Options for one page of articles. */
@@ -503,13 +521,7 @@ export interface EntryQuery {
 
 /** One page of articles. */
 export async function listEntries(query: EntryQuery = {}): Promise<Page> {
-  const params = new URLSearchParams()
-  if (query.feedId) params.set("feedId", query.feedId)
-  if (query.feedIds?.length) params.set("feedIds", query.feedIds.join(","))
-  if (query.view !== undefined) params.set("view", String(query.view))
-  if (query.unread !== undefined) params.set("unread", String(query.unread))
-  if (query.starred) params.set("starred", "true")
-  if (query.excludePrivate) params.set("excludePrivate", "true")
+  const params = scopeParams(query)
   if (query.limit) params.set("limit", String(query.limit))
   if (query.before) params.set("before", query.before)
 
@@ -558,6 +570,40 @@ export async function markFeedRead(feedId: string, read: boolean): Promise<void>
   })
 }
 
+/**
+ * Marks every article the current list query matches read or unread.
+ *
+ * Server-side expansion of the same filter the list sends, so the header's "mark all read" covers
+ * the whole folder or timeline instead of the thirty rows that happen to be loaded.
+ */
+export async function markScopeRead(query: EntryQuery, read = true): Promise<number> {
+  const params = scopeParams(query)
+  const body = await request<{ updated: number }>(`/api/v1/read-all?${params.toString()}`, {
+    method: "POST",
+    body: JSON.stringify({ read }),
+  })
+  return body.updated
+}
+
+/** How many unread articles the current list query matches. */
+export async function countUnread(query: EntryQuery): Promise<number> {
+  const params = scopeParams(query)
+  const body = await request<{ unread: number }>(`/api/v1/unread?${params.toString()}`)
+  return body.unread
+}
+
+/** Turns a list query into the parameters the scope endpoints share with /entries. */
+function scopeParams(query: EntryQuery): URLSearchParams {
+  const params = new URLSearchParams()
+  if (query.feedId) params.set("feedId", query.feedId)
+  if (query.feedIds?.length) params.set("feedIds", query.feedIds.join(","))
+  if (query.view !== undefined) params.set("view", String(query.view))
+  if (query.unread !== undefined) params.set("unread", String(query.unread))
+  if (query.starred) params.set("starred", "true")
+  if (query.excludePrivate) params.set("excludePrivate", "true")
+  return params
+}
+
 /** Searches titles and summaries. */
 export async function search(term: string): Promise<Page> {
   return request<Page>(`/api/v1/search?q=${encodeURIComponent(term)}`)
@@ -581,16 +627,19 @@ export async function listCategories(): Promise<Category[]> {
 }
 
 /** Renames a folder on every subscription carrying it. */
-export async function renameCategory(from: string, to: string): Promise<void> {
+export async function renameCategory(from: string, to: string, view?: number): Promise<void> {
   await request<Envelope<unknown>>("/categories", {
     method: "PATCH",
-    body: JSON.stringify({ from, to }),
+    body: JSON.stringify({ from, to, view }),
   })
 }
 
 /** Unfiles every subscription carrying the folder. The subscriptions survive. */
-export async function deleteCategory(name: string): Promise<void> {
-  await request<Envelope<unknown>>(`/categories/${encodeURIComponent(name)}`, { method: "DELETE" })
+export async function deleteCategory(name: string, view?: number): Promise<void> {
+  const suffix = view === undefined ? "" : `?view=${view}`
+  await request<Envelope<unknown>>(`/categories/${encodeURIComponent(name)}${suffix}`, {
+    method: "DELETE",
+  })
 }
 
 // ---------------------------------------------------------------- lists
@@ -636,21 +685,27 @@ export async function exportOPML(): Promise<string> {
   return requestText("/api/v1/subscriptions/export")
 }
 
-/** Parses an OPML document and reports which outlines it found. */
-export async function importOPML(content: string): Promise<{
+/** One feed found in an OPML document. */
+export interface ImportItem {
+  url: string
+  title: string
+  category: string
+  /** True when this account already follows the URL, so a re-import can say so. */
+  existing: boolean
+}
+
+/** What an OPML document contained. Per-feed outcomes come from the subscribe calls after it. */
+export interface ImportOutcome {
   found: number
-  imported: string[]
   skipped: string[]
-  /** The same feeds as `imported`, each with its folder and title. */
-  items: { url: string; title: string; category: string }[]
-}> {
-  const body = await request<
-    Envelope<{
-      found: number
-      imported: string[]
-      skipped: string[]
-      items: { url: string; title: string; category: string }[]
-    }>
-  >("/subscriptions/import", { method: "POST", body: JSON.stringify({ content }) })
+  items: ImportItem[]
+}
+
+/** Parses an OPML document and reports which outlines it found. */
+export async function importOPML(content: string): Promise<ImportOutcome> {
+  const body = await request<Envelope<ImportOutcome>>("/subscriptions/import", {
+    method: "POST",
+    body: JSON.stringify({ content }),
+  })
   return body.data
 }

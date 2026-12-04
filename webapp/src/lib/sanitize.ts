@@ -50,7 +50,11 @@ export function sanitizeArticle(html: string, baseUrl: string): string {
       }
       el.setAttribute("loading", "lazy")
       el.setAttribute("decoding", "async")
-      el.setAttribute("referrerpolicy", "no-referrer")
+      // Origin-only, not no-referrer. Some CDNs (sspai's cdnfile host among them) answer 403 to an
+      // image request that carries no Referer at all, and every extracted image on those sites then
+      // renders as a broken placeholder. `origin` sends the scheme and host of this reader without
+      // the path, which satisfies the hotlink check while keeping the article URL private.
+      el.setAttribute("referrerpolicy", "origin")
     }
 
     for (const el of Array.from(root.querySelectorAll<HTMLElement>("a[href]"))) {

@@ -10,7 +10,7 @@
   margin: 0 auto;
   padding: 40px 32px 80px;
   font-family: var(--rs-font-ui);
-  color: var(--rs-ink);
+  color: var(--rs-ink-1);
 }
 
 .page-head h1 {
@@ -74,8 +74,8 @@
   width: 28px;
   height: 28px;
   border-radius: var(--rs-radius-sm);
-  background-color: var(--rs-accent);
-  color: var(--rs-on-accent);
+  background-color: var(--rs-brand);
+  color: var(--rs-on-brand);
 }
 
 .brand-text {
@@ -131,8 +131,8 @@
 }
 
 .view-btn[data-selected="true"] {
-  color: var(--rs-accent);
-  background-color: var(--rs-accent-container);
+  color: var(--rs-brand);
+  background-color: var(--rs-brand-container);
 }
 
 .view-btn-label {
@@ -162,8 +162,8 @@
 }
 
 .nav-item[data-current="true"] {
-  background-color: var(--rs-surface-4);
-  color: var(--rs-ink);
+  background-color: var(--rs-surface-3);
+  color: var(--rs-ink-1);
   font-weight: 550;
 }
 
@@ -176,7 +176,7 @@
 }
 
 .nav-item[data-current="true"] .nav-icon {
-  color: var(--rs-accent);
+  color: var(--rs-brand);
 }
 
 .nav-text {
@@ -231,7 +231,7 @@
 }
 
 .icon-btn[data-on="true"] {
-  color: var(--rs-accent);
+  color: var(--rs-brand);
 }
 
 .entries {
@@ -252,7 +252,7 @@
   display: grid;
   place-items: center;
   padding-top: 2px;
-  color: var(--rs-accent);
+  color: var(--rs-brand);
 }
 
 .entry-main {
@@ -407,12 +407,12 @@ td.cell {
   height: 40px;
   border-radius: var(--rs-radius-md);
   background-color: var(--rs-surface-3);
-  color: var(--rs-ink);
+  color: var(--rs-ink-1);
 }
 
 .plate[data-on="true"] {
-  background-color: var(--rs-accent-container);
-  color: var(--rs-accent);
+  background-color: var(--rs-brand-container);
+  color: var(--rs-brand);
 }
 
 .px {

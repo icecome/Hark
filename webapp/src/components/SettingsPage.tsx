@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 
 import {
   ApiError,
+  type Category,
   type Feed,
   type Preferences,
   type ReadingList,
@@ -25,6 +26,7 @@ import { useFocusTrap } from "../hooks/useFocusTrap"
 import { displayName, hostOf, initialOf } from "../lib/format"
 import { VIEWS } from "../lib/views"
 import { AccountsSection } from "./AccountsSection"
+import { FeedAvatar } from "./FeedAvatar"
 import { ScrollArea } from "./ScrollArea"
 import { useToast } from "./Toast"
 import {
@@ -119,7 +121,8 @@ interface SettingsPageProps {
   section: SettingsSection
   user: SessionUser
   feeds: Feed[]
-  categories: string[]
+  /** Folders as the server reports them, name and view together. */
+  categories: Category[]
   lists: ReadingList[]
   appearance: Appearance
   preferences: Preferences
@@ -460,33 +463,45 @@ function Choice<T extends string>({
 interface FeedGroup {
   /** Empty for the unfiled group. */
   name: string
+  /** The view this folder was filed under. Part of its identity, not a decoration. */
+  view: number
   feeds: Feed[]
 }
 
-function groupFeeds(feeds: Feed[], categories: string[]): FeedGroup[] {
-  const byName = new Map<string, Feed[]>()
+/** A folder row's identity: the label alone can exist under two view tabs. */
+function folderKey(name: string, view: number): string {
+  // A separator that cannot occur in a folder label, so "ab" + 1 never collides with "a" + "b1".
+  return `${name}\u0001${view}`
+}
+
+function groupFeeds(feeds: Feed[], categories: Category[]): FeedGroup[] {
+  const byKey = new Map<string, FeedGroup>()
+  const unfiled: Feed[] = []
   for (const feed of feeds) {
-    const key = feed.category ?? ""
-    const bucket = byName.get(key)
-    if (bucket) bucket.push(feed)
-    else byName.set(key, [feed])
+    if (!feed.category) {
+      unfiled.push(feed)
+      continue
+    }
+    const key = folderKey(feed.category, feed.view)
+    const bucket = byKey.get(key)
+    if (bucket) bucket.feeds.push(feed)
+    else byKey.set(key, { name: feed.category, view: feed.view, feeds: [feed] })
   }
 
   // A folder with no feeds still exists as a category, so it is shown with a count of zero —
   // otherwise the only way to delete it would be to refile a feed into it first.
-  for (const name of categories) {
-    if (!byName.has(name)) byName.set(name, [])
+  for (const category of categories) {
+    const key = folderKey(category.name, category.view)
+    if (!byKey.has(key)) byKey.set(key, { name: category.name, view: category.view, feeds: [] })
   }
 
-  const named: FeedGroup[] = []
-  for (const [name, group] of byName) {
-    if (name === "") continue
-    named.push({ name, feeds: group })
-  }
-  named.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"))
+  const named = Array.from(byKey.values())
+  named.sort((a, b) => {
+    const byName = a.name.localeCompare(b.name, "zh-CN")
+    return byName !== 0 ? byName : a.view - b.view
+  })
 
-  const unfiled = byName.get("") ?? []
-  if (unfiled.length > 0) named.push({ name: "", feeds: unfiled })
+  if (unfiled.length > 0) named.push({ name: "", view: 0, feeds: unfiled })
   return named
 }
 
@@ -496,13 +511,13 @@ function FeedsPane({
   onChanged,
 }: {
   feeds: Feed[]
-  categories: string[]
+  categories: Category[]
   onChanged: () => void
 }) {
   const toast = useToast()
   const [renamingFeed, setRenamingFeed] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState("")
-  const [renamingFolder, setRenamingFolder] = useState<string | null>(null)
+  const [renamingFolder, setRenamingFolder] = useState<{ name: string; view: number } | null>(null)
   const [draftFolder, setDraftFolder] = useState("")
   const [busy, setBusy] = useState<string | null>(null)
 
@@ -616,9 +631,11 @@ function FeedsPane({
     const from = renamingFolder
     const to = draftFolder.trim()
     setRenamingFolder(null)
-    if (!from || !to || to === from) return
+    if (!from || !to || to === from.name) return
     try {
-      await renameCategory(from, to)
+      // The view travels with the name: two folders can share a label under different view tabs,
+      // and renaming one must not rename the other.
+      await renameCategory(from.name, to, from.view)
       toast.notify("文件夹已重命名")
       onChanged()
     } catch (err) {
@@ -626,10 +643,10 @@ function FeedsPane({
     }
   }
 
-  async function removeFolder(name: string) {
+  async function removeFolder(name: string, view: number) {
     if (!window.confirm(`删除文件夹「${name}」？\n里面的订阅不会被取消，只是不再归入该文件夹。`)) return
     try {
-      await deleteCategory(name)
+      await deleteCategory(name, view)
       toast.notify("文件夹已删除")
       onChanged()
     } catch (err) {
@@ -650,9 +667,9 @@ function FeedsPane({
   return (
     <div>
       {groups.map((group) => (
-        <section key={group.name || "__unfiled"} className="feed-group">
+        <section key={group.name ? folderKey(group.name, group.view) : "__unfiled"} className="feed-group">
           <div className="feed-group-head">
-            {renamingFolder === group.name ? (
+            {renamingFolder?.name === group.name && renamingFolder.view === group.view ? (
               <input
                 className="input"
                 autoFocus
@@ -676,7 +693,7 @@ function FeedsPane({
                       title="重命名文件夹"
                       aria-label="重命名文件夹"
                       onClick={() => {
-                        setRenamingFolder(group.name)
+                        setRenamingFolder({ name: group.name, view: group.view })
                         setDraftFolder(group.name)
                       }}
                     >
@@ -686,7 +703,7 @@ function FeedsPane({
                       className="icon-btn"
                       title="删除文件夹"
                       aria-label="删除文件夹"
-                      onClick={() => void removeFolder(group.name)}
+                      onClick={() => void removeFolder(group.name, group.view)}
                     >
                       <IconTrash size={14} />
                     </button>
@@ -705,13 +722,12 @@ function FeedsPane({
 
             {group.feeds.map((feed) => (
               <div key={feed.id} className="feed-row">
-                {feed.image ? (
-                  <img className="feed-avatar" src={feed.image} alt="" loading="lazy" />
-                ) : (
-                  <span className="feed-initial" aria-hidden>
-                    {initialOf(feed.title)}
-                  </span>
-                )}
+                <FeedAvatar
+                  src={feed.image}
+                  title={feed.title}
+                  className="feed-avatar"
+                  textClassName="feed-initial"
+                />
 
                 {renamingFeed === feed.id ? (
                   <input
@@ -733,7 +749,11 @@ function FeedsPane({
                       <div className="row-sub">
                         {hostOf(feed.siteUrl || feed.url) || feed.url}
                         {feed.error ? " · 抓取失败" : ""}
+                        {/* Telling "no icon" apart from "not looked yet" is the point of the
+                            status: only the first is settled. */}
+                        {!feed.image && feed.iconStatus === "missing" ? " · 未找到图标" : ""}
                       </div>
+                      {feed.error && <div className="error-text">{feed.error}</div>}
                     </div>
                     <div className="feed-actions">
                       <button
@@ -754,9 +774,9 @@ function FeedsPane({
                         aria-label="所属文件夹"
                       >
                         <option value="">未分类</option>
-                        {categories.map((name) => (
-                          <option key={name} value={name}>
-                            {name}
+                        {categories.map((category) => (
+                          <option key={folderKey(category.name, category.view)} value={category.name}>
+                            {category.name}
                           </option>
                         ))}
                       </select>
@@ -778,7 +798,7 @@ function FeedsPane({
                       <button
                         className="icon-btn"
                         data-on={feed.isPrivate ? "true" : "false"}
-                        style={feed.isPrivate ? { color: "var(--rs-ink)" } : undefined}
+                        style={feed.isPrivate ? { color: "var(--rs-ink-1)" } : undefined}
                         title={feed.isPrivate ? "取消私密" : "设为私密"}
                         aria-label={feed.isPrivate ? "取消私密" : "设为私密"}
                         aria-pressed={feed.isPrivate}
@@ -790,7 +810,7 @@ function FeedsPane({
                       <button
                         className="icon-btn"
                         data-on={feed.hideFromTimeline ? "true" : "false"}
-                        style={feed.hideFromTimeline ? { color: "var(--rs-ink)" } : undefined}
+                        style={feed.hideFromTimeline ? { color: "var(--rs-ink-1)" } : undefined}
                         title={feed.hideFromTimeline ? "恢复到时间线" : "从时间线隐藏"}
                         aria-label={feed.hideFromTimeline ? "恢复到时间线" : "从时间线隐藏"}
                         aria-pressed={feed.hideFromTimeline}
@@ -1037,6 +1057,15 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
   const [busy, setBusy] = useState<"import" | "export" | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [result, setResult] = useState("")
+  const [failures, setFailures] = useState<{ title: string; url: string; message: string }[]>([])
+  const [showFailures, setShowFailures] = useState(false)
+  // A cancelled import stops the queue, not the feeds already subscribed.
+  const cancelRef = useRef(false)
+
+  /** Stops the running import at the next item. */
+  function cancel() {
+    cancelRef.current = true
+  }
 
   async function download() {
     setBusy("export")
@@ -1057,19 +1086,28 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
   }
 
   /**
-   * Parses the file, then subscribes each outline in turn.
+   * Parses the file, then subscribes each outline.
    *
    * The server's import endpoint only parses and reports; subscribing is a separate call per feed.
    * Doing it here rather than server-side keeps the parse contract simple, and it lets the reader
    * see which feeds failed instead of a single opaque result. The folder each outline came from is
    * applied as its category, so an imported OPML keeps the shape it had in the old reader.
+   *
+   * Six requests run at a time. Serial was correct but unusable: 83 feeds took 303 seconds, most
+   * of it spent waiting on sources that were never going to answer. The server serialises the
+   * writes (SQLite has one writer), so the parallelism is all on the network side, which is where
+   * the time actually goes.
    */
   async function upload(file: File) {
     setBusy("import")
     setResult("")
-    setProgress(null)
+    setFailures([])
+    setShowFailures(false)
+    cancelRef.current = false
     try {
-      const text = await file.text()
+      // Read as bytes first: File.text() always decodes as UTF-8, which silently turns a GBK
+      // export into replacement characters before the server ever sees it.
+      const text = await decodeFile(file)
       const outcome = await importOPML(text)
       const items = outcome.items ?? []
       if (items.length === 0) {
@@ -1079,29 +1117,45 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
 
       setProgress({ done: 0, total: items.length })
       let added = 0
-      const failed: string[] = []
-      for (const [index, item] of items.entries()) {
-        try {
-          await subscribe({
-            url: item.url,
-            title: item.title || undefined,
-            category: item.category || undefined,
-          })
-          added += 1
-        } catch {
-          failed.push(item.url)
+      let already = 0
+      const failed: { title: string; url: string; message: string }[] = []
+      let done = 0
+
+      const queue = [...items]
+      const workers = Array.from({ length: Math.min(IMPORT_CONCURRENCY, queue.length) }, async () => {
+        for (;;) {
+          if (cancelRef.current) return
+          const item = queue.shift()
+          if (!item) return
+          try {
+            const outcome = await subscribe({
+              url: item.url,
+              title: item.title || undefined,
+              category: item.category || undefined,
+            })
+            if (outcome.existing) already += 1
+            else added += 1
+          } catch (err) {
+            failed.push({ title: item.title || item.url, url: item.url, message: friendlyError(err) })
+          }
+          done += 1
+          setProgress({ done, total: items.length })
         }
-        setProgress({ done: index + 1, total: items.length })
-      }
+      })
+      await Promise.all(workers)
 
       const skipped = outcome.skipped.length
-      setResult(
-        `已导入 ${added} 个源` +
-          (failed.length ? `，${failed.length} 个抓取失败` : "") +
-          (skipped ? `，${skipped} 个条目被跳过` : ""),
-      )
+      const parts = [`已导入 ${added} 个源`]
+      if (already > 0) parts.push(`${already} 个已存在`)
+      if (failed.length > 0) parts.push(`${failed.length} 个抓取失败`)
+      if (skipped > 0) parts.push(`${skipped} 个条目被跳过`)
+      if (cancelRef.current) parts.push("（已取消）")
+      setResult(parts.join("，"))
+      setFailures(failed)
+      if (failed.length > 0) setShowFailures(true)
+
       if (added > 0) toast.notify(`已导入 ${added} 个订阅`)
-      if (failed.length > 0) toast.fail(`${failed.length} 个源无法抓取，已跳过`)
+      if (failed.length > 0) toast.fail(`${failed.length} 个源无法抓取，见下方清单`)
       onChanged()
     } catch (err) {
       toast.fail(friendlyError(err))
@@ -1133,22 +1187,77 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
               : result || "选择一个 .opml 或 .xml 文件"}
           </div>
         </div>
-        <label className="btn" style={{ cursor: busy ? "default" : "pointer" }}>
-          <IconUpload size={14} />
-          {busy === "import" ? "解析中…" : "选择文件"}
-          <input
-            type="file"
-            accept=".opml,.xml,text/xml,application/xml"
-            style={{ display: "none" }}
-            disabled={busy !== null}
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              if (file) void upload(file)
-              event.target.value = ""
-            }}
-          />
-        </label>
+        {progress ? (
+          <button className="btn btn-sm" onClick={cancel}>
+            取消
+          </button>
+        ) : (
+          <label className="btn" style={{ cursor: busy ? "default" : "pointer" }}>
+            <IconUpload size={14} />
+            {busy === "import" ? "解析中…" : "选择文件"}
+            <input
+              type="file"
+              accept=".opml,.xml,text/xml,application/xml"
+              style={{ display: "none" }}
+              disabled={busy !== null}
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                if (file) void upload(file)
+                event.target.value = ""
+              }}
+            />
+          </label>
+        )}
       </div>
+
+      {/* The list of what did not import. A count alone told the reader nothing they could act
+       * on: 52 failures with no names is indistinguishable from 52 different problems. */}
+      {failures.length > 0 && (
+        <div className="row-between" style={{ alignItems: "flex-start" }}>
+          <div className="row-main" style={{ flex: 1 }}>
+            <button
+              className="btn btn-sm"
+              onClick={() => setShowFailures((current) => !current)}
+              aria-expanded={showFailures}
+            >
+              {showFailures ? "收起失败清单" : `查看 ${failures.length} 个失败源`}
+            </button>
+            {showFailures && (
+              <ul className="import-failures">
+                {failures.map((item) => (
+                  <li key={item.url}>
+                    <span className="import-failure-title">{item.title}</span>
+                    <span className="hint">{item.message}</span>
+                    <code className="import-failure-url">{item.url}</code>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
+}
+
+/** How many subscribe calls the import runs at once. */
+const IMPORT_CONCURRENCY = 6
+
+/**
+ * Reads an OPML file as text, honouring its declared encoding.
+ *
+ * File.text() decodes as UTF-8 unconditionally. Chinese readers still export GBK, and that turns
+ * every title into replacement characters with no error to report — the import then succeeds and
+ * stores mojibake. Trying UTF-8 first and falling back keeps the common case exact and the legacy
+ * case readable.
+ */
+async function decodeFile(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer()
+  const utf8 = new TextDecoder("utf-8", { fatal: false }).decode(buffer)
+  if (!utf8.includes("\uFFFD")) return utf8
+  try {
+    return new TextDecoder("gb18030").decode(buffer)
+  } catch {
+    return utf8
+  }
 }

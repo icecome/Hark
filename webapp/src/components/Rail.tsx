@@ -4,6 +4,7 @@ import type { Category, Feed, ReadingList } from "../api"
 import { displayName, hostOf, initialOf } from "../lib/format"
 import type { Selection } from "../lib/selection"
 import { ALL_VIEWS, VIEWS } from "../lib/views"
+import { FeedAvatar } from "./FeedAvatar"
 import { ScrollArea } from "./ScrollArea"
 import {
   IconChevronRight,
@@ -12,6 +13,7 @@ import {
   IconLayers,
   IconLock,
   IconMic,
+  IconMore,
   IconPlus,
   IconRss,
   IconSearch,
@@ -20,6 +22,7 @@ import {
   IconStar,
   IconText,
   IconVideo,
+  IconWarning,
   IconX,
 } from "./icons"
 
@@ -45,8 +48,13 @@ interface RailProps {
   onAddFeed: () => void
   onOpenSettings: () => void
   onFeedMenu: (event: React.MouseEvent, feed: Feed) => void
-  onCategoryMenu: (event: React.MouseEvent, name: string) => void
+  onCategoryMenu: (event: React.MouseEvent, name: string, view: number) => void
   onListMenu: (event: React.MouseEvent, list: ReadingList) => void
+}
+
+/** The identity of a folder row: its label and the view it was filed under. */
+function categoryKey(name: string, view: number): string {
+  return `${name}\u0000${view}`
 }
 
 /** The icon for each view, matching the labels in lib/views.
@@ -149,23 +157,42 @@ export const Rail = memo(function Rail({
         orphans.push(feed)
         continue
       }
-      const bucket = byCategory.get(feed.category)
+      const key = categoryKey(feed.category, feed.view)
+      const bucket = byCategory.get(key)
       if (bucket) bucket.push(feed)
-      else byCategory.set(feed.category, [feed])
+      else byCategory.set(key, [feed])
     }
     return { grouped: byCategory, loose: orphans }
   }, [visibleFeeds])
 
   // A folder that holds nothing is still worth showing when the category list knows about it; the
   // union keeps both sources honest.
-  const folderNames = useMemo(() => {
-    const names = new Set(grouped.keys())
-    for (const category of categories) names.add(category.name)
-    return Array.from(names).sort((a, b) => a.localeCompare(b, "zh-CN"))
-  }, [grouped, categories])
+  //
+  // Rows are keyed by name *and* view. A category is a label on a subscription, so two folders can
+  // legitimately share a name under different view tabs; merging them by name put both sets of
+  // feeds in one row and hid the view each was filed under.
+  const folderRows = useMemo(() => {
+    const rows = new Map<string, { key: string; name: string; view: number }>()
+    for (const category of categories) {
+      rows.set(categoryKey(category.name, category.view), {
+        key: categoryKey(category.name, category.view),
+        name: category.name,
+        view: category.view,
+      })
+    }
+    for (const feed of visibleFeeds) {
+      if (!feed.category) continue
+      const key = categoryKey(feed.category, feed.view)
+      if (!rows.has(key)) rows.set(key, { key, name: feed.category, view: feed.view })
+    }
+    return Array.from(rows.values()).sort((a, b) => {
+      const byName = a.name.localeCompare(b.name, "zh-CN")
+      return byName !== 0 ? byName : a.view - b.view
+    })
+  }, [categories, visibleFeeds])
 
-  const unreadByCategory = (name: string) =>
-    (grouped.get(name) ?? []).reduce((sum, feed) => sum + feed.unread, 0)
+  const unreadByCategory = (key: string) =>
+    (grouped.get(key) ?? []).reduce((sum, feed) => sum + feed.unread, 0)
 
   return (
     <>
@@ -265,6 +292,7 @@ export const Rail = memo(function Rail({
                 active={selection.kind === "list" && selection.listId === list.id}
                 onClick={() => onSelect({ kind: "list", listId: list.id })}
                 onContextMenu={(event) => onListMenu(event, list)}
+                onMore={(event) => onListMenu(event, list)}
               />
             ))}
           </div>
@@ -278,33 +306,47 @@ export const Rail = memo(function Rail({
          * smaller than reconciling it. The add button that lived on it moves to the group's first
          * row as a hover affordance, which is where every other add action in this app lives. */}
         <div className="nav-group nav-group-feeds">
-          {folderNames.map((name) => {
-            const children = grouped.get(name) ?? []
-            const open = collapsed[name] !== true
-            const active = selection.kind === "category" && selection.name === name
+          {folderRows.map((folder) => {
+            const children = grouped.get(folder.key) ?? []
+            const open = collapsed[folder.key] !== true
+            const active =
+              selection.kind === "category" &&
+              selection.name === folder.name &&
+              selection.view === folder.view
             return (
-              <div key={name}>
+              <div key={folder.key}>
                 {/* Two controls, not one nested inside the other: the caret folds the folder and
                  * the label selects it, and a button cannot legally contain a button. */}
                 <div className="nav-row" aria-current={active ? "true" : undefined}>
                   <button
                     className="nav-caret-btn"
                     data-open={open ? "true" : "false"}
-                    onClick={() => setCollapsed((current) => ({ ...current, [name]: open }))}
-                    aria-label={open ? `折叠 ${name}` : `展开 ${name}`}
+                    onClick={() =>
+                      setCollapsed((current) => ({ ...current, [folder.key]: open }))
+                    }
+                    aria-label={open ? `折叠 ${folder.name}` : `展开 ${folder.name}`}
                   >
                     <IconChevronRight size={12} />
                   </button>
                   <button
                     className="nav-row-label"
-                    onClick={() => onSelect({ kind: "category", name })}
-                    onContextMenu={(event) => onCategoryMenu(event, name)}
-                    title={name}
+                    onClick={() =>
+                      onSelect({ kind: "category", name: folder.name, view: folder.view })
+                    }
+                    onContextMenu={(event) => onCategoryMenu(event, folder.name, folder.view)}
+                    title={folder.name}
                   >
-                    <span className="nav-text">{name}</span>
-                    {unreadByCategory(name) > 0 && (
-                      <span className="nav-count">{unreadByCategory(name)}</span>
+                    <span className="nav-text">{folder.name}</span>
+                    {unreadByCategory(folder.key) > 0 && (
+                      <span className="nav-count">{unreadByCategory(folder.key)}</span>
                     )}
+                  </button>
+                  <button
+                    className="row-more"
+                    aria-label={`${folder.name} 的更多操作`}
+                    onClick={(event) => onCategoryMenu(event, folder.name, folder.view)}
+                  >
+                    <IconMore size={14} />
                   </button>
                 </div>
                 {open && (
@@ -384,11 +426,13 @@ function FeedRows({
               label={row.feed.title}
               count={row.feed.unread}
               warn={Boolean(row.feed.error)}
+              warnTitle={row.feed.error}
               isPrivate={row.feed.isPrivate}
               isHidden={row.feed.hideFromTimeline}
               active={selection.kind === "feed" && selection.feedId === row.feed.id}
               onClick={() => onSelect({ kind: "feed", feedId: row.feed.id })}
               onContextMenu={(event) => onFeedMenu(event, row.feed)}
+              onMore={(event) => onFeedMenu(event, row.feed)}
             />
           )
         }
@@ -425,6 +469,7 @@ function FeedRows({
                   active={selection.kind === "feed" && selection.feedId === feed.id}
                   onClick={() => onSelect({ kind: "feed", feedId: feed.id })}
                   onContextMenu={(event) => onFeedMenu(event, feed)}
+                  onMore={(event) => onFeedMenu(event, feed)}
                 />
               ))}
           </div>
@@ -436,13 +481,13 @@ function FeedRows({
 
 /** A feed's own icon, with the title's initial as the fallback. */
 function FeedMark({ feed }: { feed: Feed }) {
-  if (feed.image) {
-    return <img className="feed-mark" src={feed.image} alt="" loading="lazy" />
-  }
   return (
-    <span className="feed-mark feed-mark-text" aria-hidden>
-      {initialOf(feed.title)}
-    </span>
+    <FeedAvatar
+      src={feed.image}
+      title={feed.title}
+      className="feed-mark"
+      textClassName="feed-mark-text"
+    />
   )
 }
 
@@ -452,47 +497,63 @@ function NavItem({
   count,
   active,
   warn,
+  warnTitle,
   isPrivate,
   isHidden,
   className,
   onClick,
   onContextMenu,
+  onMore,
 }: {
   icon: React.ReactNode
   label: string
   count?: number
   active: boolean
   warn?: boolean
+  /** Why the last fetch failed. Shown on hover so the row explains itself. */
+  warnTitle?: string
   isPrivate?: boolean
   isHidden?: boolean
   className?: string
   onClick: () => void
   onContextMenu?: (event: React.MouseEvent) => void
+  /** 触屏/键盘用户打开同一套菜单的入口（规范 §8.1）。 */
+  onMore?: (event: React.MouseEvent) => void
 }) {
   return (
-    <button
-      className={`nav-item${className ? ` ${className}` : ""}`}
-      aria-current={active ? "true" : undefined}
-      onClick={onClick}
-      onContextMenu={onContextMenu}
-      title={label}
-    >
-      <span className="nav-icon">{icon}</span>
-      <span className="nav-text">{label}</span>
-      {/* The two flags that change what a feed does elsewhere are marked here, at the row, because
-       * a menu that only says "取消私密" leaves the reader guessing which feeds are private. */}
-      {isPrivate && (
-        <span className="nav-flag" title="私密订阅">
-          <IconLock size={11} />
-        </span>
+    <div className="nav-row">
+      <button
+        className={`nav-item${className ? ` ${className}` : ""}`}
+        aria-current={active ? "true" : undefined}
+        onClick={onClick}
+        onContextMenu={onContextMenu}
+        // The reason wins over the label: a row with a warning dot is the one the reader is
+        // hovering to find out what is wrong, and "BlogFinder" does not answer that.
+        title={warn && warnTitle ? `${label}
+抓取失败：${warnTitle}` : label}
+      >
+        <span className="nav-icon">{icon}</span>
+        <span className="nav-text">{label}</span>
+        {/* The two flags that change what a feed does elsewhere are marked here, at the row, because
+         * a menu that only says "取消私密" leaves the reader guessing which feeds are private. */}
+        {isPrivate && (
+          <span className="nav-flag" title="私密订阅">
+            <IconLock size={11} />
+          </span>
+        )}
+        {isHidden && (
+          <span className="nav-flag" title="已从时间线隐藏">
+            <IconEyeOff size={11} />
+          </span>
+        )}
+        {warn && <span className="nav-warn" role="img" aria-label={warnTitle || "最近的抓取失败了"}><IconWarning size={14} /></span>}
+        {typeof count === "number" && count > 0 && <span className="nav-count">{count}</span>}
+      </button>
+      {onMore && (
+        <button className="row-more" aria-label={`${label} 的更多操作`} onClick={onMore}>
+          <IconMore size={14} />
+        </button>
       )}
-      {isHidden && (
-        <span className="nav-flag" title="已从时间线隐藏">
-          <IconEyeOff size={11} />
-        </span>
-      )}
-      {warn && <span className="nav-warn" title="最近的抓取失败了" />}
-      {typeof count === "number" && count > 0 && <span className="nav-count">{count}</span>}
-    </button>
+    </div>
   )
 }

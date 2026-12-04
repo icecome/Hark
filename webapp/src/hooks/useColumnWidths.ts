@@ -6,7 +6,7 @@ export interface ColumnWidths {
   list: number
 }
 
-export const COLUMN_DEFAULTS: ColumnWidths = { sidebar: 248, list: 420 }
+export const COLUMN_DEFAULTS: ColumnWidths = { sidebar: 264, list: 400 }
 
 /** Fixed bounds. A column narrower than its minimum stops being usable; wider stops leaving room
  * for the article. */
@@ -67,6 +67,9 @@ function load(): ColumnWidths {
 export function useColumnWidths() {
   const [widths, setWidths] = useState<ColumnWidths>(load)
   const containerRef = useRef<HTMLDivElement | null>(null)
+  // The chosen widths are the source of truth. Shrinking a window only changes what is painted;
+  // it must never overwrite these, or widening the window could never restore the columns.
+  const preferredRef = useRef<ColumnWidths>(widths)
   const liveRef = useRef<ColumnWidths>(widths)
 
   // A window that shrinks must not leave the article squeezed below its floor.
@@ -74,22 +77,25 @@ export function useColumnWidths() {
     function refit() {
       const container = containerRef.current
       if (!container) return
-      const next = fitColumns(liveRef.current, container.clientWidth)
+      const next = fitColumns(preferredRef.current, container.clientWidth)
       liveRef.current = next
       paint(container, next)
-      setWidths(next)
     }
     refit()
     window.addEventListener("resize", refit)
     return () => window.removeEventListener("resize", refit)
   }, [])
 
-  const commit = useCallback((next: ColumnWidths) => {
+  /** Commits an uncompressed intent; the visible widths are re-fitted from it. */
+  const commit = useCallback((intent: ColumnWidths) => {
+    preferredRef.current = intent
+    const container = containerRef.current
+    const next = container ? fitColumns(intent, container.clientWidth) : intent
     liveRef.current = next
-    paint(containerRef.current, next)
-    setWidths(next)
+    paint(container, next)
+    setWidths(intent)
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(intent))
     } catch {
       // Private mode can refuse writes; the width still holds for this session.
     }
@@ -110,16 +116,16 @@ export function useColumnWidths() {
 
       const containerWidth = container.getBoundingClientRect().width
       const startX = event.clientX
-      const start = liveRef.current
+      const start = preferredRef.current
+      let intent = start
 
       const onMove = (move: PointerEvent) => {
         const delta = move.clientX - startX
-        const next = fitColumns(
+        intent =
           column === "sidebar"
             ? { ...start, sidebar: start.sidebar + delta }
-            : { ...start, list: start.list + delta },
-          containerWidth,
-        )
+            : { ...start, list: start.list + delta }
+        const next = fitColumns(intent, containerWidth)
         liveRef.current = next
         paint(container, next)
       }
@@ -128,7 +134,7 @@ export function useColumnWidths() {
         window.removeEventListener("pointermove", onMove)
         window.removeEventListener("pointerup", onUp)
         document.body.classList.remove("is-resizing")
-        commit(liveRef.current)
+        commit(intent)
       }
 
       document.body.classList.add("is-resizing")
@@ -141,24 +147,12 @@ export function useColumnWidths() {
   /** Arrow keys nudge the divider; double-click puts both columns back to their defaults. */
   const nudge = useCallback(
     (column: keyof ColumnWidths, delta: number) => {
-      const container = containerRef.current
-      if (!container) return
-      commit(
-        fitColumns(
-          { ...liveRef.current, [column]: liveRef.current[column] + delta },
-          container.clientWidth,
-        ),
-      )
+      commit({ ...preferredRef.current, [column]: preferredRef.current[column] + delta })
     },
     [commit],
   )
 
-  const reset = useCallback(() => {
-    const container = containerRef.current
-    commit(
-      container ? fitColumns(COLUMN_DEFAULTS, container.clientWidth) : COLUMN_DEFAULTS,
-    )
-  }, [commit])
+  const reset = useCallback(() => commit(COLUMN_DEFAULTS), [commit])
 
   return { widths, containerRef, startDrag, nudge, reset }
 }

@@ -12,6 +12,7 @@ import {
   type ReadingList,
   type SessionUser,
   createList,
+  countUnread,
   deleteCategory,
   deleteList,
   fetchFullText,
@@ -25,6 +26,8 @@ import {
   listLists,
   markFeedRead,
   markRead,
+  markScopeRead,
+  refreshAllFeeds,
   refreshFeed,
   renameCategory,
   search,
@@ -137,6 +140,8 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
   const [unreadOnly, setUnreadOnly] = useState(false)
   /** The view tab for the aggregate timelines; -1 shows every view. */
   const [activeView, setActiveView] = useState(ALL_VIEWS)
+  /** Unread articles in the current scope, from the server. Not the count of the loaded page. */
+  const [scopeUnread, setScopeUnread] = useState(0)
 
   const [openId, setOpenId] = useState<string | null>(null)
   const [detail, setDetail] = useState<EntryDetail | null>(null)
@@ -233,10 +238,12 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
       case "feed":
         return { feedId: selection.feedId }
       case "category":
+        // A folder is identified by name and view together: the same label can exist under two
+        // view tabs, and matching on the name alone pulls both folders' feeds into one list.
         return {
           ...view,
           feedIds: feeds
-            .filter((feed) => feed.category === selection.name)
+            .filter((feed) => feed.category === selection.name && feed.view === selection.view)
             .map((feed) => feed.id)
             .sort(),
         }
@@ -266,6 +273,19 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
   const selectionRef = useRef(key)
   selectionRef.current = key
 
+  /** Re-reads the header count without touching the list. Used after a read-state change. */
+  const refreshScopeUnread = useCallback(async () => {
+    if (emptySelection) {
+      setScopeUnread(0)
+      return
+    }
+    try {
+      setScopeUnread(await countUnread({ ...baseQuery, unread: unreadOnly ? true : baseQuery.unread }))
+    } catch {
+      // A count is decoration next to the list; a failure here must not replace the list's error.
+    }
+  }, [baseQuery, emptySelection, unreadOnly])
+
   const loadPage = useCallback(
     async (before?: string) => {
       if (emptySelection) {
@@ -278,10 +298,11 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
       setLoadingEntries(true)
       if (!before) setListError("")
 
+      const scoped = { ...baseQuery, unread: unreadOnly ? true : baseQuery.unread }
+
       try {
         const page = await listEntries({
-          ...baseQuery,
-          unread: unreadOnly ? true : baseQuery.unread,
+          ...scoped,
           limit: PAGE_SIZE,
           before,
         })
@@ -298,6 +319,16 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         setListError(friendlyError(err))
       } finally {
         setLoadingEntries(false)
+      }
+
+      // The header's unread count is a property of the whole scope, not of this page. It is
+      // fetched alongside the page so the two can never be showing different filters.
+      try {
+        const unread = await countUnread(scoped)
+        if (selectionRef.current !== key) return
+        setScopeUnread(unread)
+      } catch {
+        // A count is decoration next to the list; a failure here must not replace the list's error.
       }
     },
     [baseQuery, emptySelection, key, unreadOnly],
@@ -465,11 +496,12 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
       setEntries(patch)
       setSearchResults((current) => (current ? patch(current) : null))
       void refreshSidebar()
+      void refreshScopeUnread()
       toast.notify(`已标记 ${unread.length} 篇为已读`)
     } catch (err) {
       toast.fail(friendlyError(err))
     }
-  }, [shown, refreshSidebar, toast])
+  }, [refreshScopeUnread, refreshSidebar, shown, toast])
 
   // A feed selection has a cheaper path: the server expands the feed-wide mark itself.
   const markAllRead = useCallback(async () => {
@@ -481,14 +513,34 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         setEntries(patch)
         setSearchResults((current) => (current ? patch(current) : null))
         void refreshSidebar()
+        void refreshScopeUnread()
         toast.notify("该订阅已全部标为已读")
       } catch (err) {
         toast.fail(friendlyError(err))
       }
       return
     }
+    // A folder, a saved list or a whole timeline is more than one page. Marking only what is
+    // loaded reads as a broken button: the count drops by thirty out of nine hundred.
+    if (!searchResults && (selection.kind === "category" || selection.kind === "list" || selection.kind === "all" || selection.kind === "unread")) {
+      try {
+        const updated = await markScopeRead(baseQuery, true)
+        if (updated === 0) {
+          toast.notify("当前列表没有未读文章")
+          return
+        }
+        const patch = (list: Entry[]) => list.map((entry) => ({ ...entry, read: true }))
+        setEntries(patch)
+        void refreshSidebar()
+        void refreshScopeUnread()
+        toast.notify(`已标记 ${updated} 篇为已读`)
+      } catch (err) {
+        toast.fail(friendlyError(err))
+      }
+      return
+    }
     await markVisibleRead()
-  }, [markVisibleRead, refreshSidebar, selection, toast])
+  }, [baseQuery, markVisibleRead, refreshScopeUnread, refreshSidebar, searchResults, selection, toast])
 
   // ---------------------------------------------------------------- context menus
 
@@ -658,7 +710,11 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
             placeholder: "例如：设计、技术、稍后读",
             confirmLabel: "创建",
             onSubmit: async (value) => {
-              if (categoryNames.includes(value)) return "这个分类已经存在"
+              // A folder is name plus view, so a label that exists under another view tab is a
+              // different folder and does not block this one.
+              if (categories.some((item) => item.name === value && item.view === feed.view)) {
+                return "这个分类已经存在"
+              }
               await updateSubscription({ feedId: feed.id, category: value })
               toast.notify(`已归档到「${value}」`)
               void refreshSidebar()
@@ -666,7 +722,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
           }),
       },
     ],
-    [categoryNames, changeFeed, refreshSidebar, toast],
+    [categories, categoryNames, changeFeed, refreshSidebar, toast],
   )
 
   /** The submenu that moves a feed between the view tabs. */
@@ -863,8 +919,8 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
   )
 
   const categoryMenu = useCallback(
-    (name: string): MenuEntry[] => {
-      const members = feeds.filter((feed) => feed.category === name)
+    (name: string, view: number): MenuEntry[] => {
+      const members = feeds.filter((feed) => feed.category === name && feed.view === view)
       return [
         {
           kind: "item",
@@ -899,7 +955,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
               confirmLabel: "保存",
               onSubmit: async (value) => {
                 if (value === name) return
-                await renameCategory(name, value)
+                await renameCategory(name, value, view)
                 toast.notify("分类已重命名")
                 void refreshSidebar()
               },
@@ -917,7 +973,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
               confirmLabel: "取消分组",
               danger: true,
               onSubmit: async () => {
-                await deleteCategory(name)
+                await deleteCategory(name, view)
                 toast.notify("分类已删除")
                 void refreshSidebar()
               },
@@ -1003,12 +1059,9 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
       {
         kind: "item",
         id: "refresh",
-        label: "刷新列表",
+        label: "抓取所有订阅源",
         icon: <IconRefresh size={16} />,
-        onSelect: () => {
-          void refreshSidebar()
-          void loadPage()
-        },
+        onSelect: () => void refreshList(),
       },
       {
         kind: "item",
@@ -1049,10 +1102,12 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
     }
   }, [feeds, lists, searchResults, selection])
 
+  // The header count describes the whole scope, not the loaded page: a timeline with 900 unread
+  // used to print "30 未读" and looked like a cache that never refreshed.
   const subtitle = searchResults
     ? `${searchResults.length} 条`
     : entries.length > 0
-      ? `${shown.filter((entry) => !entry.read).length} 未读`
+      ? `${scopeUnread} 未读`
       : ""
 
   const openEntryItem = detail?.entry ?? shown.find((entry) => entry.id === openId) ?? null
@@ -1082,11 +1137,31 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
   const openRow = useCallback((entry: Entry) => void openEntry(entry), [openEntry])
   const markAll = useCallback(() => void markAllRead(), [markAllRead])
   const loadMore = useCallback(() => void loadPage(cursor), [cursor, loadPage])
-  // Refresh pulls the sidebar counts and the first page again, which is what the button promises.
-  const refreshList = useCallback(() => {
-    void refreshSidebar()
-    void loadPage()
-  }, [loadPage, refreshSidebar])
+  /**
+   * The list header's refresh button.
+   *
+   * It used to reload the sidebar counts and the first page, which is not what a refresh button in
+   * a feed reader means: the reader presses it to check for new articles. It now asks the server to
+   * poll every subscription, waits a moment for the first fetches to land, then re-reads the list.
+   * A feed whose fetch fails keeps its old rows and shows its error in the sidebar.
+   */
+  const refreshList = useCallback(async () => {
+    try {
+      const outcome = await refreshAllFeeds()
+      if (outcome.total === 0) {
+        toast.notify("还没有订阅源")
+        return
+      }
+      toast.notify(`正在抓取 ${outcome.queued} 个订阅…`)
+      // The fetches run in the background; give the fast ones a head start before re-reading, so
+      // the list usually already has the new rows when it repaints.
+      await new Promise((resolve) => window.setTimeout(resolve, 2500))
+      await Promise.all([refreshSidebar(), loadPage()])
+      toast.notify("已刷新")
+    } catch (err) {
+      toast.fail(friendlyError(err))
+    }
+  }, [loadPage, refreshSidebar, toast])
   const starOpen = useCallback(() => {
     if (openEntryItem) void toggleStar(openEntryItem)
   }, [openEntryItem, toggleStar])
@@ -1131,7 +1206,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
           onAddFeed={openAddFeed}
           onOpenSettings={openSettings}
           onFeedMenu={(event, feed) => contextMenu.open(event, feedMenu(feed))}
-          onCategoryMenu={(event, name) => contextMenu.open(event, categoryMenu(name))}
+          onCategoryMenu={(event, name, view) => contextMenu.open(event, categoryMenu(name, view))}
           onListMenu={(event, list) => contextMenu.open(event, listMenu(list))}
         />
       </aside>
@@ -1196,7 +1271,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
           section={normalizeSection(settingsSection)}
           user={user}
           feeds={feeds}
-          categories={categoryNames}
+          categories={categories}
           lists={lists}
           appearance={appearance}
           preferences={preferences}

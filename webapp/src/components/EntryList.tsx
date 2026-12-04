@@ -2,8 +2,9 @@ import { memo } from "react"
 
 import type { Entry } from "../api"
 import { plainText, relativeTime } from "../lib/format"
+import { FeedAvatar } from "./FeedAvatar"
 import { ScrollArea } from "./ScrollArea"
-import { IconCheck, IconCircle, IconDot, IconMenu, IconRefresh, IconRss } from "./icons"
+import { IconCheck, IconCircle, IconDot, IconMenu, IconMore, IconRefresh, IconRss } from "./icons"
 
 interface EntryListProps {
   title: string
@@ -65,8 +66,8 @@ export const EntryList = memo(function EntryList({
           <button
             className="icon-btn"
             onClick={onRefresh}
-            title="刷新列表"
-            aria-label="刷新列表"
+            title="抓取所有订阅源，然后刷新列表"
+            aria-label="抓取所有订阅源，然后刷新列表"
             disabled={loading}
           >
             <IconRefresh size={16} />
@@ -120,6 +121,7 @@ export const EntryList = memo(function EntryList({
             active={entry.id === openId}
             onOpen={onOpen}
             onContextMenu={onEntryMenu}
+            onMore={onEntryMenu}
           />
         ))}
 
@@ -151,11 +153,13 @@ const EntryRow = memo(function EntryRow({
   active,
   onOpen,
   onContextMenu,
+  onMore,
 }: {
   entry: Entry
   active: boolean
   onOpen: (entry: Entry) => void
   onContextMenu: (event: React.MouseEvent, entry: Entry) => void
+  onMore?: (event: React.MouseEvent, entry: Entry) => void
 }) {
   const summary = plainText(entry.summary)
 
@@ -177,13 +181,12 @@ const EntryRow = memo(function EntryRow({
       >
         <span className="entry-dot" aria-hidden />
 
-        {entry.feedImage ? (
-          <img className="entry-mark" src={entry.feedImage} alt="" loading="lazy" />
-        ) : (
-          <span className="entry-mark entry-mark-text" aria-hidden>
-            {Array.from(entry.feedTitle)[0] ?? "?"}
-          </span>
-        )}
+        <FeedAvatar
+          src={entry.feedImage}
+          title={entry.feedTitle}
+          className="entry-mark"
+          textClassName="entry-mark-text"
+        />
 
         <span className="entry-main">
           <span className="entry-meta">
@@ -196,11 +199,17 @@ const EntryRow = memo(function EntryRow({
         </span>
 
         {/* Only articles that actually carry a picture get the box; an empty slot would read as a
-         * broken image on every text-only row. */}
+         * broken image on every text-only row. The referrer policy matches the reader's: a CDN that
+         * refuses a request with no Referer would blank every thumbnail too. */}
         {entry.image && (
-          <img className="entry-thumb" src={entry.image} alt="" loading="lazy" referrerPolicy="no-referrer" />
+          <img className="entry-thumb" src={entry.image} alt="" loading="lazy" referrerPolicy="origin" />
         )}
       </button>
+      {onMore && (
+        <button className="row-more" aria-label="文章更多操作" onClick={(event) => onMore(event, entry)}>
+          <IconMore size={14} />
+        </button>
+      )}
     </div>
   )
 })

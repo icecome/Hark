@@ -65,6 +65,7 @@ import {
   MSForum,
   MSImage,
   MSInfo,
+  MSWarning,
   MSInbox,
   MSKeyboard,
   MSLayers,
@@ -164,6 +165,7 @@ export const IconLogout = (p: IconProps) => <MSLogout size={p.size ?? 16} classN
 export const IconRss = (p: IconProps) => <MSRss size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconUser = (p: IconProps) => <MSPerson size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconInfo = (p: IconProps) => <MSInfo size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
+export const IconWarning = (p: IconProps) => <MSWarning size={p.size ?? 14} className={p.className} outlined={p.outlined} />;
 export const IconKeyboard = (p: IconProps) => <MSKeyboard size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconImage = (p: IconProps) => <MSImage size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconVideo = (p: IconProps) => (

@@ -101,6 +101,7 @@ const GLYPHS = [
   { name: "MSPlaylistAdd", stem: "playlist_add", solid: false },
   { name: "MSMoveFile", stem: "drive_file_move", solid: true },
   { name: "MSMore", stem: "more_horiz", solid: false },
+  { name: "MSWarning", stem: "warning", solid: true },
 ]
 
 /** Exports that are a bare silhouette pair, chosen by the caller rather than by a state flag. */

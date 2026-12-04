@@ -35,12 +35,14 @@ export function AddFeedSheet({ categories, onClose, onAdded }: AddFeedSheetProps
     setError("")
     setBusy(true)
     try {
-      await subscribe({
+      const outcome = await subscribe({
         url: trimmed,
         title: title.trim() || undefined,
         category: category.trim() || undefined,
       })
-      toast.notify("已订阅")
+      // Re-adding a feed already followed is harmless and the server answers 200, but saying
+      // "已订阅" would be a lie about what just happened.
+      toast.notify(outcome.existing ? "这个源已经在订阅列表里" : "已订阅")
       onAdded()
       onClose()
     } catch (err) {

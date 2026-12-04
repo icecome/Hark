@@ -46,7 +46,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div className="toast-stack" aria-live="polite">
         {items.map((item) => (
-          <div key={item.id} className="toast" data-kind={item.kind}>
+          <div
+            key={item.id}
+            className="toast"
+            data-kind={item.kind}
+            role={item.kind === "error" ? "alert" : undefined}
+          >
             {item.kind === "error" ? <IconX size={14} /> : <IconCheck size={14} />}
             <span>{item.text}</span>
           </div>
