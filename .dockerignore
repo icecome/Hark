@@ -1,0 +1,48 @@
+# Build context for `docker build .`
+#
+# Without this file `COPY webapp/ ./` in the frontend stage copies the host's node_modules over the
+# ones `npm ci` just installed — win32 binaries inside a linux build — and `COPY . .` in the server
+# stage copies data/*.db, which holds accounts and session tokens, into an image layer.
+
+# version control and editor noise
+.git/
+.gitignore
+.github/
+.idea/
+.vscode/
+*.swp
+
+# host dependencies and build output
+node_modules/
+webapp/node_modules/
+webapp/dist/
+webapp/tsconfig.tsbuildinfo
+dist/
+
+# runtime state and credentials
+data/
+.demo/
+.testdata/
+.iconwork/
+*.db
+*.db-wal
+*.db-shm
+*.token
+
+# external checkouts and runtimes
+repo/
+electron-runtime/
+
+# local scratch and documentation
+.scratch/
+_probe/
+_history/
+.screenshots/
+.workbuddy/
+_bak-*/
+docs/
+*.md
+!README.md
+
+# test and tooling leftovers
+*.log
