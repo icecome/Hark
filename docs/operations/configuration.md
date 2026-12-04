@@ -24,6 +24,8 @@ riven 的全部配置来自环境变量。本文列出每个变量的默认值�
 | `RIVEN_FETCH_INTERVAL_MINUTES` | `120` | 整数，最小 1 | 订阅源默认抓取间隔（分钟） |
 | `RIVEN_FETCH_TIMEOUT_SECONDS` | `15` | 整数 | 单次抓取超时（秒） |
 | `RIVEN_FETCH_CONCURRENCY` | `8` | 整数，取值 1 至 64 | 抓取并发 worker 数 |
+| `RIVEN_ICON_FETCH_ENABLED` | `true` | 布尔 | 是否为没有声明图标的订阅探测站点图标 |
+| `RIVEN_ICON_RETRY_DAYS` | `30` | 整数，最小 1 | 站点明确没有图标后，多少天内不再重试 |
 | `RIVEN_RSSHUB` | `https://rsshub.app` | URL | `rsshub://` 路由前缀展开使用的实例 |
 | `RIVEN_TRUSTED_PROXIES` | 空 | 逗号分隔 | 可信反向代理地址，用于取回真实客户端 IP |
 | `RIVEN_SECURE_COOKIES` | `false` | 布尔 | 会话 cookie 是否加 Secure 标记 |
@@ -118,12 +120,30 @@ riven 的全部配置来自环境变量。本文列出每个变量的默认值�
 | 约束 | 小于 1 或大于 64 时启动失败，报错 `RIVEN_FETCH_CONCURRENCY must be 1..64, got N` |
 | 影响 | 同时抓取的源数量；过高会给小内存机器带来压力，也更容易触发目标站限流 |
 
+### RIVEN_ICON_FETCH_ENABLED
+
+| 项目 | 说明 |
+| --- | --- |
+| 默认 | `true` |
+| 影响 | 关闭后完全不探测图标，侧边栏与列表继续用标题首字符兜底，不产生任何额外出站请求 |
+| 何时关闭 | 出站请求受限的环境，或不想让实例向每个订阅站点发请求 |
+
+### RIVEN_ICON_RETRY_DAYS
+
+| 项目 | 说明 |
+| --- | --- |
+| 默认 | 30 |
+| 约束 | 小于 1 时启动失败，报错 `RIVEN_ICON_RETRY_DAYS must be at least 1, got N` |
+| 含义 | 探测结论为「站点没有图标」后，隔多少天才再问一次 |
+| 与失败的区别 | 网络失败或站点 5xx 走抓取退避重试，不受这个值约束；连续失败 5 次后同样转为「没有图标」 |
+
 ### RIVEN_RSSHUB
 
 | 项目 | 说明 |
 | --- | --- |
 | 默认 | `https://rsshub.app` |
 | 作用 | 把 `rsshub://路由` 形式的订阅展开为该实例上的完整 URL |
+| 反向 | 订阅时命中该实例域名的 `https://` 地址会改写为 `rsshub://路由` 再入库，因此换实例只需改这个变量，不必逐条改订阅 |
 | 建议 | 公共实例有速率限制，自建后指向自己的实例 |
 
 ## 5. 网络与安全

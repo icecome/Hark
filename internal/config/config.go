@@ -53,6 +53,14 @@ type Config struct {
 	// FetchConcurrency is the worker pool size.
 	FetchConcurrency int
 
+	// IconFetchEnabled turns icon probing off entirely. Useful where outbound requests are
+	// restricted: the reader keeps the first-letter fallback and nothing is fetched.
+	IconFetchEnabled bool
+
+	// IconRetryDays is how long a site that answered "no icon" is left alone before being asked
+	// again. Zero is treated as the default.
+	IconRetryDays int
+
 	// RSSHubInstance expands rsshub:// prefixed subscriptions.
 	RSSHubInstance string
 
@@ -78,6 +86,7 @@ const (
 	defaultFetchInterval   = 2 * time.Hour
 	defaultFetchTimeout    = 15 * time.Second
 	defaultConcurrency     = 8
+	defaultIconRetryDays   = 30
 	defaultRSSHub          = "https://rsshub.app"
 )
 
@@ -95,6 +104,8 @@ func Load() (*Config, error) {
 		FetchInterval:    time.Duration(envInt("RIVEN_FETCH_INTERVAL_MINUTES", int(defaultFetchInterval.Minutes()))) * time.Minute,
 		FetchTimeout:     time.Duration(envInt("RIVEN_FETCH_TIMEOUT_SECONDS", int(defaultFetchTimeout.Seconds()))) * time.Second,
 		FetchConcurrency: envInt("RIVEN_FETCH_CONCURRENCY", defaultConcurrency),
+		IconFetchEnabled: envBool("RIVEN_ICON_FETCH_ENABLED", true),
+		IconRetryDays:    envInt("RIVEN_ICON_RETRY_DAYS", defaultIconRetryDays),
 		RSSHubInstance:   strings.TrimRight(env("RIVEN_RSSHUB", defaultRSSHub), "/"),
 		TrustedProxies:   envList("RIVEN_TRUSTED_PROXIES"),
 		SecureCookies:    envBool("RIVEN_SECURE_COOKIES", false),
@@ -112,6 +123,9 @@ func Load() (*Config, error) {
 	}
 	if cfg.FetchConcurrency < 1 || cfg.FetchConcurrency > 64 {
 		return nil, fmt.Errorf("RIVEN_FETCH_CONCURRENCY must be 1..64, got %d", cfg.FetchConcurrency)
+	}
+	if cfg.IconRetryDays < 1 {
+		return nil, fmt.Errorf("RIVEN_ICON_RETRY_DAYS must be at least 1, got %d", cfg.IconRetryDays)
 	}
 
 	// Resolve to absolute paths once so every log line and error names the same file.

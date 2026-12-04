@@ -44,6 +44,7 @@ main()
 | `internal/feed/` | RSS / Atom / JSON Feed 解析 | 标准库 `encoding/xml`、`encoding/json` | 数据库访问 |
 | `internal/feedtext/` | HTML 转纯文本，供列表摘要使用 | 标准库 | 网络访问 |
 | `internal/readability/` | 全文提取 | go-readability | 数据库访问 |
+| `internal/icon/` | 从站点 HTML 解析图标地址 | `golang.org/x/net/html` | 数据库访问、调度 |
 | `internal/snowflake/` | 时间有序 ID 生成 | 标准库 | 业务判断 |
 
 ## 3. 依赖方向
@@ -54,6 +55,7 @@ cmd/riven
    ├─► handlers ──► middleware ──► auth ──► store ──► models ──► database
    │      │                        │
    │      ├─► fetch ──► feed       │
+   │      │       └──► icon        │
    │      ├─► readability          │
    │      └─► snowflake            │
    └───────────────────────────────┘

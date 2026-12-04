@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/riven/riven/internal/feed"
 	"github.com/riven/riven/internal/feedtext"
+	"github.com/riven/riven/internal/icon"
 	"github.com/riven/riven/internal/models"
 )
 
@@ -40,6 +42,18 @@ type Service struct {
 	fetcher *Fetcher
 	// interval is the default schedule for a feed that has no override.
 	interval time.Duration
+
+	// Icon probing. A nil resolver disables it, which is what every test that does not care about
+	// icons gets, and what RIVEN_ICON_FETCH_ENABLED=false produces at run time.
+	icons      *icon.Resolver
+	iconRSSHub string
+	iconRetry  time.Duration
+
+	// iconQueue carries feed ids whose icon should be probed off the request path. A subscribe
+	// must not wait on a second network round trip, but the row still deserves a probe before the
+	// next poll interval comes round.
+	iconQueue chan string
+	iconOnce  sync.Once
 }
 
 // NewService wires the fetch service.
@@ -47,31 +61,100 @@ func NewService(db *gorm.DB, fetcher *Fetcher, interval time.Duration) *Service 
 	return &Service{db: db, fetcher: fetcher, interval: interval}
 }
 
+// IconOptions configures icon probing.
+//
+// Passed separately from NewService so the many call sites that do not exercise icons stay
+// unchanged, and so a nil Resolver is an explicit "off" rather than a missing argument.
+type IconOptions struct {
+	// Resolver does the lookup. Nil disables probing.
+	Resolver *icon.Resolver
+	// RSSHub is the configured instance. A site URL on it is an instance address rather than the
+	// publisher's site, so probing it would store the instance's own icon.
+	RSSHub string
+	// Retry is how long a "missing" verdict is trusted before the site is asked again.
+	Retry time.Duration
+}
+
+// SetIcons turns on icon probing and starts its queue.
+func (s *Service) SetIcons(opts IconOptions) {
+	s.icons = opts.Resolver
+	s.iconRSSHub = strings.TrimRight(opts.RSSHub, "/")
+	s.iconRetry = opts.Retry
+	if s.iconRetry <= 0 {
+		s.iconRetry = 30 * 24 * time.Hour
+	}
+	if s.icons == nil {
+		return
+	}
+	s.iconOnce.Do(func() {
+		// Buffered so a burst of subscribes never blocks; a dropped id is picked up by the next
+		// poll or the startup backfill, so losing one is not a correctness problem.
+		s.iconQueue = make(chan string, 256)
+		go s.drainIconQueue()
+	})
+}
+
+// queueIconProbe asks for a background probe of one feed, dropping the request when the queue is
+// full. Used on the request path, where blocking is not acceptable.
+func (s *Service) queueIconProbe(feedID string) {
+	if s.iconQueue == nil {
+		return
+	}
+	select {
+	case s.iconQueue <- feedID:
+	default:
+		// The queue is full. The row will be picked up by the poll or the backfill instead.
+	}
+}
+
+// drainIconQueue probes queued feeds one at a time.
+//
+// One at a time on purpose: this runs alongside the poll workers, and a subscribe storm (an OPML
+// import) must not add a burst of site requests on top of the ones the import is already making.
+func (s *Service) drainIconQueue() {
+	for feedID := range s.iconQueue {
+		ctx, cancel := context.WithTimeout(context.Background(), iconProbeTimeout)
+		var row models.Feed
+		if err := s.db.First(&row, "id = ?", feedID).Error; err == nil {
+			s.probeIconIfDue(ctx, &row, time.Now().UTC())
+		}
+		cancel()
+	}
+}
+
+// iconProbeTimeout bounds one queued probe. Shorter than a feed poll: an icon is decoration, and
+// a site that will not answer in this window can be tried again on the next poll.
+const iconProbeTimeout = 10 * time.Second
+
 // ErrAlreadySubscribed reports a duplicate subscribe.
 var ErrAlreadySubscribed = errors.New("already subscribed")
 
 // ErrFeedUnavailable wraps a problem reaching or parsing the feed.
 var ErrFeedUnavailable = errors.New("the feed could not be loaded")
 
+// StoreURL is the form a subscription is saved under, so callers that need to compare against the
+// feeds table (the OPML importer does) use the same spelling the subscribe path writes.
+func (s *Service) StoreURL(raw string) string {
+	return s.fetcher.StoreURL(raw)
+}
+
 // Subscribe resolves a URL, creates the feed when it is new, and returns the row.
 //
 // A feed that already exists by URL is reused rather than re-fetched: several users following the
 // same site share one row (and one poll), which is what keeps the scheduler cheap.
 func (s *Service) Subscribe(ctx context.Context, rawURL string) (*models.Feed, error) {
-	canonical, err := s.fetcher.ResolveURL(rawURL)
-	if err != nil {
+	// Validate first: a rejected scheme should fail here, not after a row has been shaped.
+	if _, err := s.fetcher.ResolveURL(rawURL); err != nil {
 		return nil, fmt.Errorf("%w: %s", ErrFeedUnavailable, err)
 	}
 
 	// RSSHub subscriptions are stored with their marker scheme so the instance can be changed
-	// later without every subscription pointing at a stale host.
-	storeURL := canonical
-	if strings.HasPrefix(strings.TrimSpace(rawURL), "rsshub://") {
-		storeURL = "rsshub://" + strings.TrimLeft(strings.TrimPrefix(strings.TrimSpace(rawURL), "rsshub://"), "/")
-	}
+	// later without every subscription pointing at a stale host. A plain https URL on the
+	// configured instance is normalised too — imported OPML almost always hardcodes one host.
+	storeURL := s.fetcher.StoreURL(rawURL)
 
 	var existing models.Feed
-	err = s.db.Where("url = ?", storeURL).First(&existing).Error
+	err := s.db.Where("url = ?", storeURL).First(&existing).Error
 	if err == nil {
 		return &existing, nil
 	}
@@ -125,6 +208,12 @@ func (s *Service) Subscribe(ctx context.Context, rawURL string) (*models.Feed, e
 	if err := s.storeEntries(row.ID, result.Feed.Items, now); err != nil {
 		return nil, err
 	}
+
+	// Subscribing already paid for one request, so this is the cheapest moment to look for an
+	// icon — but the reader is waiting on this call, and a probe adds up to the fetch timeout.
+	// Queue it instead: the subscribe response is not worth a second network round trip.
+	s.queueIconProbe(row.ID)
+
 	return row, nil
 }
 
@@ -152,6 +241,9 @@ func (s *Service) Poll(ctx context.Context, feedRow *models.Feed) (added int, er
 			"fail_count":      0,
 			"next_retry_at":   nil,
 		})
+		// The feed did not change, but its icon may still be missing. A 304 is the periodic
+		// opportunity to retry that; the due check keeps it from costing a request every time.
+		s.probeIconAfterPoll(ctx, feedRow, "", now)
 		return 0, nil
 	}
 
@@ -194,7 +286,33 @@ func (s *Service) Poll(ctx context.Context, feedRow *models.Feed) (added int, er
 		return 0, err
 	}
 
+	// The feed parsed, so this is the moment its site URL is known to be current. Probing here
+	// costs one extra request on the same worker and only while the feed still has no icon.
+	s.probeIconAfterPoll(ctx, feedRow, result.Feed.Image, now)
+
 	return int(inserted), nil
+}
+
+// probeIconAfterPoll runs the probe with the row as it now stands.
+//
+// The row passed in was read before the write, so its Image is stale: a feed that just started
+// declaring an icon must not be probed at all.
+func (s *Service) probeIconAfterPoll(ctx context.Context, feedRow *models.Feed, declaredImage string, now time.Time) {
+	if s.icons == nil {
+		return
+	}
+	row := *feedRow
+	if declaredImage != "" {
+		row.Image = declaredImage
+	}
+	if row.SiteURL == "" {
+		// A feed that omits <link> still has a host; Poll's write may have filled site_url in.
+		var fresh models.Feed
+		if err := s.db.First(&fresh, "id = ?", feedRow.ID).Error; err == nil {
+			row = fresh
+		}
+	}
+	s.probeIconIfDue(ctx, &row, now)
 }
 
 // storeEntries writes a batch outside an explicit transaction.
@@ -325,6 +443,10 @@ func (s *Scheduler) Start() {
 			return
 		case <-timer.C:
 		}
+		// A database restored from a backup, or upgraded from a version that had no icon probing,
+		// has rows that were never looked at. Clear that backlog before the normal schedule
+		// starts, so the sidebar fills in without the reader doing anything.
+		s.backfillIcons()
 		s.tick()
 		// A short tick that only looks for due feeds keeps memory flat; the poll interval itself
 		// is per feed, stored on the row.
@@ -347,6 +469,69 @@ func (s *Scheduler) Stop() {
 	s.once.Do(func() { close(s.stop) })
 }
 
+// backfillIcons probes feeds that have never been looked at.
+//
+// Runs once, before the first poll: a database restored from a backup, or upgraded from a version
+// that had no icon probing, has rows that were never looked at, and the sidebar should fill in
+// without the reader doing anything.
+//
+// Probed in place rather than queued, so each batch settles its rows and re-querying terminates.
+// Bounded by the poll worker count and each probe has its own deadline, so thousands of feeds
+// drain without thousands of simultaneous requests. The attempted set makes one pass per feed the
+// guarantee, independent of whether the verdict write succeeded.
+func (s *Scheduler) backfillIcons() {
+	if s.service.icons == nil {
+		return
+	}
+
+	attempted := map[string]bool{}
+	total := 0
+	for {
+		feeds, err := s.service.IconBacklog(s.workers * 2)
+		if err != nil {
+			log.Printf("scheduler: could not list feeds for icon backfill: %v", err)
+			return
+		}
+		pending := feeds[:0]
+		for _, f := range feeds {
+			if !attempted[f.ID] {
+				pending = append(pending, f)
+			}
+		}
+		feeds = pending
+		if len(feeds) == 0 {
+			break
+		}
+		for _, f := range feeds {
+			attempted[f.ID] = true
+		}
+
+		jobs := make(chan models.Feed)
+		var wg sync.WaitGroup
+		for i := 0; i < s.workers; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for row := range jobs {
+					ctx, cancel := context.WithTimeout(context.Background(), iconProbeTimeout)
+					s.service.probeIconIfDue(ctx, &row, time.Now().UTC())
+					cancel()
+				}
+			}()
+		}
+		for _, f := range feeds {
+			jobs <- f
+			total++
+		}
+		close(jobs)
+		wg.Wait()
+	}
+
+	if total > 0 {
+		log.Printf("scheduler: icon backfill probed %d feeds", total)
+	}
+}
+
 // tick polls every due feed, worker-pool style.
 func (s *Scheduler) tick() {
 	feeds, err := s.service.DueFeeds(s.workers * 8)
@@ -358,55 +543,286 @@ func (s *Scheduler) tick() {
 		return
 	}
 
+	now := time.Now().UTC()
+	s.mu.Lock()
+	due := make([]models.Feed, 0, len(feeds))
+	for _, f := range feeds {
+		if s.inFlight[f.ID] {
+			continue
+		}
+		// The row carries its own interval; default feeds are handled by DueFeeds falling back to
+		// the global interval when the column is zero.
+		if f.LastFetchedAt != nil && now.Before(f.LastFetchedAt.Add(s.interval)) {
+			continue
+		}
+		s.inFlight[f.ID] = true
+		due = append(due, f)
+	}
+	s.mu.Unlock()
+
+	if len(due) == 0 {
+		return
+	}
+	s.runPool(due)
+}
+
+// RefreshNow polls the given feeds regardless of when they are next due.
+//
+// A reader who presses "refresh" expects the feeds to be fetched, not to be told they are not due
+// yet. It shares the worker pool and the in-flight set with tick, so a manual refresh and a
+// scheduled one can never poll the same feed at the same time.
+//
+// The work is queued and this returns immediately: an account with 200 feeds takes minutes, and no
+// HTTP handler should hold a request open for that.
+func (s *Scheduler) RefreshNow(feeds []models.Feed) int {
+	if len(feeds) == 0 {
+		return 0
+	}
+
+	s.mu.Lock()
+	pending := make([]models.Feed, 0, len(feeds))
+	for _, f := range feeds {
+		if s.inFlight[f.ID] {
+			continue
+		}
+		s.inFlight[f.ID] = true
+		pending = append(pending, f)
+	}
+	s.mu.Unlock()
+
+	if len(pending) == 0 {
+		return 0
+	}
+	go s.runPool(pending)
+	return len(pending)
+}
+
+// runPool polls every feed in the slice across the configured worker count and waits for them.
+func (s *Scheduler) runPool(feeds []models.Feed) {
 	jobs := make(chan models.Feed)
 	var wg sync.WaitGroup
 	for i := 0; i < s.workers; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for f := range jobs {
-				func(row models.Feed) {
-					defer func() {
-						s.mu.Lock()
-						delete(s.inFlight, row.ID)
-						s.mu.Unlock()
-					}()
-					// One slow host must not delay the rest, so each poll gets its own deadline.
-					ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-					defer cancel()
-					if _, err := s.service.Poll(ctx, &row); err != nil {
-						log.Printf("scheduler: %s: %v", row.URL, err)
-					}
-				}(f)
+			for row := range jobs {
+				s.pollOne(row)
 			}
 		}()
 	}
-
 	for _, f := range feeds {
-		s.mu.Lock()
-		busy := s.inFlight[f.ID]
-		if !busy {
-			s.inFlight[f.ID] = true
-		}
-		s.mu.Unlock()
-		if busy {
-			continue
-		}
-		// The row carries its own interval; default feeds are handled by DueFeeds falling back to
-		// the global interval when the column is zero.
-		if f.LastFetchedAt != nil {
-			due := f.LastFetchedAt.Add(s.interval)
-			if time.Now().UTC().Before(due) {
-				s.mu.Lock()
-				delete(s.inFlight, f.ID)
-				s.mu.Unlock()
-				continue
-			}
-		}
 		jobs <- f
 	}
 	close(jobs)
 	wg.Wait()
+}
+
+// pollOne fetches one feed and clears its in-flight mark.
+func (s *Scheduler) pollOne(row models.Feed) {
+	defer func() {
+		s.mu.Lock()
+		delete(s.inFlight, row.ID)
+		s.mu.Unlock()
+	}()
+	// One slow host must not delay the rest, so each poll gets its own deadline.
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if _, err := s.service.Poll(ctx, &row); err != nil {
+		log.Printf("scheduler: %s: %v", row.URL, err)
+	}
+}
+
+// ------------------------------------------------------------------ icons
+
+// IconProbeResult is what one icon attempt decided.
+type IconProbeResult struct {
+	URL    string
+	Source icon.Source
+	// Missing is true when the site answered but declared no usable icon. The caller records that
+	// so the site is left alone for IconRetryDays instead of being asked on every poll.
+	Missing bool
+}
+
+// ProbeIcon looks up a site's icon.
+//
+// Returns ErrUnreachable when the failure is worth retrying; a nil error with an empty URL means
+// the site genuinely has none.
+func (s *Service) ProbeIcon(ctx context.Context, feedRow *models.Feed) (IconProbeResult, error) {
+	if s.icons == nil {
+		return IconProbeResult{Missing: true}, nil
+	}
+
+	siteURL := strings.TrimSpace(feedRow.SiteURL)
+	if siteURL == "" {
+		// Nothing to look at. Treat as missing so the row is not re-queued forever.
+		return IconProbeResult{Missing: true}, nil
+	}
+
+	// A site URL on the configured RSSHub instance is that instance's address, not the
+	// publisher's. Probing it would store the instance's own icon, which is wrong for every feed
+	// that happens to share it.
+	if s.iconRSSHub != "" && strings.HasPrefix(strings.ToLower(siteURL), strings.ToLower(s.iconRSSHub)) {
+		return IconProbeResult{Missing: true}, nil
+	}
+
+	// The same mistake has a second shape, found on a real import: a subscription pointing at a
+	// feed *endpoint* whose host is also the site host, so site_url ends up being that endpoint's
+	// origin. Every feed on a third-party aggregator then gets the aggregator's icon instead of
+	// the publisher's. The tell is the feed URL itself: same host, and a path that is not a feed
+	// document.
+	if isEndpointNotSite(feedRow.URL, siteURL) {
+		return IconProbeResult{Missing: true}, nil
+	}
+
+	result, err := s.icons.Resolve(ctx, siteURL)
+	if err != nil {
+		return IconProbeResult{}, err
+	}
+	if result.URL == "" {
+		return IconProbeResult{Missing: true}, nil
+	}
+	return IconProbeResult{URL: result.URL, Source: result.Source}, nil
+}
+
+// isEndpointNotSite reports whether a site URL is really the feed's own endpoint.
+//
+// A feed served from /feed.xml on the publisher's own host leaves site_url pointing at that host,
+// and probing it finds the publisher's icon — correct. A feed served from /coolapk/tuwen on an
+// aggregator leaves site_url pointing at the aggregator, and probing it finds the aggregator's
+// icon — wrong, and indistinguishable from the good case without looking at the feed URL.
+func isEndpointNotSite(feedURL, siteURL string) bool {
+	feed, err := url.Parse(feedURL)
+	if err != nil || feed.Host == "" || (feed.Scheme != "http" && feed.Scheme != "https") {
+		// A rsshub:// feed is caught by the instance check above; its host is a route marker,
+		// not a server, so the comparison here would be meaningless.
+		return false
+	}
+	site, err := url.Parse(siteURL)
+	if err != nil || site.Host == "" {
+		return false
+	}
+	if !strings.EqualFold(feed.Host, site.Host) {
+		// Different hosts: the site URL is a real second host, so it is the publisher's.
+		return false
+	}
+	return !looksLikeFeedDocument(feed.Path)
+}
+
+// looksLikeFeedDocument reports whether a path names a feed rather than a page.
+//
+// A bare root counts as a site: plenty of feeds are served from "/" and the site is the same
+// thing there.
+func looksLikeFeedDocument(path string) bool {
+	path = strings.ToLower(strings.TrimSuffix(path, "/"))
+	if path == "" {
+		return true
+	}
+	last := path
+	if idx := strings.LastIndexByte(path, '/'); idx >= 0 {
+		last = path[idx+1:]
+	}
+	switch last {
+	case "feed", "feeds", "rss", "atom", "index", "feed.xml", "feeds.xml", "rss.xml",
+		"atom.xml", "index.xml", "feed.json", "rss.json", "index.atom", "feed.rss":
+		return true
+	}
+	return strings.HasSuffix(last, ".xml") || strings.HasSuffix(last, ".rss") ||
+		strings.HasSuffix(last, ".atom") || strings.HasSuffix(last, ".json")
+}
+
+// recordIcon writes the outcome of one probe.
+//
+// The verdict drives the next decision: "missing" is left alone for IconRetryDays, "failed" is
+// retried on the normal backoff, and five consecutive failures downgrade to "missing" so a host
+// that is permanently gone stops costing a request per poll.
+func (s *Service) recordIcon(feedRow *models.Feed, outcome IconProbeResult, err error, now time.Time) {
+	updates := map[string]any{"icon_checked_at": now}
+
+	switch {
+	case err != nil:
+		fails := feedRow.IconFailCount + 1
+		updates["icon_fail_count"] = fails
+		if fails >= maxIconFailures {
+			updates["icon_status"] = models.IconStatusMissing
+			updates["icon_fail_count"] = 0
+		} else {
+			updates["icon_status"] = models.IconStatusFailed
+		}
+		log.Printf("icon: %s: %v", feedRow.URL, err)
+
+	case outcome.Missing:
+		updates["icon_status"] = models.IconStatusMissing
+		updates["icon_fail_count"] = 0
+		log.Printf("icon: %s: none declared", feedRow.URL)
+
+	default:
+		updates["icon_status"] = models.IconStatusOK
+		updates["icon_fail_count"] = 0
+		updates["image"] = outcome.URL
+		log.Printf("icon: %s: %s from %s", feedRow.URL, outcome.Source, outcome.URL)
+	}
+
+	if e := s.db.Model(&models.Feed{}).Where("id = ?", feedRow.ID).Updates(updates).Error; e != nil {
+		log.Printf("icon: %s: could not record the outcome: %v", feedRow.URL, e)
+	}
+}
+
+// maxIconFailures is when a repeatedly failing probe is downgraded to "missing".
+const maxIconFailures = 5
+
+// IconBacklog returns feeds whose icon was never probed, oldest fetch first.
+//
+// Only the "never looked" case is here: "missing" rows are re-checked by the poll once their
+// retry window has passed, which keeps the startup scan small on a long-running instance.
+func (s *Service) IconBacklog(limit int) ([]models.Feed, error) {
+	if s.icons == nil || limit < 1 {
+		return nil, nil
+	}
+	var rows []models.Feed
+	err := s.db.
+		Where("image = '' AND icon_status = ''").
+		Order("COALESCE(last_fetched_at, '1970-01-01') ASC").
+		Limit(limit).
+		Find(&rows).Error
+	return rows, err
+}
+
+// iconDue reports whether a feed should be probed.
+//
+// The rule is the same wherever it is asked from: only feeds without an icon are candidates, and
+// only when the last verdict is old enough or was a failure.
+func (s *Service) iconDue(feedRow *models.Feed, now time.Time) bool {
+	if s.icons == nil {
+		return false
+	}
+	// A declared icon is authoritative: the publisher said what it wants shown.
+	if strings.TrimSpace(feedRow.Image) != "" {
+		return false
+	}
+
+	switch feedRow.IconStatus {
+	case models.IconStatusOK:
+		return false
+	case models.IconStatusFailed:
+		// Retried on the same schedule as a failed poll, counted separately.
+		return feedRow.IconCheckedAt == nil ||
+			!now.Before(feedRow.IconCheckedAt.Add(backoffDelay(feedRow.IconFailCount)))
+	case models.IconStatusMissing:
+		return feedRow.IconCheckedAt == nil ||
+			!now.Before(feedRow.IconCheckedAt.Add(s.iconRetry))
+	default:
+		// Never probed.
+		return true
+	}
+}
+
+// probeIconIfDue runs a probe when the row calls for one and records the result.
+func (s *Service) probeIconIfDue(ctx context.Context, feedRow *models.Feed, now time.Time) {
+	if !s.iconDue(feedRow, now) {
+		return
+	}
+	outcome, err := s.ProbeIcon(ctx, feedRow)
+	s.recordIcon(feedRow, outcome, err, now)
 }
 
 // ------------------------------------------------------------------ helpers

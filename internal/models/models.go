@@ -106,9 +106,30 @@ type Feed struct {
 	// FailCount drives exponential backoff; NextRetryAt is when the scheduler may try again.
 	FailCount   int        `gorm:"not null;default:0"`
 	NextRetryAt *time.Time `gorm:"index"`
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+
+	// The three fields below track icon probing. They are separate from Image because "no icon"
+	// has three different meanings that a single empty string cannot express: never looked, looked
+	// and the site has none, looked and it failed. Only the last is worth retrying.
+	//
+	// IconStatus is "" (never probed), "ok", "missing" or "failed".
+	IconStatus string `gorm:"size:16;not null;default:''"`
+	// IconCheckedAt is when the last probe finished, used to decide when a "missing" may be
+	// re-checked.
+	IconCheckedAt *time.Time
+	// IconFailCount drives icon backoff. It is deliberately not FailCount: a feed can poll fine
+	// while its icon keeps failing, and sharing one counter would push the feed's own retry out.
+	IconFailCount int `gorm:"not null;default:0"`
+
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
+
+// Icon probe outcomes. Stored in Feed.IconStatus.
+const (
+	IconStatusOK      = "ok"
+	IconStatusMissing = "missing"
+	IconStatusFailed  = "failed"
+)
 
 // Subscription links a user to a shared feed and holds the per-user presentation choices.
 type Subscription struct {

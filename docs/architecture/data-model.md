@@ -64,8 +64,16 @@
 | `fail_count` | 默认 0 | 连续失败次数，驱动退避 |
 | `next_retry_at` | 可空，索引 | 调度器据此跳过 |
 | `last_fetched_at` / `last_success_at` / `error_at` / `error_message` | — | 抓取状态页的数据来源 |
+| `image` | `size:2048` | 订阅源图标地址；来自 feed 声明，或由图标探测补齐 |
+| `icon_status` | `size:16`，默认空串 | 图标探测结论：`""` 未探测、`ok`、`missing`、`failed` |
+| `icon_checked_at` | 可空 | 上次探测时间，决定「没有图标」何时可以再问 |
+| `icon_fail_count` | 默认 0 | 图标探测的连续失败次数，与 `fail_count` 分开计数 |
 
 `etag` 与 `last_modified` 必须显式写 `column:`，因为带大量查询用这两个名字，而 SQLite 不支持改列名。
+
+图标状态单独成列而不复用 `image` 是否为空，是因为空串同时表示三种情况：从未探测、探测过但站点没有、探测失败。只有最后一种值得重试，混在一起会让每个没有图标的源在每轮抓取里都被重新问一次。
+
+`icon_fail_count` 不并入 `fail_count`：抓取成功而图标失败是常见组合，共用计数器会让图标失败把源本身的抓取退避也推后。
 
 ### 3.3 entries
 

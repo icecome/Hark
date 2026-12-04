@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/riven/riven/internal/config"
+	"github.com/riven/riven/internal/fetch"
 	"github.com/riven/riven/internal/middleware"
 	"github.com/riven/riven/internal/store"
 )
@@ -17,7 +18,7 @@ import (
 //
 // The layout is: API routes under the paths the client expects, the onboarding and admin pages in plain HTML,
 // and everything else falling through to the React shell.
-func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, admin *Admin, data *Data, status *Status, sub *Subscription, org *Organise, article *Article, accounts *Accounts) *gin.Engine {
+func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, admin *Admin, data *Data, status *Status, sub *Subscription, org *Organise, article *Article, accounts *Accounts, scheduler *fetch.Scheduler) *gin.Engine {
 	if !cfg.Debug {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -154,7 +155,7 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 	v1 := r.Group("/api/v1")
 	v1.Use(middleware.RequireUser())
 	{
-		api := NewAPIServer(st.DB())
+		api := NewAPIServer(st.DB(), scheduler)
 
 		v1.GET("/feeds", api.Feeds)
 		v1.GET("/entries", api.Entries)
@@ -164,6 +165,12 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 		v1.POST("/entries/:id/star", api.Star)
 		v1.DELETE("/entries/:id/star", api.Star)
 		v1.GET("/search", api.Search)
+		// The three the list header needs to tell the truth about what it is showing: how much is
+		// unread in the current scope, one call that marks that scope, and one that polls every
+		// feed. Reloading the page alone never fetches anything.
+		v1.GET("/unread", api.Unread)
+		v1.POST("/read-all", api.MarkScope)
+		v1.POST("/refresh", api.RefreshMine)
 
 		// Reader preferences live on the v1 surface because they are settings this instance
 		// actually applies. The Folo-shaped /settings returns empty tabs.

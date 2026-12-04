@@ -256,6 +256,28 @@ func stats(args []string) error {
 		fmt.Printf("\nwarning: %d ids do not match the format the client accepts; run backfill-ids\n", bad)
 	}
 
+	// Icon probe outcomes. Three lines rather than one, because "missing" and "failed" mean
+	// different things: the first is settled, the second is still being retried.
+	var iconRows []struct {
+		Status string `gorm:"column:icon_status"`
+		N      int64  `gorm:"column:n"`
+	}
+	if err := db.Model(&models.Feed{}).
+		Select("icon_status, COUNT(*) AS n").
+		Group("icon_status").
+		Scan(&iconRows).Error; err == nil && len(iconRows) > 0 {
+		counts := map[string]int64{}
+		for _, r := range iconRows {
+			counts[r.Status] = r.N
+		}
+		fmt.Printf("  %-14s %d\n", "icon ok", counts[models.IconStatusOK])
+		fmt.Printf("  %-14s %d\n", "icon missing", counts[models.IconStatusMissing])
+		fmt.Printf("  %-14s %d\n", "icon failed", counts[models.IconStatusFailed])
+		if n := counts[""]; n > 0 {
+			fmt.Printf("  %-14s %d\n", "icon unprobed", n)
+		}
+	}
+
 	// Descriptions that still contain markup.
 	var withMarkup int64
 	if err := db.Model(&models.Entry{}).

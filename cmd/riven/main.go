@@ -21,6 +21,7 @@ import (
 	"github.com/riven/riven/internal/database"
 	"github.com/riven/riven/internal/fetch"
 	"github.com/riven/riven/internal/handlers"
+	"github.com/riven/riven/internal/icon"
 	"github.com/riven/riven/internal/models"
 	"github.com/riven/riven/internal/readability"
 	"github.com/riven/riven/internal/snowflake"
@@ -107,6 +108,17 @@ func run() error {
 
 	fetcher := fetch.NewFetcher(cfg.FetchTimeout, cfg.RSSHubInstance)
 	fetchService := fetch.NewService(db, fetcher, cfg.FetchInterval)
+	// Icon probing is optional: it costs one request per feed that has no declared icon, so it can
+	// be switched off where outbound requests are restricted.
+	if cfg.IconFetchEnabled {
+		fetchService.SetIcons(fetch.IconOptions{
+			Resolver: icon.NewResolver(cfg.FetchTimeout),
+			RSSHub:   cfg.RSSHubInstance,
+			Retry:    time.Duration(cfg.IconRetryDays) * 24 * time.Hour,
+		})
+	} else {
+		log.Printf("icon: probing disabled by RIVEN_ICON_FETCH_ENABLED")
+	}
 	scheduler := fetch.NewScheduler(db, fetchService, cfg.FetchInterval, cfg.FetchConcurrency)
 	scheduler.Start()
 	defer scheduler.Stop()
@@ -117,13 +129,13 @@ func run() error {
 	data := handlers.NewData(st)
 	status := handlers.NewStatus(cfg)
 	sub := handlers.NewSubscription(st, fetchService)
-	org := handlers.NewOrganise(st)
+	org := handlers.NewOrganise(st, fetchService)
 	extractor := readability.NewExtractor(cfg.FetchTimeout, readability.NewCache(1000))
 	article := handlers.NewArticle(st, extractor)
 
 	accounts := handlers.NewAccounts(auther, cfg)
 
-	router := handlers.Router(cfg, st, auther, setup, admin, data, status, sub, org, article, accounts)
+	router := handlers.Router(cfg, st, auther, setup, admin, data, status, sub, org, article, accounts, scheduler)
 
 	srv := &http.Server{
 		Addr:    cfg.Addr,

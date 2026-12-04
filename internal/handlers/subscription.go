@@ -77,12 +77,40 @@ func (h *Subscription) Subscribe(c *gin.Context) {
 	}
 
 	// Already followed? Answer with the existing row so re-subscribing is harmless.
+	//
+	// Re-subscribing is also how a re-imported OPML applies a folder that changed since the first
+	// import: the subscribe call is the only per-feed call the client makes, so the category and
+	// title it carries are folded in here. Without this a reader who reorganised their folders in
+	// the old reader sees the new structure ignored, and the count reads "imported 83" on a file
+	// where nothing was imported at all.
 	var existing models.Subscription
 	findErr := h.store.DB().Where("user_id = ? AND feed_id = ?", user.ID, feedRow.ID).First(&existing).Error
 	if findErr == nil {
+		updates := map[string]any{}
+		if category := strings.TrimSpace(req.Category); category != "" && category != existing.Category {
+			updates["category"] = category
+		}
+		if title := strings.TrimSpace(req.Title); title != "" && title != existing.Title {
+			updates["title"] = title
+		}
+		if req.View != nil && *req.View != existing.View {
+			updates["view"] = *req.View
+		}
+		if len(updates) > 0 {
+			if err := h.store.DB().Model(&models.Subscription{}).
+				Where("id = ?", existing.ID).
+				Updates(updates).Error; err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not update the subscription"})
+				return
+			}
+			_ = h.store.DB().First(&existing, "id = ?", existing.ID).Error
+		}
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{
 			"feed":         NewFeedDTO(feedRow),
 			"subscription": NewSubscriptionDTO(&existing, feedRow),
+			// existing tells the client this URL was already followed, so an import can count
+			// "already there" apart from "added".
+			"existing": true,
 		}})
 		return
 	}
@@ -290,6 +318,8 @@ func (h *Subscription) Refresh(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"added": added}})
 }
+
+// RefreshMine lives on APIServer; see api_v1.go.
 
 // ------------------------------------------------------------------ helpers
 

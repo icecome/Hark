@@ -117,6 +117,7 @@ healthcheck:
 | --- | --- |
 | 数据库路径 | `cfg.DBPath()` |
 | 行数统计 | `users`、`feeds`、`entries`、`subscriptions`、`entry_reads`、`collections`、`lists` 七张表 |
+| 图标探测统计 | `icon ok`、`icon missing`、`icon failed` 三类计数；存在从未探测的行时额外一行 `icon unprobed` |
 | ID 格式告警 | 存在不符合雪花格式的 ID 时提示运行 `backfill-ids` |
 | 标记残留告警 | `description` 中含标签或转义标签的行数，提示运行 `backfill-text` |
 

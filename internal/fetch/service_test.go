@@ -2,6 +2,7 @@ package fetch
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/riven/riven/internal/feed"
+	"github.com/riven/riven/internal/icon"
 	"github.com/riven/riven/internal/models"
 )
 
@@ -370,4 +372,218 @@ func TestGeneratedIDsLookLikeBizIDs(t *testing.T) {
 
 func TestMain(m *testing.M) {
 	os.Exit(m.Run())
+}
+
+// ---------------------------------------------------------------- icon probing
+//
+// These drive the probe through the real HTTP stack against httptest sites: the interesting bugs
+// live in the interaction between the feed fetch, the row write and the probe's verdict, not in
+// any one of them alone.
+
+// iconSite serves a feed with no declared image plus an HTML site that declares one.
+func iconSite(t *testing.T) (*httptest.Server, *httptest.Server) {
+	t.Helper()
+
+	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/favicon.png" {
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write([]byte("PNG"))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`<html><head><link rel="icon" href="/favicon.png"></head><body></body></html>`))
+	}))
+	t.Cleanup(page.Close)
+
+	feed := `<?xml version="1.0"?><rss version="2.0"><channel>
+<title>No Image Feed</title>
+<link>` + page.URL + `/</link>
+<description>d</description>
+<item><title>One</title><link>` + page.URL + `/1</link><guid>one</guid><description>x</description>
+<pubDate>Mon, 24 Nov 2025 10:00:00 +0000</pubDate></item>
+</channel></rss>`
+
+	feedSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/rss+xml")
+		_, _ = w.Write([]byte(feed))
+	}))
+	t.Cleanup(feedSrv.Close)
+
+	return feedSrv, page
+}
+
+// A feed with no declared image gets one from its site, and the verdict is recorded.
+func TestPollFillsAMissingIcon(t *testing.T) {
+	feedSrv, page := iconSite(t)
+
+	db := newTestDB(t)
+	svc := NewService(db, NewFetcher(10*time.Second, ""), 2*time.Hour)
+	svc.SetIcons(IconOptions{Resolver: icon.NewResolver(5 * time.Second), Retry: 30 * 24 * time.Hour})
+
+	row, err := svc.Subscribe(context.Background(), feedSrv.URL)
+	if err != nil {
+		t.Fatalf("subscribe: %v", err)
+	}
+	if row.Image != "" {
+		t.Fatalf("the test feed should declare no image, got %q", row.Image)
+	}
+
+	// Subscribe queues the probe rather than blocking; run it directly so the assertion is not a
+	// race against a background goroutine.
+	svc.probeIconIfDue(context.Background(), row, time.Now().UTC())
+
+	var got models.Feed
+	if err := db.First(&got, "id = ?", row.ID).Error; err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	if got.Image != page.URL+"/favicon.png" {
+		t.Errorf("image = %q, want %q", got.Image, page.URL+"/favicon.png")
+	}
+	if got.IconStatus != models.IconStatusOK {
+		t.Errorf("icon_status = %q, want ok", got.IconStatus)
+	}
+}
+
+// A site with no icon is recorded as missing, and the retry window keeps it from being re-asked.
+func TestIconMissingIsNotRetriedWithinTheWindow(t *testing.T) {
+	feedSrv, _ := iconSite(t)
+
+	db := newTestDB(t)
+	svc := NewService(db, NewFetcher(10*time.Second, ""), 2*time.Hour)
+	svc.SetIcons(IconOptions{Resolver: icon.NewResolver(5 * time.Second), Retry: 30 * 24 * time.Hour})
+
+	row, err := svc.Subscribe(context.Background(), feedSrv.URL)
+	if err != nil {
+		t.Fatalf("subscribe: %v", err)
+	}
+
+	// Pretend the probe already ran and found nothing.
+	checked := time.Now().UTC()
+	db.Model(&models.Feed{}).Where("id = ?", row.ID).Updates(map[string]any{
+		"icon_status":     models.IconStatusMissing,
+		"icon_checked_at": checked,
+		"image":           "",
+	})
+
+	var reloaded models.Feed
+	db.First(&reloaded, "id = ?", row.ID)
+	if svc.iconDue(&reloaded, checked.Add(24*time.Hour)) {
+		t.Error("a missing verdict inside the retry window should not be re-probed")
+	}
+	if !svc.iconDue(&reloaded, checked.Add(31*24*time.Hour)) {
+		t.Error("a missing verdict past the retry window should be re-probed")
+	}
+}
+
+// A declared image is authoritative: the probe must not overwrite it.
+func TestIconSkipsFeedsWithADeclaredImage(t *testing.T) {
+	db := newTestDB(t)
+	svc := NewService(db, NewFetcher(time.Second, ""), 2*time.Hour)
+	svc.SetIcons(IconOptions{Resolver: icon.NewResolver(time.Second)})
+
+	row := &models.Feed{ID: "1", URL: "https://x.example/feed", SiteURL: "https://x.example", Image: "https://x.example/logo.png"}
+	if svc.iconDue(row, time.Now().UTC()) {
+		t.Error("a feed that declares an image should not be probed")
+	}
+}
+
+// Five consecutive failures downgrade to missing so a dead host stops costing a request per poll.
+func TestIconFailuresDowngradeToMissing(t *testing.T) {
+	db := newTestDB(t)
+	svc := NewService(db, NewFetcher(time.Second, ""), 2*time.Hour)
+	svc.SetIcons(IconOptions{Resolver: icon.NewResolver(time.Second)})
+
+	row := &models.Feed{ID: "1", URL: "https://x.example/feed", SiteURL: "https://x.example"}
+	if err := db.Create(row).Error; err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	now := time.Now().UTC()
+	for i := 0; i < maxIconFailures; i++ {
+		var fresh models.Feed
+		db.First(&fresh, "id = ?", row.ID)
+		svc.recordIcon(&fresh, IconProbeResult{}, errTest, now)
+	}
+
+	var got models.Feed
+	db.First(&got, "id = ?", row.ID)
+	if got.IconStatus != models.IconStatusMissing {
+		t.Errorf("icon_status = %q, want missing after %d failures", got.IconStatus, maxIconFailures)
+	}
+}
+
+// A site URL on the configured RSSHub instance is that instance's address, not the publisher's.
+func TestIconSkipsRSSHubInstanceURLs(t *testing.T) {
+	db := newTestDB(t)
+	svc := NewService(db, NewFetcher(time.Second, "https://rsshub.example.com"), 2*time.Hour)
+	svc.SetIcons(IconOptions{
+		Resolver: icon.NewResolver(time.Second),
+		RSSHub:   "https://rsshub.example.com",
+	})
+
+	row := &models.Feed{ID: "1", URL: "rsshub://weibo/user/1", SiteURL: "https://rsshub.example.com/weibo"}
+	outcome, err := svc.ProbeIcon(context.Background(), row)
+	if err != nil {
+		t.Fatalf("probe: %v", err)
+	}
+	if !outcome.Missing || outcome.URL != "" {
+		t.Fatalf("got %+v, want a missing verdict without a request", outcome)
+	}
+}
+
+// With no resolver configured nothing is probed, which is what the env switch produces.
+func TestIconProbingDisabled(t *testing.T) {
+	db := newTestDB(t)
+	svc := NewService(db, NewFetcher(time.Second, ""), 2*time.Hour)
+
+	row := &models.Feed{ID: "1", URL: "https://x.example/feed", SiteURL: "https://x.example"}
+	if svc.iconDue(row, time.Now().UTC()) {
+		t.Error("probing should be off when no resolver is set")
+	}
+	outcome, err := svc.ProbeIcon(context.Background(), row)
+	if err != nil || !outcome.Missing {
+		t.Fatalf("got %+v / %v, want a missing verdict", outcome, err)
+	}
+}
+
+var errTest = errors.New("test failure")
+
+// A feed served from an aggregator gets the aggregator's icon unless the probe notices that the
+// site URL is the feed endpoint itself. This shape was found on a real 34-feed import.
+func TestIconSkipsAggregatorEndpoints(t *testing.T) {
+	cases := []struct {
+		name    string
+		feedURL string
+		siteURL string
+		want    bool
+	}{
+		{"aggregator route", "https://rsshub.example.com/coolapk/tuwen", "https://rsshub.example.com", true},
+		{"aggregator channel", "https://rss.example.com/telegram/channel/x", "https://rss.example.com", true},
+		{"publisher feed.xml", "https://blog.example.com/feed.xml", "https://blog.example.com", false},
+		{"publisher rss.xml", "https://blog.example.com/rss.xml", "https://blog.example.com", false},
+		{"publisher bare feed", "https://blog.example.com/feed", "https://blog.example.com", false},
+		{"publisher root feed", "https://blog.example.com/", "https://blog.example.com", false},
+		{"different host", "https://feeds.example.net/x", "https://blog.example.com", false},
+		{"rsshub scheme", "rsshub://weibo/user/1", "rsshub://weibo", false},
+	}
+	for _, c := range cases {
+		if got := isEndpointNotSite(c.feedURL, c.siteURL); got != c.want {
+			t.Errorf("%s: isEndpointNotSite(%q, %q) = %v, want %v", c.name, c.feedURL, c.siteURL, got, c.want)
+		}
+	}
+}
+
+func TestLooksLikeFeedDocument(t *testing.T) {
+	feeds := []string{"/feed.xml", "/rss.xml", "/feed", "/atom.xml", "/index.xml", "/feed.json", "/", ""}
+	for _, p := range feeds {
+		if !looksLikeFeedDocument(p) {
+			t.Errorf("looksLikeFeedDocument(%q) = false, want true", p)
+		}
+	}
+	pages := []string{"/coolapk/tuwen", "/telegram/channel/x", "/weibo/user/1", "/category/epic-games"}
+	for _, p := range pages {
+		if looksLikeFeedDocument(p) {
+			t.Errorf("looksLikeFeedDocument(%q) = true, want false", p)
+		}
+	}
 }
