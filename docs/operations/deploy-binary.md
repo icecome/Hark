@@ -93,7 +93,7 @@ cd webapp && npm run dev
 | 编译 | `go build -o dist/hark.exe ./cmd/hark` | 退出码 0 |
 | 静态检查 | `go vet ./...` | 无输出 |
 | 单元测试 | `go test ./...` | 全部 `ok` |
-| 端到端验收 | `node scripts/verify.mjs` | 输出 `verified — 86 checks passed` |
+| 端到端验收 | `node scripts/verify.mjs` | 输出 `verified — 105 checks passed` |
 | 服务可达 | `curl -sI http://127.0.0.1:8099/health` | 200 |
 | 探针 | `HARK_ADDR=":8099" ./dist/hark.exe -health` | 退出码 0 |
 

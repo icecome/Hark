@@ -11,6 +11,8 @@
 
 | 对象 | 规则 | 示例 |
 | --- | --- | --- |
+| 中文名 | `踪声` | 界面文案、文档正文 |
+| 英文名 | `hark` | 代码标识符、环境变量、路径 |
 | Go 模块路径 | `github.com/hark/hark` | `import "github.com/hark/hark/internal/store"` |
 | 二进制名 | `hark` | `dist/hark.exe`、镜像内 `/hark` |
 | 环境变量 | `HARK_` 前缀 + 大写下划线 | `HARK_DATA_DIR` |
@@ -19,6 +21,7 @@
 | 主题 CSS 变量 | `--hk-` 前缀 | `--hk-primary` |
 | 主题 DOM 属性 | `data-hk-` 前缀 | `data-hk-col`、`data-hk-shell` |
 | 主题 JS 全局对象 | `window.Hark` | `Hark.check()` |
+| 自建前端 CSS 变量 | `--hs-` 前缀（hark studio） | `--hs-accent`，与主题层命名空间分开 |
 | 容器名 | `hark` | `docker-compose.yml` 的 `container_name` |
 | 镜像名 | `hark:latest` | `docker-compose.yml` 的 `image` |
 | 数据卷挂载点 | `/data` | 容器内路径 |

@@ -5,7 +5,7 @@
 ## 覆盖范围与读者
 
 - 覆盖：15 个环境变量的完整清单、校验规则、部署场景下的推荐配置。
-- 读者：部署与维护 hark 实例的人。
+- 读者：部署与维护踪声实例的人。
 - 定义位置：`internal/config/config.go`。
 - 部署步骤见 [docs/operations/deploy-docker.md](deploy-docker.md)。
 
@@ -28,6 +28,7 @@
 | `HARK_RSSHUB` | `https://rsshub.app` | URL | `rsshub://` 路由前缀展开使用的实例 |
 | `HARK_TRUSTED_PROXIES` | 空 | 逗号分隔 | 可信反向代理地址，用于取回真实客户端 IP |
 | `HARK_SECURE_COOKIES` | `false` | 布尔 | 会话 cookie 是否加 Secure 标记 |
+| `HARK_ALLOW_PRIVATE_FETCH` | `false` | 布尔 | 是否允许出站抓取访问回环、私网与链路本地地址 |
 | `HARK_DEBUG` | `false` | 布尔 | 打印 SQL 日志 |
 
 ## 2. 路径类变量
@@ -154,6 +155,16 @@
 | 默认 | `false` |
 | 何时改为 true | 通过 HTTPS 提供服务时 |
 | 只配代理未配此项的后果 | cookie 缺 Secure 标记，明文传输阶段可被截获 |
+
+### HARK_ALLOW_PRIVATE_FETCH
+
+| 项目 | 说明 |
+| --- | --- |
+| 默认 | `false` |
+| 作用 | 允许订阅抓取、全文提取与图标探测访问回环、私网与链路本地地址 |
+| 默认关闭的理由 | 订阅地址是用户输入；不限制时任何已登录账号都能借服务端探测本机与内网，包括云主机元数据地址 |
+| 何时改为 true | 订阅源本身就在本机或内网，例如自建 RSSHub、内网 wiki、`127.0.0.1` 上的测试源 |
+| 实现位置 | `internal/netguard`，解析后校验并在拨号时二次校验 |
 
 ### HARK_DEBUG
 

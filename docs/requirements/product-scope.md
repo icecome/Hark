@@ -50,7 +50,7 @@ RSS 阅读器的核心工作量在服务端。把抓取与额度交给外部服�
 | 能力 | 位置 |
 | --- | --- |
 | 首次初始化与令牌登录 | `internal/handlers/setup.go`、`internal/handlers/auth.go` |
-| 多用户与管理员后台 | `internal/handlers/accounts.go`、`/admin/*` |
+| 多用户与管理员后台 | `internal/handlers/setup.go` 的 `Admin`、`router.go` 的 `/admin/*` 组 |
 | RSS 2.0 / RSS 1.0（RDF）/ Atom / JSON Feed 抓取与解析 | `internal/feed/parse.go` |
 | 条件请求（ETag、If-Modified-Since）、失败退避、GUID 去重 | `internal/fetch/` |
 | 订阅 CRUD、已读、收藏、分组（lists）、分类、OPML 导入导出 | `internal/handlers/` |
@@ -81,7 +81,7 @@ RSS 阅读器的核心工作量在服务端。把抓取与额度交给外部服�
 | M2 | 共享抓取引擎、订阅 CRUD、时间线 | 已交付 |
 | M3 | 已读、收藏、分组、OPML、抓取状态页 | 已交付 |
 | M4 | 全文提取、抓取失败退避 | 已交付 |
-| M5 | 主题包 | 部分交付：`theme/` 十份文件已就绪，primitives 组件替换未开始 |
+| M5 | 主题包 | 部分交付：`theme/` 九份文件已就绪，primitives 组件替换未开始 |
 | M6 | Docker 打包与部署文档 | 已交付 |
 | M7 | AI 中继 | 未开始 |
 | M8 | SMTP 邮箱验证与邮件重置密码 | 未开始 |
@@ -100,8 +100,8 @@ RSS 阅读器的核心工作量在服务端。把抓取与额度交给外部服�
 | --- | --- |
 | `go build -o dist/hark.exe ./cmd/hark` | 通过，产物约 28 MB |
 | `go vet ./...` | 通过，无告警 |
-| `go test ./...` | 通过，5 个包共 66 个测试函数 |
-| `node scripts/verify.mjs` | 通过，86 项检查全绿 |
+| `go test ./...` | 通过，8 个包共 84 个测试函数 |
+| `node scripts/verify.mjs` | 通过，105 项检查全绿 |
 
 ## 待确认事项
 

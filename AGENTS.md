@@ -41,6 +41,8 @@
 | `internal/readability/` | 全文提取 | go-readability 封装 | 数据库访问 |
 | `internal/icon/` | 从站点 HTML 解析图标地址 | `golang.org/x/net/html` | 数据库访问、调度 |
 | `internal/snowflake/` | 有序 ID 生成 | ID 生成 | 业务判断 |
+| `internal/netguard/` | 出站目标地址校验 | 地址规则与拨号校验 | 业务判断 |
+| `internal/ratelimit/` | 登录失败限速 | 计数与窗口 | 业务分支 |
 | `webapp/` | 自建前端源码 | 组件、hook、样式 | 构建产物（`dist/` 已忽略） |
 | （外部） | 兼容前端构建产物，由 `HARK_WEB_DIR` 指定 | 只读 | **手改**（重建即覆盖） |
 | `theme/` | 主题层 | 契约、模块、样式 | 引用自建前端的类名 |
@@ -56,10 +58,10 @@
 # 后端
 go build -o dist/hark.exe ./cmd/hark    # 退出码 0，产物约 28 MB
 go vet ./...                              # 无输出
-go test ./...                             # 5 个包，66 个测试函数，全部 ok
+go test ./...                             # 8 个包，84 个测试函数，全部 ok
 
 # 端到端验收（自带本地假源，不访问外网）
-node scripts/verify.mjs                   # verified — 86 checks passed
+node scripts/verify.mjs                   # verified — 105 checks passed
 
 # 自建前端
 cd webapp && npm install && npm run build # tsc -b 后 vite build，产物 webapp/dist
@@ -102,7 +104,7 @@ cmd → handlers → middleware → auth → store → models → database
 | 一张表 | 结构体加到 `models.go` 的 `AllModels()`（按依赖位置插入），同步 `docs/architecture/data-model.md` |
 | 一种源格式 | `internal/feed/parse.go` 加嗅探分支与结构体，`parse_test.go` 加用例 |
 | 一个子命令 | `cmd/hark/subcommands.go` 的 `switch` 加分支，用 `flag.NewFlagSet`，同步 `docs/reference/cli.md` |
-| 一个环境变量 | `internal/config/config.go` 的默认值常量、`Load`、`Validate` 三处都要有，同步 `docs/operations/configuration.md` |
+| 一个环境变量 | `internal/config/config.go` 的默认值常量、`Load` 与 `Load` 末尾的校验段都要有，同步 `docs/operations/configuration.md` |
 
 ## 5. 编码规范
 
@@ -166,6 +168,12 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 
 **R10 不添加第三方 RSS 解析库。**
 依据：解析是手写在 `encoding/xml` 与 `encoding/json` 上的，引入库会让 `feed` 包的字段语义与兼容前端的模型漂移。
+
+**R11 出站请求必须经 `internal/netguard`。**
+依据：订阅地址、文章地址与站点地址都来自用户输入；不校验时任何已登录账号都能借服务端探测本机与内网。测试用 `netguard.AllowAll()`，生产用 `netguard.Default()`。
+
+**R12 入站请求体有上限，读接口必须做归属校验。**
+依据：`router.go` 的中间件把 body 限制在 256 KB（OPML 导入 4 MB）；`entries` 是共享表，按 id 取行必须同时校验调用者订阅了该源。
 
 ## 7. 禁止事项
 

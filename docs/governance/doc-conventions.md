@@ -110,7 +110,7 @@
 
 ## 5. 图表与截图
 
-- 截图存放在 `docs/design/`，文件名使用 kebab-case 英文描述内容，例如 `current-timeline.png`。
+- 截图存放在 `docs/design/`，文件名使用 kebab-case 英文描述内容，例如 `theme-contrast-grid.png`。
 - 截图必须说明拍摄时的功能状态，正文引用处写清用途。
 - 结构图优先用纯文本 ASCII 图，保证在纯文本环境可读、在 Git diff 中可比对。
 

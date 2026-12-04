@@ -915,7 +915,7 @@ html[data-theme="dark"] {
 | --- | --- | --- |
 | 1 | `cd webapp && npm run build` | 退出码 0 |
 | 2 | `node scripts/check-tokens.mjs` | `missing 0`（提交门槛） |
-| 3 | `node scripts/verify.mjs` | `verified — 86 checks passed` |
+| 3 | `node scripts/verify.mjs` | `verified — 105 checks passed` |
 | 4 | `go vet ./...` | 无输出（证明没碰后端） |
 
 手测矩阵：3 视口（1440 / 1100 / 390）× 2 主题 × 5 流程。

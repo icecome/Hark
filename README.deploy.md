@@ -132,7 +132,7 @@ go build -o dist/hark.exe ./cmd/hark
 go vet ./...
 go test ./...                    # 5 个包共 66 个测试函数
 
-node scripts/verify.mjs          # 端到端验收，86 项检查，自带假源
+node scripts/verify.mjs          # 端到端验收，105 项检查，自带假源
 ```
 
 `verify.mjs` 起真实进程与本地假源，用 HTTP 驱动整个产品，不访问外网。

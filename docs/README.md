@@ -46,12 +46,11 @@ docs/
 ├── design/                   视觉规范与图示素材
 │   ├── design-system.md      **设计系统入口**：色彩、字体、间距、组件、IA、迁移、裁决记录
 │   ├── accent-theming.md     强调色可更换规范：7 套色板实测、推导算法、调色板组件与交互
-│   ├── ux-spec.md            体验规范全文：站点地图、线框、交互流程、无障碍、45 条验收
-│   ├── design-system-preview.html  可切换主题与视口的视觉预览
-│   ├── tokens.md             旧版 token 规范（描述当前代码；实施后由 design-system.md 取代）
-│   ├── current-settings.png  设置页现状截图（迁移前）
-│   ├── current-timeline.png  时间线现状截图（**旧版界面**：含已下线的 AI 总结与评论数，不可作现状基线）
-│   └── redesign-preview.html 早期前后对比预览（历史产物）
+│   ├── ux-spec.md            体验规范全文：站点地图、线框、交互流程、无障碍、48 条验收
+│   └── design-system-preview.html  可切换主题与视口的视觉预览
+├── audits/                   一次性审查的结论与修复依据
+│   ├── README.md             审查报告索引与新增规范
+│   └── 2026-12-04-full-review.md  六项专项审查与第 0–6 批修复计划
 ```
 
 ## 文档类型与适用场景

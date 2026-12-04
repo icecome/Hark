@@ -37,7 +37,6 @@
 | `collections` | `Collection` | (`user_id`,`entry_id`) | 收藏（星标） |
 | `lists` | `List` | `id` | 用户自建的分组 |
 | `list_feeds` | `ListFeed` | (`list_id`,`feed_id`) | 分组内的源 |
-| `categories` | `Category` | `id` | 每个视图下的文件夹 |
 | `settings` | `Setting` | (`user_id`,`tab`) | 设置页数据，按 tab 存 JSON |
 
 ## 3. 关键字段与索引
@@ -105,7 +104,7 @@
 | `feeds`、`entries` | 全局共享 | 抓取只遍历 `feeds`，用户数不影响抓取压力 |
 | `subscriptions` | 按 `user_id` | 订阅与呈现选项属于个人 |
 | `entry_reads`、`collections` | 按 `user_id` | 同一篇文章对不同用户可有不同状态 |
-| `lists`、`list_feeds`、`categories` | 按 `user_id` | 用户自建结构 |
+| `lists`、`list_feeds` | 按 `user_id` | 用户自建结构 |
 | `settings` | 按 `user_id` 与 `tab` | 每个设置页一份 JSON |
 
 10 个用户订阅同一个源时，抓取压力与 1 个用户相同。

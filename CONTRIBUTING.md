@@ -30,7 +30,7 @@ cd webapp && npm run build
 
 `npm run build` 内含 `tsc -b`，类型不通过就中断。不要通过放宽 `tsconfig.json` 的严格度让构建通过。
 
-判据：以上命令退出码全为 0，且 `verify.mjs` 输出 `verified — 86 checks passed`。
+判据：以上命令退出码全为 0，且 `verify.mjs` 输出 `verified — 105 checks passed`。
 
 ## 提交规范
 

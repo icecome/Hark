@@ -211,7 +211,7 @@ docker compose exec hark /hark backfill-text
 | 检查 | 命令 | 判据 |
 | --- | --- | --- |
 | 主题文件可访问 | `curl -s http://<主机>:8080/theme/tokens.css \| head -3` | 有 CSS 内容 |
-| 页面是否引入主题 | `curl -s http://<主机>:8080/ \| grep '/theme/'` | 列出十个文件 |
+| 页面是否引入主题 | `curl -s http://<主机>:8080/ \| grep '/theme/'` | 列出九个文件 |
 | `HARK_THEME_DIR` 是否为空 | 对比 compose 环境变量 | 不为空 |
 
 ### 7.2 主题部分生效

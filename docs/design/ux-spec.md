@@ -1,7 +1,7 @@
 # Phase 2 体验规范
 
 > 范围：`webapp/` 自建前端的**结构与行为**。本文只用语义角色名（表面-1/表面-2、正文墨色、次级墨色、强调色 ink、强调色容器、危险 ink、发丝线、caption 字号、标题字号……），不出现 hex 与像素字号；取值由视觉专家的 token 表给出，两边按同一套 token 名对齐。
-> 事实来源：`AGENTS.md`（R1/R2/R5/R9）、`docs/api/v1.md`、`webapp/src/App.tsx`、`components/Rail|EntryList|Reader|SettingsPage|AddFeedSheet|PromptDialog|ContextMenu|Toast|ErrorBoundary`、`styles/app.css`（响应式与状态选择器）、`docs/design/tokens.md`（第 3、4 节）。本文不新增任何接口，也不描述接口之外的功能。
+> 事实来源：`AGENTS.md`（R1/R2/R5/R9）、`docs/api/v1.md`、`webapp/src/App.tsx`、`components/Rail|EntryList|Reader|SettingsPage|AddFeedSheet|PromptDialog|ContextMenu|Toast|ErrorBoundary`、`styles/app.css`（响应式与状态选择器）。本文不新增任何接口，也不描述接口之外的功能。
 
 ---
 
@@ -249,14 +249,14 @@ hark（webapp）
 
 ```
 ┌───────────────────────────┐
-│ First run                 │
+│ 首次初始化                │
 │ 本实例刚部署。输入容器日志里的一次性令牌，│
 │ 并设定这个账号此后使用的邮箱与密码。      │
 │ 一次性令牌 [ABCD-EFGH-…] │
 │ 邮箱       [            ] │
 │ 密码       [            ] │
 │ 确认密码   [            ] │
-│ [      设定账号         ] │
+│ [      完成初始化       ] │
 │ 令牌只能用一次，24 小时有效。            │
 │ 在哪找？docker compose logs hark | grep token│
 └───────────────────────────┘
@@ -286,7 +286,7 @@ hark（webapp）
 ┌──────────────────────────────┐
 │ 添加订阅                  [✕]│
 │ ┌──────────────────────────┐ │
-│ │ ⓘ 粘贴 RSS/Atom 地址，也可填首页… │
+│ │ ⓘ 粘贴 RSS/Atom 地址，填源地址本身 │
 │ └──────────────────────────┘ │
 │ 订阅地址 *                   │
 │ [https://example.com/feed.xml]│ ← autoFocus
