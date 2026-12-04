@@ -2,13 +2,16 @@ package handlers
 
 import (
 	"net/http"
+	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"github.com/riven/riven/internal/fetch"
 	"github.com/riven/riven/internal/middleware"
 	"github.com/riven/riven/internal/models"
 	"github.com/riven/riven/internal/store"
@@ -21,11 +24,14 @@ import (
 // them as different things, so collapsing them into one concept would break the client's model.
 type Organise struct {
 	store *store.Store
+	// fetcher normalises a feed URL the same way a subscribe does, so the import can tell an
+	// already-followed feed from a new one even when the file spells the URL differently.
+	fetcher *fetch.Service
 }
 
 // NewOrganise wires the organising handlers.
-func NewOrganise(st *store.Store) *Organise {
-	return &Organise{store: st}
+func NewOrganise(st *store.Store, fetcher *fetch.Service) *Organise {
+	return &Organise{store: st, fetcher: fetcher}
 }
 
 // ------------------------------------------------------------------ categories
@@ -81,6 +87,8 @@ func (h *Organise) RenameCategory(c *gin.Context) {
 		return
 	}
 
+	// The view is part of a folder's identity: the same label can exist under two view tabs, and
+	// renaming one must not silently rename the other.
 	q := h.store.DB().Model(&models.Subscription{}).
 		Where("user_id = ? AND category = ?", user.ID, strings.TrimSpace(req.From))
 	if req.View != nil {
@@ -108,9 +116,15 @@ func (h *Organise) DeleteCategory(c *gin.Context) {
 		return
 	}
 
-	res := h.store.DB().Model(&models.Subscription{}).
-		Where("user_id = ? AND category = ?", user.ID, name).
-		Update("category", "")
+	q := h.store.DB().Model(&models.Subscription{}).
+		Where("user_id = ? AND category = ?", user.ID, name)
+	// Same reason as rename: deleting one view's folder must leave the other's alone.
+	if raw := c.Query("view"); raw != "" {
+		if view, err := strconv.Atoi(raw); err == nil {
+			q = q.Where("view = ?", view)
+		}
+	}
+	res := q.Update("category", "")
 	if res.Error != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not remove the category"})
 		return
@@ -282,8 +296,17 @@ func (h *Organise) attachFeeds(listID string, feedIDs []string) {
 // OPML is the one format every reader agrees on, so it is both the backup format and the migration
 // path. Categories become OPML outlines containing the feeds filed under them, which is how
 // Feedly, Inoreader and NetNewsWire all lay it out.
+//
+// A category path (`Articles/博客`, see parseOPML) is written back as nested outlines, so a file
+// that went through this instance comes out with the shape it went in with.
+//
+// Query parameters:
+//
+//	redact=1  replaces credential-looking query values in each feed URL, for files that will be
+//	          shared. A backup wants the real URL; a file pasted into a chat does not.
 func (h *Organise) ExportOPML(c *gin.Context) {
 	user := middleware.CurrentUser(c)
+	redact := c.Query("redact") == "1" || c.Query("redact") == "true"
 
 	var subs []models.Subscription
 	if err := h.store.DB().Where("user_id = ?", user.ID).Find(&subs).Error; err != nil {
@@ -304,8 +327,8 @@ func (h *Organise) ExportOPML(c *gin.Context) {
 		}
 	}
 
-	// Group by category, with the uncategorised ones at the top level.
-	grouped := map[string][]string{}
+	// Build a tree: each category path is a chain of folders, and the feeds hang off the leaf.
+	root := newOPMLNode("")
 	for _, s := range subs {
 		f := feeds[s.FeedID]
 		if f == nil {
@@ -318,17 +341,18 @@ func (h *Organise) ExportOPML(c *gin.Context) {
 		if title == "" {
 			title = f.URL
 		}
-		line := opmlFeedLine(title, f.URL, f.SiteURL)
-		grouped[s.Category] = append(grouped[s.Category], line)
-	}
-
-	categories := make([]string, 0, len(grouped))
-	for name := range grouped {
-		if name != "" {
-			categories = append(categories, name)
+		url := f.URL
+		if redact {
+			url = redactFeedURL(url)
 		}
+		line := opmlFeedLine(title, url, f.SiteURL)
+
+		node := root
+		for _, part := range splitCategory(s.Category) {
+			node = node.child(part)
+		}
+		node.lines = append(node.lines, line)
 	}
-	sort.Strings(categories)
 
 	var body strings.Builder
 	body.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
@@ -338,22 +362,78 @@ func (h *Organise) ExportOPML(c *gin.Context) {
 	body.WriteString("    <dateCreated>" + time.Now().UTC().Format(time.RFC1123Z) + "</dateCreated>\n")
 	body.WriteString("  </head>\n")
 	body.WriteString("  <body>\n")
-
-	for _, line := range grouped[""] {
-		body.WriteString("    " + line + "\n")
-	}
-	for _, name := range categories {
-		body.WriteString(`    <outline text="` + xmlEscape(name) + `" title="` + xmlEscape(name) + `">` + "\n")
-		for _, line := range grouped[name] {
-			body.WriteString("      " + line + "\n")
-		}
-		body.WriteString("    </outline>\n")
-	}
+	root.writeTo(&body, 2)
 	body.WriteString("  </body>\n</opml>\n")
 
 	c.Header("Content-Type", "text/x-opml; charset=utf-8")
 	c.Header("Content-Disposition", `attachment; filename="riven-subscriptions.opml"`)
 	c.String(http.StatusOK, body.String())
+}
+
+// opmlNode is one folder in the export tree. The root has an empty name and is never written.
+type opmlNode struct {
+	name     string
+	lines    []string
+	children []*opmlNode
+	index    map[string]*opmlNode
+}
+
+func newOPMLNode(name string) *opmlNode {
+	return &opmlNode{name: name, index: map[string]*opmlNode{}}
+}
+
+// child returns the named child, creating it on first use.
+func (n *opmlNode) child(name string) *opmlNode {
+	if existing, ok := n.index[name]; ok {
+		return existing
+	}
+	created := newOPMLNode(name)
+	n.index[name] = created
+	n.children = append(n.children, created)
+	return created
+}
+
+// writeTo renders the node's feeds and children at the given indentation.
+func (n *opmlNode) writeTo(body *strings.Builder, depth int) {
+	pad := strings.Repeat("  ", depth)
+	for _, line := range n.lines {
+		body.WriteString(pad + line + "\n")
+	}
+	// Sorted so two exports of the same account produce the same bytes; map iteration order is
+	// random and made the output look like it had changed when it had not.
+	sort.SliceStable(n.children, func(i, j int) bool { return n.children[i].name < n.children[j].name })
+	for _, child := range n.children {
+		body.WriteString(pad + `<outline text="` + xmlEscape(child.name) +
+			`" title="` + xmlEscape(child.name) + `">` + "\n")
+		child.writeTo(body, depth+1)
+		body.WriteString(pad + "</outline>\n")
+	}
+}
+
+// redactFeedURL blanks credential-looking query values.
+//
+// RSSHub instances put an access key in the URL (`?key=...`), and an exported OPML is a file
+// people paste into chats and issues. The parameter names are matched rather than the values:
+// a URL with a `key` that is not a credential is rare enough to accept the over-redaction.
+func redactFeedURL(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.RawQuery == "" {
+		return raw
+	}
+	values := parsed.Query()
+	changed := false
+	for name := range values {
+		switch strings.ToLower(name) {
+		case "key", "token", "apikey", "api_key", "access_key", "secret", "code", "password", "sig", "signature":
+			values.Set(name, "REDACTED")
+			changed = true
+		}
+	}
+	if !changed {
+		return raw
+	}
+	parsed.RawQuery = values.Encode()
+	return parsed.String()
 }
 
 func opmlFeedLine(title, feedURL, siteURL string) string {
@@ -367,15 +447,18 @@ type ImportOPMLRequest struct {
 	Content string `json:"content"`
 }
 
-// ImportResult reports what happened to each opml outline.
+// ImportResult reports what the document contained.
+//
+// There is no `failed` list here: this endpoint does no network work, so nothing can fail during
+// it. Per-feed outcomes belong to the subscribe calls the client makes afterwards, and it reports
+// those itself.
 type ImportResult struct {
-	Imported []string `json:"imported"`
-	Failed   []struct {
-		URL     string `json:"url"`
-		Message string `json:"message"`
-	} `json:"failed"`
+	// Found is how many outlines the document held, feeds and folders alike.
+	Found int `json:"found"`
+	// Skipped names outlines that carried no feed URL, so the client can say so rather than
+	// pretending they were imported.
 	Skipped []string `json:"skipped"`
-	// Items carries the same feeds as Imported with their folder and title. The client needs the
+	// Items carries every subscribable feed with its folder and title. The client needs the
 	// folder to file them, and a bare URL list would force it to re-parse the document itself.
 	Items []ImportItem `json:"items"`
 }
@@ -385,6 +468,19 @@ type ImportItem struct {
 	URL      string `json:"url"`
 	Title    string `json:"title"`
 	Category string `json:"category"`
+	// Existing is true when this account already follows the URL. The client counts those
+	// separately: reporting a re-import as "imported 83" when 83 were already there is a lie the
+	// reader cannot see through.
+	Existing bool `json:"existing"`
+}
+
+// storeURL normalises a feed URL the way a subscribe would. A nil fetcher (a test harness that
+// built the handler without one) leaves the URL untouched.
+func (h *Organise) storeURL(raw string) string {
+	if h.fetcher == nil {
+		return strings.TrimSpace(raw)
+	}
+	return h.fetcher.StoreURL(raw)
 }
 
 // ImportOPML answers POST /subscriptions/import.
@@ -394,6 +490,8 @@ type ImportItem struct {
 // the client would never learn which feeds made it. The client drives the per-feed calls instead,
 // which also lets it show progress and report the ones that fail.
 func (h *Organise) ImportOPML(c *gin.Context) {
+	user := middleware.CurrentUser(c)
+
 	var req ImportOPMLRequest
 	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Content) == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "The OPML content is required"})
@@ -406,21 +504,43 @@ func (h *Organise) ImportOPML(c *gin.Context) {
 		return
 	}
 
-	result := ImportResult{Imported: []string{}, Skipped: []string{}, Items: []ImportItem{}}
+	// One query for the whole document instead of one per outline: a 200-feed file would
+	// otherwise issue 200 lookups before the first subscribe call.
+	followed := map[string]bool{}
+	// Compare in the stored form: a file that spells an RSSHub route as a plain https URL on the
+	// configured instance is the same subscription as the `rsshub://` row already saved, and
+	// reporting it as new would be wrong.
+	urls := make([]string, 0, len(outlines))
+	for _, o := range outlines {
+		if o.XMLURL != "" {
+			urls = append(urls, h.storeURL(o.XMLURL))
+		}
+	}
+	if len(urls) > 0 {
+		var rows []string
+		_ = h.store.DB().Table("subscriptions").
+			Joins("JOIN feeds ON feeds.id = subscriptions.feed_id").
+			Where("subscriptions.user_id = ? AND feeds.url IN ?", user.ID, urls).
+			Pluck("feeds.url", &rows).Error
+		for _, u := range rows {
+			followed[u] = true
+		}
+	}
+
+	result := ImportResult{Found: len(outlines), Skipped: []string{}, Items: []ImportItem{}}
 	for _, o := range outlines {
 		if o.XMLURL == "" {
 			result.Skipped = append(result.Skipped, o.Text)
 			continue
 		}
-		result.Imported = append(result.Imported, o.XMLURL)
-		result.Items = append(result.Items, ImportItem{URL: o.XMLURL, Title: o.Text, Category: o.Category})
+		result.Items = append(result.Items, ImportItem{
+			URL:      o.XMLURL,
+			Title:    o.Text,
+			Category: o.Category,
+			Existing: followed[h.storeURL(o.XMLURL)],
+		})
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{
-		"found":    len(outlines),
-		"imported": result.Imported,
-		"skipped":  result.Skipped,
-		"items":    result.Items,
-	}})
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": result})
 }
 
 // ------------------------------------------------------------------ admin feed status

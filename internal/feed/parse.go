@@ -402,6 +402,17 @@ func parseJSONFeed(body []byte) (*Feed, error) {
 			content = it.ContentText
 		}
 
+		// summary is optional in JSON Feed and plenty of generators only ship content_*. Falling
+		// back to the content keeps the list row from rendering blank for those feeds; the stored
+		// content is what the reader shows anyway, so this is the same text one step earlier.
+		description := it.Summary
+		if strings.TrimSpace(description) == "" {
+			description = it.ContentText
+		}
+		if strings.TrimSpace(description) == "" {
+			description = it.ContentHTML
+		}
+
 		author := ""
 		authorURL := ""
 		switch {
@@ -428,7 +439,7 @@ func parseJSONFeed(body []byte) (*Feed, error) {
 			URL:         it.URL,
 			Title:       it.Title,
 			Content:     content,
-			Description: it.Summary,
+			Description: description,
 			Author:      author,
 			AuthorURL:   authorURL,
 			Published:   parseTime(firstNonEmpty(it.DatePublished, it.DateModified)),

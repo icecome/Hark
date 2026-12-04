@@ -100,6 +100,49 @@ func (f *Fetcher) ResolveURL(raw string) (string, error) {
 	return parsed.String(), nil
 }
 
+// StoreURL is the form a subscription should be saved under.
+//
+// A URL that points at the configured RSSHub instance is stored as `rsshub://<route>` so the
+// instance can be moved later without editing every row. Imported OPML is where this matters: a
+// file exported from a client that hardcodes one instance would otherwise pin this account to
+// that host forever, and changing RIVEN_RSSHUB would silently do nothing.
+//
+// Only the configured host is rewritten. A URL pointing at some other RSSHub deployment is a
+// different service and is kept as written.
+func (f *Fetcher) StoreURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return raw
+	}
+	if strings.HasPrefix(raw, "rsshub://") {
+		return "rsshub://" + strings.TrimLeft(strings.TrimPrefix(raw, "rsshub://"), "/")
+	}
+	if f.rsshub == "" {
+		return raw
+	}
+
+	instance, err := url.Parse(f.rsshub)
+	if err != nil || instance.Host == "" {
+		return raw
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(parsed.Host, instance.Host) {
+		return raw
+	}
+
+	route := strings.TrimPrefix(parsed.Path, "/")
+	if route == "" {
+		return raw
+	}
+	// The query is kept: RSSHub instances issue per-route access keys, and dropping it would turn
+	// a working subscription into a 403 on the next poll.
+	stored := "rsshub://" + route
+	if parsed.RawQuery != "" {
+		stored += "?" + parsed.RawQuery
+	}
+	return stored
+}
+
 // Result is what one poll produced.
 type Result struct {
 	// NotModified is true when the feed answered 304; nothing else is set.
