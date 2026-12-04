@@ -56,6 +56,10 @@
   --rs-brand-soft: rgb(0 117 219 / 0.1);
   --rs-brand-ring: rgb(0 117 219 / 0.32);
 
+  /* Switch knobs. Off must clear 3:1 on its own track; on is tuned against the accent fill. */
+  --rs-switch-knob-off: #676767;
+  --rs-switch-knob-on: #FFFFFF;
+
   /* ---------------------------------------------------------------- surfaces
    *
    * Three lightness steps, not one flat plane with lines drawn on it:
@@ -174,6 +178,10 @@
   --rs-shadow-3: 0 10px 30px -12px rgb(0 0 0 / 0.22), 0 2px 6px -2px rgb(0 0 0 / 0.08);
   --rs-shadow-4: 0 24px 64px -16px rgb(0 0 0 / 0.28), 0 8px 20px -8px rgb(0 0 0 / 0.12);
   --rs-scroll-edge: 0 1px 0 var(--rs-line), 0 8px 14px -12px rgb(0 0 0 / 0.35);
+  /* Floating layers: menu, toast, popover. Kept separate from shadow weight — z-index is the
+   * stacking dimension, elevation is the paper-lifting dimension. */
+  --rs-elevation-1: 0 8px 24px -8px rgb(0 0 0 / 0.24), 0 2px 6px -2px rgb(0 0 0 / 0.10);
+  --rs-elevation-2: 0 24px 64px -16px rgb(0 0 0 / 0.28), 0 8px 20px -8px rgb(0 0 0 / 0.12);
 
   /* MD3 state layers: the interaction overlay for any control. */
 
@@ -322,6 +330,8 @@
   --rs-brand-container: var(--rs-accent-container);
   --rs-brand-soft: rgb(41 155 255 / 0.16);
   --rs-brand-ring: rgb(41 155 255 / 0.4);
+  --rs-switch-knob-off: #A3A3A3;
+  --rs-switch-knob-on: #1C1C1C;
 
   --rs-ground: #1C1C1C;
   --rs-surface: #252525;
@@ -363,6 +373,8 @@
   --rs-shadow-3: 0 10px 30px -12px rgb(0 0 0 / 0.7), 0 2px 6px -2px rgb(0 0 0 / 0.4);
   --rs-shadow-4: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.5);
   --rs-scroll-edge: 0 1px 0 var(--rs-line), 0 8px 14px -12px rgb(0 0 0 / 0.8);
+  --rs-elevation-1: 0 8px 24px -8px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.35);
+  --rs-elevation-2: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.5);
 
 }
 
@@ -387,6 +399,8 @@
     --rs-brand-container: var(--rs-accent-container);
     --rs-brand-soft: rgb(41 155 255 / 0.16);
     --rs-brand-ring: rgb(41 155 255 / 0.4);
+    --rs-switch-knob-off: #A3A3A3;
+    --rs-switch-knob-on: #1C1C1C;
 
     --rs-ground: #1C1C1C;
     --rs-surface: #252525;
@@ -418,6 +432,8 @@
     --rs-shadow-3: 0 10px 30px -12px rgb(0 0 0 / 0.7), 0 2px 6px -2px rgb(0 0 0 / 0.4);
     --rs-shadow-4: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.5);
     --rs-scroll-edge: 0 1px 0 var(--rs-line), 0 8px 14px -12px rgb(0 0 0 / 0.8);
+    --rs-elevation-1: 0 8px 24px -8px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.35);
+    --rs-elevation-2: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.5);
 
   }
 }
