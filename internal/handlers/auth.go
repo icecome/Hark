@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -65,6 +66,30 @@ func (h *Auth) SignOut(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "ok"})
 }
 
+// The two answers a failed password attempt can produce.
+//
+// They are separate on purpose. "Email or password is incorrect" is true only when the account has
+// a password and it did not match. An account created without one has never had a password, so that
+// sentence is false about it, and acting on it — reset the password, retype it, ask the
+// administrator to check the account — cannot work. What can work is the enrolment token, and the
+// answer has to say so.
+const (
+	msgBadCredentials = "Email or password is incorrect"
+	msgNotEnrolled    = "This account has not been set up yet. Use the one-time token at /setup to choose its email and password."
+)
+
+// credentialFailure classifies a failed password check.
+//
+// `user` may be nil, which is the unknown-address case: it must answer exactly like a wrong
+// password, or the form becomes an address oracle. Only a known account with no password gets the
+// distinct answer.
+func credentialFailure(user *models.User, err error) (status int, code int, message string) {
+	if user != nil && errors.Is(err, auth.ErrAccountNotEnrolled) {
+		return http.StatusForbidden, 1007, msgNotEnrolled
+	}
+	return http.StatusUnauthorized, 1002, msgBadCredentials
+}
+
 // LoginRequest is the body of POST /api/login.
 type LoginRequest struct {
 	Email    string `json:"email" binding:"required"`
@@ -91,39 +116,8 @@ func (h *Auth) Login(c *gin.Context) {
 		return
 	}
 	if err := auth.CheckPassword(user.PasswordHash, req.Password); err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"code": 1002, "message": "Email or password is incorrect"})
-		return
-	}
-
-	h.issueSession(c, user)
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": NewSessionPayload(user)})
-}
-
-// TokenLoginRequest is the body of POST /api/login/token.
-type TokenLoginRequest struct {
-	Token string `json:"token" binding:"required"`
-}
-
-// LoginWithToken signs in with a one-time token.
-//
-// This is how the first-boot administrator gets in, and also how an administrator hands a new
-// account over. The token is looked up by purpose `setup` only, so an email-verification token
-// cannot be used to log in.
-func (h *Auth) LoginWithToken(c *gin.Context) {
-	var req TokenLoginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "Token is required"})
-		return
-	}
-
-	tok, err := h.store.ConsumeToken(auth.HashToken(req.Token), models.PurposeSetup)
-	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"code": 1002, "message": "This token is invalid, used or expired"})
-		return
-	}
-	user, err := h.store.UserByID(tok.UserID)
-	if err != nil || user.Disabled {
-		c.JSON(http.StatusUnauthorized, gin.H{"code": 1002, "message": "This token is invalid, used or expired"})
+		status, code, message := credentialFailure(user, err)
+		c.JSON(status, gin.H{"code": code, "message": message})
 		return
 	}
 
@@ -304,7 +298,8 @@ func (h *Auth) SignInWithEmail(c *gin.Context) {
 		return
 	}
 	if err := auth.CheckPassword(user.PasswordHash, req.Password); err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"code": 1002, "message": "Email or password is incorrect"})
+		status, code, message := credentialFailure(user, err)
+		c.JSON(status, gin.H{"code": code, "message": message})
 		return
 	}
 

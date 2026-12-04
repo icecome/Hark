@@ -12,8 +12,9 @@ import (
 	"github.com/riven/riven/internal/store"
 )
 
-// Setup drives the first-run flow: the account created on first boot is signed into with a token,
-// then forced to replace the placeholder address and pick a password.
+// Setup drives the first-run flow: the account created on first boot is enrolled with the token
+// printed to the log, which sets its address and password in one step. From then on it signs in
+// like any other account.
 //
 // The order matters. Everything here works without SMTP, so a deployment with no mail server is
 // fully usable; email verification is layered on later and only changes what
@@ -28,36 +29,137 @@ func NewSetup(st *store.Store, auther *Auth) *Setup {
 	return &Setup{store: st, auther: auther}
 }
 
-// Status answers GET /api/setup/status so the shell knows which page to show.
+// EnrolmentRequest is the body of POST /api/setup/enrol.
+type EnrolmentRequest struct {
+	Token    string `json:"token" binding:"required"`
+	Email    string `json:"email" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
+// Enrol answers POST /api/setup/enrol.
+//
+// First boot is an enrolment, not a sign-in. The instance creates one account with a placeholder
+// address and no password, prints a token to its log, and that token is good for exactly one thing:
+// choosing the credentials the account will use from then on. The token is spent inside this
+// request, so there is no window in which a spent credential still authenticates anything, and no
+// session is issued for an account that has not finished enrolling.
+//
+// The alternative shape — token login, then a forced profile page — was rejected because it makes
+// the token a standing sign-in method: the sign-in screen has to describe two credentials whose
+// lifetimes differ, and every reader has to work out which one applies to them. Enrolment has one
+// credential per phase and the screen can stay a password form.
+func (h *Setup) Enrol(c *gin.Context) {
+	var req EnrolmentRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "A token, an email address and a password are required"})
+		return
+	}
+
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	if !strings.Contains(email, "@") {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "Enter a valid email address"})
+		return
+	}
+	// The placeholder must not survive enrolment: it is the address every scanner tries.
+	if email == models.DefaultAdminEmail {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "Choose an address other than the placeholder one"})
+		return
+	}
+	if req.Token == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "The one-time token is required"})
+		return
+	}
+
+	// Hash before spending the token: a rejected password must not burn the only way in.
+	hash, err := auth.HashPassword(req.Password)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": err.Error()})
+		return
+	}
+
+	_, user, err := h.store.RedeemEnrolmentToken(auth.HashToken(req.Token))
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"code":    1002,
+			"message": "This token is invalid, used or expired. An administrator can issue a new one at /admin/users.",
+		})
+		return
+	}
+
+	taken, err := h.store.EmailTaken(email, user.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not check the address"})
+		return
+	}
+	if taken {
+		c.JSON(http.StatusConflict, gin.H{"code": 1005, "message": "That email is already in use"})
+		return
+	}
+
+	user.Email = email
+	user.PasswordHash = hash
+	user.EmailVerifiedAt = nil
+	if err := h.store.SaveUser(user); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not save the account"})
+		return
+	}
+	// The token is spent and the account now has a password, so the enrolment path closes here.
+	_ = h.store.InvalidateTokens(user.ID, models.PurposeSetup)
+
+	h.auther.issueSession(c, user)
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": NewSessionPayload(user)})
+}
+
+// EnrolmentStatus answers GET /api/setup/status.
+//
+// `enrolRequired` is the only thing the shell needs: an instance with no password-capable account
+// has nobody who can sign in, so the sign-in form is the wrong page and this flag routes the
+// browser to /setup instead. It is not "a token exists" — an administrator creating a reader mints
+// a token on an instance that is already running, and that must not divert every visitor.
 func (h *Setup) Status(c *gin.Context) {
 	user := middleware.CurrentUser(c)
+	pending, _ := h.store.EnrolmentPending()
+
 	if user == nil {
-		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"signedIn": false}})
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{
+			"signedIn":      false,
+			"enrolRequired": pending,
+		}})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"code": 0,
 		"data": gin.H{
-			"signedIn":   true,
-			"needsSetup": middleware.NeedsProfileSetup(user),
-			"email":      user.Email,
-			"role":       user.Role,
+			"signedIn":      true,
+			"needsSetup":    middleware.NeedsProfileSetup(user),
+			"enrolRequired": false,
+			"email":         user.Email,
+			"role":          user.Role,
 		},
 	})
 }
 
-// Page serves the setup HTML shell.
+// Page serves the enrolment and profile HTML shells.
 //
 // Plain server-rendered HTML rather than the React app: onboarding has to work even when the web
 // build is missing or out of date, otherwise a broken frontend locks the administrator out of
 // their own instance.
 func (h *Setup) Page(c *gin.Context) {
 	user := middleware.CurrentUser(c)
+	pending, _ := h.store.HasEnrolmentToken()
+	uninitialised, _ := h.store.EnrolmentPending()
+
 	data := gin.H{
 		"HasUser":    user != nil,
 		"NeedsSetup": middleware.NeedsProfileSetup(user),
-		"Email":      "",
-		"Title":      "Set up Riven",
+		"Enrol":      user == nil && pending,
+		// Two different dead ends, and they need different instructions. An instance nobody has
+		// ever signed into needs its first-boot token back; an instance that is running normally
+		// only needs the administrator to issue one more for this particular person.
+		"Exhausted":     user == nil && !pending && uninitialised,
+		"TokenRequired": user == nil && !pending && !uninitialised,
+		"Email":         "",
+		"Title":         "Set up Riven",
 	}
 	if user != nil {
 		data["Email"] = user.Email
@@ -65,16 +167,6 @@ func (h *Setup) Page(c *gin.Context) {
 	c.Header("Content-Type", "text/html; charset=utf-8")
 	c.Status(http.StatusOK)
 	_ = setupTemplate.Execute(c.Writer, data)
-}
-
-// TokenHint reports whether a setup token is still outstanding, so the login page can tell the
-// operator to look at the container log rather than guessing a password.
-func (h *Setup) TokenHint(c *gin.Context) {
-	var count int64
-	_ = h.store.DB().Model(&models.AuthToken{}).
-		Where("purpose = ? AND used_at IS NULL", models.PurposeSetup).
-		Count(&count).Error
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"pendingSetupToken": count > 0}})
 }
 
 // ------------------------------------------------------------------ admin: users
@@ -125,11 +217,13 @@ type CreateUserRequest struct {
 	Password string `json:"password"`
 }
 
-// CreateUser makes an ordinary account and returns a setup token.
+// CreateUser makes an ordinary account and returns an enrolment token.
 //
-// A password is optional. When it is omitted the account is created without one and can only be
-// entered with the returned token, which the administrator hands over out of band — the same
-// mechanism the first-boot account uses, so there is no "initial password" to leak.
+// A password is optional. When it is omitted the account is created without one, and the returned
+// token is the only way to give it one: the holder visits /setup, enters the token, and chooses the
+// address and password the account will use. The token is not a sign-in credential — it cannot open
+// a session, and it stops working the moment the account has a password. That is what keeps "hand
+// over an account" and "hand over a login" from being the same act.
 func (h *Admin) CreateUser(c *gin.Context) {
 	var req CreateUserRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -140,6 +234,13 @@ func (h *Admin) CreateUser(c *gin.Context) {
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	if !strings.Contains(email, "@") {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "Enter a valid email address"})
+		return
+	}
+	// The placeholder address is the one every scanner tries, and it is what the first-boot account
+	// carries until enrolment replaces it. Allowing it here would let a second account be created
+	// on the same address, and the unique index would answer with an opaque constraint failure.
+	if email == models.DefaultAdminEmail {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "Choose an address other than the placeholder one"})
 		return
 	}
 	taken, err := h.store.EmailTaken(email, "")
@@ -161,12 +262,18 @@ func (h *Admin) CreateUser(c *gin.Context) {
 		}
 	}
 
+	handle, err := uniqueHandle(h.store, email, "")
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not allocate a handle"})
+		return
+	}
+
 	user := &models.User{
 		ID:           newID(),
 		Email:        email,
 		PasswordHash: passwordHash,
 		Name:         req.Name,
-		Handle:       deriveHandle(email),
+		Handle:       handle,
 		Role:         models.RoleUser,
 	}
 	if err := h.store.CreateUser(user); err != nil {
@@ -228,10 +335,13 @@ func (h *Admin) SetDisabled(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"id": user.ID, "disabled": user.Disabled}})
 }
 
-// ResetPassword mints a fresh setup token for an account.
+// ResetPassword mints a fresh enrolment token for an account.
 //
-// This is the recovery path that keeps working when no mail server is configured: the
-// administrator issues a token and passes it on.
+// This is the recovery path that keeps working when no mail server is configured. For an account
+// that already has a password the token is not a login: the holder signs in with the password as
+// usual, and the token is only meaningful for an account that has none yet. Issuing one here is
+// how an administrator hands over a newly created account, and how a locked-out account is given a
+// fresh enrolment window.
 func (h *Admin) ResetPassword(c *gin.Context) {
 	id := c.Param("id")
 	user, err := h.store.UserByID(id)

@@ -52,9 +52,8 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 	// ---------------------------------------------------------------- public
 	r.GET("/health", status.Health)
 	r.GET("/api/setup/status", setup.Status)
-	r.GET("/api/setup/token-hint", setup.TokenHint)
+	r.POST("/api/setup/enrol", setup.Enrol)
 	r.POST("/api/login", auther.Login)
-	r.POST("/api/login/token", auther.LoginWithToken)
 
 	// Public on purpose: the client calls this before anyone is signed in, both to read the feature
 	// flags and as its reachability probe. Requiring a session here made every request answer 401,

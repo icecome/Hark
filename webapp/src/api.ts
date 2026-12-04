@@ -182,7 +182,13 @@ export function friendlyError(err: unknown): string {
 
   const known: Record<string, string> = {
     "Email or password is incorrect": "邮箱或密码不正确",
+    "This account has not been set up yet. Use the one-time token at /setup to choose its email and password.":
+      "这个账号还没有设置密码，无法用密码登录。请让管理员在 /admin/users 为它设置初始密码，或用它的一次性令牌在 /setup 完成初始化",
     "This account is disabled": "该账号已被停用",
+    "This token is invalid, used or expired. An administrator can issue a new one at /admin/users.":
+      "令牌无效、已被使用或已过期。请让管理员在 /admin/users 重新签发一个",
+    "Choose an address other than the placeholder one": "请换一个邮箱地址，不能继续用占位地址",
+    "A token, an email address and a password are required": "请填写令牌、邮箱和密码",
     "Authentication required": "登录已失效，请重新登录",
     "Finish setting up the administrator account first": "请先在设置页完成账号初始化",
     "That email is already in use": "该邮箱已被占用",
@@ -231,6 +237,38 @@ export async function getSession(): Promise<SessionUser | null> {
   return body.user ?? null
 }
 
+/**
+ * Reports whether this instance has finished enrolment.
+ *
+ * A deployment that has never completed first run has no account anyone can sign in with, so the
+ * sign-in form is the wrong page: the shell routes the browser to /setup instead of showing a form
+ * whose every submission fails.
+ */
+export async function getSetupStatus(): Promise<{ enrolRequired: boolean }> {
+  const body = await request<Envelope<{ enrolRequired?: boolean }>>("/api/setup/status")
+  return { enrolRequired: Boolean(body.data?.enrolRequired) }
+}
+
+/**
+ * Enrols the first-boot account.
+ *
+ * The one-time token is an enrolment credential, not a login: it is exchanged for an address and a
+ * password, and the session it returns is the account's first. It works once.
+ */
+export async function enrol(input: {
+  token: string
+  email: string
+  password: string
+}): Promise<SessionUser> {
+  const body = await request<Envelope<{ user: SessionUser | null }>>("/api/setup/enrol", {
+    method: "POST",
+    body: JSON.stringify(input),
+  })
+  const user = body.data?.user
+  if (!user) throw new ApiError(500, "no_user", "初始化没有返回账号")
+  return user
+}
+
 /** Signs in with an email and password. */
 export async function signIn(email: string, password: string): Promise<SessionUser> {
   const body = await request<{ user: SessionUser | null }>("/better-auth/sign-in/email", {
@@ -246,22 +284,6 @@ export async function signOut(): Promise<void> {
   await request<void>("/better-auth/sign-out", { method: "POST" })
 }
 
-/**
- * Signs in with a one-time setup token.
- *
- * This is the only way into a freshly deployed instance: the first-boot account has no password,
- * and the terminal prints a token exactly once. Without this path the new frontend could not be
- * entered at all until an administrator had been created some other way.
- */
-export async function signInWithToken(token: string): Promise<SessionUser> {
-  const body = await request<{ data?: { user: SessionUser | null } }>("/api/login/token", {
-    method: "POST",
-    body: JSON.stringify({ token }),
-  })
-  const user = body.data?.user
-  if (!user) throw new ApiError(500, "no_user", "令牌登录没有返回账号")
-  return user
-}
 
 /** Changes the address, display name or password. */
 export async function updateAccount(input: {

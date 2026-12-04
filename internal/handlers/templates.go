@@ -57,10 +57,27 @@ var setupTemplate = template.Must(template.New("setup").Parse(`<!doctype html>
     border-radius: var(--radius-control); cursor: pointer;
   }
   button:disabled { opacity: .55; cursor: default; }
+  /* The alternative credential is a second way in, not a second primary action: two accent buttons
+   * stacked read as a choice of equal weight, which is exactly the ambiguity this page has to
+   * remove. Same box, quieter fill. */
+  button.secondary {
+    color: var(--text); background: var(--canvas); border: 1px solid var(--border);
+  }
   .msg { margin-top: 14px; padding: 10px 12px; border-radius: var(--radius-control); font-size: 13px; }
   .msg.err { background: rgb(220 38 38 / .1); color: var(--danger); }
   .msg.ok { background: rgb(59 130 246 / .1); color: var(--accent); }
   .hint { margin-top: 18px; color: var(--text-2); font-size: 12.5px; }
+  /* The setup page has no navigation; a link here is always an escape hatch, so it carries the
+   * accent the primary button uses rather than the browser's default visited-purple. */
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  /* The alternative credential is a section of its own, separated from the form above it so the
+   * two never read as one form with two submit buttons. */
+  h2 {
+    margin: 26px 0 0; padding-top: 20px; border-top: 1px solid var(--border);
+    font-size: 15px; font-weight: 600; letter-spacing: -.005em;
+  }
+  h2 + .sub { margin-bottom: 0; }
   code {
     padding: 1px 5px; border-radius: 5px; background: var(--canvas);
     font: 12px ui-monospace, "Cascadia Mono", monospace;
@@ -85,22 +102,33 @@ var setupTemplate = template.Must(template.New("setup").Parse(`<!doctype html>
   <h1>You are signed in</h1>
   <p class="sub">Your account is ready.</p>
   <button onclick="location.href='/'">Open Riven</button>
+{{else if .Exhausted}}
+  <h1>Enrolment token expired</h1>
+  <p class="sub">No account on this instance has a password yet, and the one-time token from first boot has expired or was already used. Nothing can sign in until it is reissued.</p>
+  <p class="hint">The first-boot token is printed in the container log and expires after 24 hours by default:</p>
+  <p class="hint"><code class="cmd">docker compose logs riven | grep token</code></p>
+  <p class="hint">If it has expired, an administrator has to issue a fresh one for the account at <code>/admin/users</code>.</p>
+{{else if .TokenRequired}}
+  <h1>A token is required</h1>
+  <p class="sub">This page sets up an account from a one-time token. You do not have one yet, and there is nothing to sign in with here.</p>
+  <p class="hint">Already have an account? <a href="/">Sign in with your email and password</a>.</p>
+  <p class="hint">Need an account? An administrator creates it at <code>/admin/users</code> and hands you the token it prints.</p>
 {{else}}
-  <h1>Sign in</h1>
-  <p class="sub">Use your password, or the one-time token printed in the container log.</p>
-  <form id="tokenform">
+  <h1>First run</h1>
+  <p class="sub">This instance was just deployed. Enter the one-time token from the container log, then choose the email address and password this account will use from now on.</p>
+  <form id="enrolform">
     <label for="token">One-time token</label>
     <input id="token" autocomplete="off" placeholder="ABCD-EFGH-IJKL-MNOP">
-    <button type="submit">Sign in with token</button>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" type="password" minlength="8" autocomplete="new-password" required>
+    <label for="confirm">Confirm password</label>
+    <input id="confirm" type="password" minlength="8" autocomplete="new-password" required>
+    <button type="submit">Set up account</button>
   </form>
-  <form id="passform">
-    <label for="pemail">Email</label>
-    <input id="pemail" type="email" autocomplete="username">
-    <label for="ppass">Password</label>
-    <input id="ppass" type="password" autocomplete="current-password">
-    <button type="submit">Sign in</button>
-  </form>
-  <p class="hint">First boot? The setup token is in the container log: <code>docker compose logs folo</code></p>
+  <p class="hint">The token works once and expires after 24 hours. After this step you sign in with the email and password you set here.</p>
+  <p class="hint">Where is the token? <code class="cmd">docker compose logs riven | grep token</code></p>
 {{end}}
 <div class="msg" id="msg" hidden></div>
 </div>
@@ -138,26 +166,19 @@ if (profile) {
     } catch (err) { say(err.message); }
   });
 }
-const tokenform = document.getElementById('tokenform');
-if (tokenform) {
-  tokenform.addEventListener('submit', async (e) => {
+const enrolform = document.getElementById('enrolform');
+if (enrolform) {
+  enrolform.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const token = document.getElementById('token').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const confirm = document.getElementById('confirm').value;
+    if (password !== confirm) return say('The two passwords do not match.');
+    if (password.length < 8) return say('Use at least 8 characters.');
     try {
-      await post('/api/login/token', { token: document.getElementById('token').value.trim() });
-      location.reload();
-    } catch (err) { say(err.message); }
-  });
-}
-const passform = document.getElementById('passform');
-if (passform) {
-  passform.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      await post('/api/login', {
-        email: document.getElementById('pemail').value.trim(),
-        password: document.getElementById('ppass').value,
-      });
-      location.reload();
+      await post('/api/setup/enrol', { token, email, password });
+      location.href = '/';
     } catch (err) { say(err.message); }
   });
 }
@@ -273,7 +294,10 @@ var usersTemplate = template.Must(template.New("users").Parse(`<!doctype html>
     </table>
     <div class="add">
       <input id="new-email" type="email" placeholder="reader@example.com" style="flex:1;min-width:220px">
-      <input id="new-name" placeholder="Display name" style="width:160px">
+      <input id="new-name" placeholder="Display name" style="width:150px">
+      <!-- Optional on purpose: with a password the account is usable immediately; without one it
+           can only be entered by redeeming the token this form prints. -->
+      <input id="new-password" type="password" placeholder="Initial password (optional)" style="width:200px" autocomplete="new-password">
       <button class="primary" id="create">Create account</button>
     </div>
   </div>
@@ -297,11 +321,21 @@ async function call(url, method, body) {
 document.getElementById('create').addEventListener('click', async () => {
   const email = document.getElementById('new-email').value.trim();
   const name = document.getElementById('new-name').value.trim();
+  const password = document.getElementById('new-password').value;
   if (!email) return show('An email address is required.');
+  if (password && password.length < 8) return show('The password must be at least 8 characters.');
   try {
-    const r = await call('/api/admin/users', 'POST', { email, name });
-    show('Account created.\nEmail: ' + r.data.email + '\nToken: ' + r.data.token +
-         '\n\nHand this over; it expires in 7 days and works once.');
+    const r = await call('/api/admin/users', 'POST', { email, name, password });
+    show('Account created.
+Email: ' + r.data.email + '
+Token: ' + r.data.token +
+         '
+
+' + (password
+           ? 'The account can sign in with the password you set. The token above is a reset credential.'
+           : 'No password was set: the holder has to open /setup and redeem the token above.') +
+         '
+The token expires in 7 days and works once.');
     setTimeout(() => location.reload(), 100);
   } catch (e) { show(e.message); }
 });

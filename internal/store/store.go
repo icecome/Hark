@@ -84,6 +84,22 @@ func (s *Store) ListUsers() ([]models.User, error) {
 	return users, err
 }
 
+// HandleTaken reports whether another account already uses the handle.
+//
+// The column is unique, so a caller that derives a handle from an address has to check it before
+// inserting: two addresses that differ only after the "@" produce the same local part, and the
+// insert fails with a constraint error that reads like an unrelated database fault.
+func (s *Store) HandleTaken(handle, exceptUserID string) (bool, error) {
+	q := s.db.Model(&models.User{}).Where("LOWER(handle) = ?", strings.ToLower(strings.TrimSpace(handle)))
+	if exceptUserID != "" {
+		q = q.Where("id <> ?", exceptUserID)
+	}
+	var n int64
+	if err := q.Count(&n).Error; err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
 
 // EmailTaken reports whether another account already uses the address.
 func (s *Store) EmailTaken(email, exceptUserID string) (bool, error) {
@@ -143,9 +159,78 @@ func (s *Store) InvalidateTokens(userID string, purpose models.TokenPurpose) err
 		Delete(&models.AuthToken{}).Error
 }
 
+// RedeemEnrolmentToken spends an enrolment token and returns its account.
+//
+// An enrolment token is not a sign-in credential. It proves "you were handed this out of band" and
+// buys exactly one action: setting the address and password the account will use from then on. It
+// is spent here, before the caller sees the account, so a second submission finds nothing.
+//
+// Both flows share it on purpose. The token minted at first boot enrols the placeholder account;
+// a token an administrator issues later enrols a new account that was created without a password,
+// or re-opens an account whose owner is locked out. Uniform redemption means one rule to reason
+// about, and no path where a token can open a session without also setting a password.
+func (s *Store) RedeemEnrolmentToken(tokenHash string) (*models.AuthToken, *models.User, error) {
+	var tok models.AuthToken
+	err := s.db.Where("token_hash = ? AND purpose = ?", tokenHash, models.PurposeSetup).First(&tok).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil, auth.ErrInvalidToken
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	now := time.Now().UTC()
+	if tok.UsedAt != nil || now.After(tok.ExpiresAt) {
+		return nil, nil, auth.ErrInvalidToken
+	}
 
+	user, err := s.UserByID(tok.UserID)
+	if err != nil || user.Disabled {
+		return nil, nil, auth.ErrInvalidToken
+	}
 
+	tok.UsedAt = &now
+	if err := s.db.Save(&tok).Error; err != nil {
+		return nil, nil, err
+	}
+	return &tok, user, nil
+}
 
+// HasEnrolmentToken reports whether any enrolment token can still be redeemed.
+//
+// This is a page-level question, not an account-level one: the /setup form is reachable to anyone
+// holding a token, and the page only needs to know whether such a token exists at all.
+func (s *Store) HasEnrolmentToken() (bool, error) {
+	var n int64
+	err := s.db.Model(&models.AuthToken{}).
+		Where("purpose = ? AND used_at IS NULL AND expires_at > ?", models.PurposeSetup, time.Now().UTC()).
+		Count(&n).Error
+	return n > 0, err
+}
+
+// CountPasswordAccounts reports how many enabled accounts can be signed into with a password.
+func (s *Store) CountPasswordAccounts() (int64, error) {
+	var n int64
+	err := s.db.Model(&models.User{}).
+		Where("disabled = ? AND password_hash <> ''", false).
+		Count(&n).Error
+	return n, err
+}
+
+// EnrolmentPending reports whether the instance has never been initialised.
+//
+// The distinction matters. "A token is outstanding" is not the same as "this instance is not set
+// up": an administrator who creates a reader account mints a token on an instance that is already
+// running, and sending every signed-out visitor to /setup because of it would be wrong.
+//
+// The real question is whether anything can sign in at all. Zero password-capable accounts means
+// the only way in is enrolment, so the sign-in form is the wrong page and /setup is the right one.
+func (s *Store) EnrolmentPending() (bool, error) {
+	accounts, err := s.CountPasswordAccounts()
+	if err != nil {
+		return false, err
+	}
+	return accounts == 0, nil
+}
 
 // ------------------------------------------------------------------ sessions
 

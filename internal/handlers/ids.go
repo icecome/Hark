@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/riven/riven/internal/snowflake"
+	"github.com/riven/riven/internal/store"
 )
 
 // newID returns an id for a new row.
@@ -20,8 +22,9 @@ func newID() string {
 
 // deriveHandle turns an address into a handle the client can display.
 //
-// The handle column is unique, so a collision appends a short suffix instead of failing the
-// account creation.
+// The handle column is unique. This function only derives the base form; a caller that inserts a
+// row must go through uniqueHandle, or two addresses sharing a local part collide on insert and
+// the account creation fails with a constraint error.
 func deriveHandle(email string) string {
 	local := email
 	if at := strings.IndexByte(email, '@'); at > 0 {
@@ -45,4 +48,30 @@ func deriveHandle(email string) string {
 		cleaned = cleaned[:40]
 	}
 	return cleaned
+}
+
+// uniqueHandle returns a handle that no other account is using.
+//
+// Two addresses that differ only after the "@" — icecome@qq.com and icecome@gmail.com — derive the
+// same base handle, and the column is unique. The earlier code inserted the base form and let the
+// database reject it, which surfaced as "Could not create the account" with no explanation while
+// the real cause sat in the server log as a constraint error.
+//
+// The suffix is a counter, not a random string: a reader sees this handle next to their address,
+// so "icecome2" is legible and stable in a way "icecome-a7f3" is not.
+func uniqueHandle(st *store.Store, email, exceptUserID string) (string, error) {
+	base := deriveHandle(email)
+	candidate := base
+	for n := 2; n <= 100; n++ {
+		taken, err := st.HandleTaken(candidate, exceptUserID)
+		if err != nil {
+			return "", err
+		}
+		if !taken {
+			return candidate, nil
+		}
+		// The column is 60 wide and the base is capped at 40, so the suffix always fits.
+		candidate = fmt.Sprintf("%s%d", base, n)
+	}
+	return "", fmt.Errorf("no free handle derived from %q", email)
 }

@@ -26,6 +26,14 @@ var ErrInvalidToken = errors.New("token is invalid or expired")
 // ErrBadPassword is returned when the stored hash does not match.
 var ErrBadPassword = errors.New("password does not match")
 
+// ErrAccountNotEnrolled is returned when the account has no password at all.
+//
+// It is deliberately not ErrBadPassword. An account created without a password has never had one,
+// so no password can be "incorrect", and answering "incorrect" sends its holder to reset a
+// credential that does not exist. Callers that only care whether the attempt failed still treat
+// any non-nil error the same way; the ones that can say something useful check for this.
+var ErrAccountNotEnrolled = errors.New("account has no password")
+
 // bcryptCost is 12: about 250ms on a modern core, high enough to make offline guessing expensive
 // without a visible login delay beyond the first request.
 const bcryptCost = 12
@@ -51,11 +59,13 @@ func HashPassword(plain string) (string, error) {
 
 // CheckPassword compares a plaintext password with a stored hash.
 //
-// An empty hash means the account has no password yet (the account created on first boot), and
-// the comparison fails rather than accepting anything.
+// An empty hash means the account has no password yet — the account created on first boot, or one
+// an administrator created to be handed over by token. The comparison fails rather than accepting
+// anything, and it fails with ErrAccountNotEnrolled so the caller can tell "never had a password"
+// apart from "wrong password" instead of reporting both as a credential mismatch.
 func CheckPassword(storedHash, plain string) error {
 	if storedHash == "" {
-		return ErrBadPassword
+		return ErrAccountNotEnrolled
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(storedHash), []byte(plain)); err != nil {
 		if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {

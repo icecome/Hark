@@ -20,6 +20,7 @@ import {
   getEntry,
   getPreferences,
   getSession,
+  getSetupStatus,
   listCategories,
   listEntries,
   listFeeds,
@@ -92,8 +93,17 @@ function Root() {
   const [booting, setBooting] = useState(true)
 
   useEffect(() => {
-    getSession()
-      .then(setUser)
+    // Two questions, one page load. A signed-out visitor on an instance that has never finished
+    // enrolment cannot sign in at all, so the form is the wrong answer there: /setup is the only
+    // page that can do anything, and sending them to it directly saves a failed submission.
+    Promise.all([getSession(), getSetupStatus().catch(() => ({ enrolRequired: false }))])
+      .then(([nextUser, setup]) => {
+        if (!nextUser && setup.enrolRequired) {
+          window.location.assign("/setup")
+          return
+        }
+        setUser(nextUser)
+      })
       .catch(() => setUser(null))
       .finally(() => setBooting(false))
   }, [])
