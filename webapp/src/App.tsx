@@ -40,10 +40,11 @@ import {
   updateSubscription,
 } from "./api"
 import { AddFeedSheet } from "./components/AddFeedSheet"
+import { EditFeedSheet } from "./components/EditFeedSheet"
 import { ColumnDivider } from "./components/ColumnDivider"
 import { ContextMenu, type MenuEntry } from "./components/ContextMenu"
+import { DialogProvider, useDialog } from "./components/DialogHost"
 import { EntryList } from "./components/EntryList"
-import { PromptDialog, type PromptState } from "./components/PromptDialog"
 import { Rail } from "./components/Rail"
 import { Reader } from "./components/Reader"
 import { SettingsPage, normalizeSection } from "./components/SettingsPage"
@@ -51,6 +52,7 @@ import { ToastProvider, useToast } from "./components/Toast"
 import {
   IconCopy,
   IconDoneAll,
+  IconEditSquare,
   IconEyeOff,
   IconFolder,
   IconFolderOff,
@@ -74,6 +76,15 @@ import { useContextMenu } from "./hooks/useContextMenu"
 import { useRoute } from "./hooks/useRoute"
 import type { Selection } from "./lib/selection"
 import { selectionKey } from "./lib/selection"
+import {
+  type FeedSort,
+  type SortField,
+  loadFeedSort,
+  naturalDesc,
+  saveFeedSort,
+  SORT_FIELDS,
+  sortDirections,
+} from "./lib/sort"
 import { ALL_VIEWS, VIEWS } from "./lib/views"
 import { SignIn } from "./screens/SignIn"
 
@@ -83,7 +94,9 @@ const PAGE_SIZE = 30
 export default function App() {
   return (
     <ToastProvider>
-      <Root />
+      <DialogProvider>
+        <Root />
+      </DialogProvider>
     </ToastProvider>
   )
 }
@@ -130,6 +143,7 @@ function Root() {
 
 function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: () => void }) {
   const toast = useToast()
+  const dialog = useDialog()
   const [appearance, setAppearance] = useAppearance()
 
   const [feeds, setFeeds] = useState<Feed[]>([])
@@ -169,6 +183,9 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
   const [detailError, setDetailError] = useState("")
 
   const [showAddFeed, setShowAddFeed] = useState(false)
+  // The subscription being edited, or null. Held as the row itself rather than an id so the sheet
+  // opens with the values the reader is looking at, without a second round trip.
+  const [editingFeed, setEditingFeed] = useState<Feed | null>(null)
 
   const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES)
 
@@ -571,6 +588,10 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
 
   // ---------------------------------------------------------------- context menus
 
+  // The tree's ordering is a view preference, not server state: it decides what the reader sees
+  // first, not what the account contains, so it lives on the device next to the column widths.
+  const [feedSort, setFeedSort] = useState<FeedSort>(loadFeedSort)
+
   // One array identity for the whole render. Building it inline handed the settings window a new
   // prop every time, so its grouped-feed list recomputed on every keystroke elsewhere.
   const categoryNames = useMemo(
@@ -579,7 +600,6 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
   )
 
   const contextMenu = useContextMenu()
-  const [prompt, setPrompt] = useState<PromptState | null>(null)
 
   /** Applies a read state to a set of rows in every list that could be showing them. */
   const patchRead = useCallback(
@@ -730,7 +750,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         label: "新建分类…",
         icon: <IconFolder size={16} />,
         onSelect: () =>
-          setPrompt({
+          void dialog.open({
             title: "新建分类",
             description: `把「${feed.title}」放进一个新分类。`,
             label: "分类名称",
@@ -749,7 +769,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
           }),
       },
     ],
-    [categories, categoryNames, changeFeed, refreshSidebar, toast],
+    [categories, categoryNames, changeFeed, dialog, refreshSidebar, toast],
   )
 
   /** The submenu that moves a feed between the view tabs. */
@@ -804,7 +824,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
           label: "新建列表…",
           icon: <IconPlaylistAdd size={16} />,
           onSelect: () =>
-            setPrompt({
+            void dialog.open({
               title: "新建列表",
               description: `创建一个包含「${feed.title}」的列表。`,
               label: "列表名称",
@@ -819,7 +839,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         },
       ]
     },
-    [lists, refreshSidebar, toast],
+    [dialog, lists, refreshSidebar, toast],
   )
 
   const feedMenu = useCallback(
@@ -863,7 +883,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         label: "重命名订阅",
         icon: <IconPen size={16} />,
         onSelect: () =>
-          setPrompt({
+          void dialog.open({
             title: "重命名订阅",
             label: "显示名称",
             initial: feed.title,
@@ -875,6 +895,15 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
               void refreshSidebar()
             },
           }),
+      },
+      {
+        // Renaming stays its own one-field action above: it is the edit a reader makes most often.
+        // This is everything else a subscription owns, including its address.
+        kind: "item",
+        id: "edit",
+        label: "编辑订阅…",
+        icon: <IconEditSquare size={16} />,
+        onSelect: () => setEditingFeed(feed),
       },
       { kind: "separator" },
       {
@@ -929,7 +958,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         icon: <IconUnsubscribe size={16} />,
         danger: true,
         onSelect: () =>
-          setPrompt({
+          void dialog.open({
             title: "取消订阅",
             description: `取消订阅「${feed.title}」？已经下载的文章会保留，重新订阅后仍然可见。`,
             confirmLabel: "取消订阅",
@@ -942,7 +971,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
           }),
       },
     ],
-    [changeFeed, folderSubmenu, listSubmenu, loadPage, refreshSidebar, toast, viewSubmenu],
+    [changeFeed, dialog, folderSubmenu, listSubmenu, loadPage, refreshSidebar, toast, viewSubmenu],
   )
 
   const categoryMenu = useCallback(
@@ -975,7 +1004,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
           label: "重命名分类",
           icon: <IconPen size={16} />,
           onSelect: () =>
-            setPrompt({
+            void dialog.open({
               title: "重命名分类",
               label: "分类名称",
               initial: name,
@@ -994,7 +1023,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
           label: "取消分类分组",
           icon: <IconFolderOff size={16} />,
           onSelect: () =>
-            setPrompt({
+            void dialog.open({
               title: "取消分类分组",
               description: `删除分类「${name}」？里面的 ${members.length} 个订阅不会被取消，只是不再归入该分类。`,
               confirmLabel: "取消分组",
@@ -1008,7 +1037,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         },
       ]
     },
-    [feeds, refreshSidebar, toast],
+    [dialog, feeds, refreshSidebar, toast],
   )
 
   const listMenu = useCallback(    (list: ReadingList): MenuEntry[] => [
@@ -1038,7 +1067,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         label: "重命名列表",
         icon: <IconPen size={16} />,
         onSelect: () =>
-          setPrompt({
+          void dialog.open({
             title: "重命名列表",
             label: "列表名称",
             initial: list.title,
@@ -1058,7 +1087,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         icon: <IconTrash size={16} />,
         danger: true,
         onSelect: () =>
-          setPrompt({
+          void dialog.open({
             title: "删除列表",
             description: `删除列表「${list.title}」？里面的订阅不会被取消。`,
             confirmLabel: "删除",
@@ -1071,7 +1100,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
           }),
       },
     ],
-    [refreshSidebar, toast],
+    [dialog, refreshSidebar, toast],
   )
 
   /**
@@ -1161,6 +1190,53 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
       current.kind === "all" || current.kind === "unread" ? current : { kind: "all" },
     )
   }, [])
+  const changeFeedSort = useCallback((next: FeedSort) => {
+    setFeedSort(next)
+    saveFeedSort(next)
+  }, [])
+  /**
+   * The ordering menu: the field, a rule, then the two directions.
+   *
+   * Field and direction are two questions, not four combinations. A flat list of "未读降序 / 未读
+   * 升序 / 名称升序 / 名称降序" makes the reader scan four rows to answer the second question, and it
+   * grows as a product the moment a third field appears. The panel hangs off the button that opened
+   * it rather than at the pointer, so it never covers the tree it is about to reorder.
+   */
+  const openSortMenu = useCallback(
+    (event: React.MouseEvent) => {
+      const pickField = (field: SortField) => changeFeedSort({ field, desc: naturalDesc(field) })
+      contextMenu.open(
+        event,
+        [
+          ...SORT_FIELDS.map((item) => ({
+            kind: "item" as const,
+            id: `sort-field-${item.value}`,
+            label: item.label,
+            checked: feedSort.field === item.value,
+            onSelect: () => pickField(item.value),
+          })),
+          { kind: "separator" as const },
+          ...sortDirections(feedSort.field).map((item) => ({
+            kind: "item" as const,
+            id: `sort-dir-${item.desc ? "desc" : "asc"}`,
+            label: item.label,
+            checked: feedSort.desc === item.desc,
+            onSelect: () => changeFeedSort({ field: feedSort.field, desc: item.desc }),
+          })),
+        ],
+        // Anchored to the header band, not to the button: a panel under the button covers the very
+        // rows the choice is about to reorder, and a panel beside the button would still sit on top
+        // of the band it belongs to. Anchoring the band and opening to its right puts the whole
+        // panel outside the rail, so the tree stays readable while the choice is being made.
+        {
+          anchor: (event.currentTarget as HTMLElement).closest<HTMLElement>(".view-head") ?? undefined,
+          placement: "side",
+          compact: true,
+        },
+      )
+    },
+    [changeFeedSort, contextMenu, feedSort.desc, feedSort.field],
+  )
   const openRow = useCallback((entry: Entry) => void openEntry(entry), [openEntry])
   const markAll = useCallback(() => void markAllRead(), [markAllRead])
   const loadMore = useCallback(() => void loadPage(cursor), [cursor, loadPage])
@@ -1199,7 +1275,29 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
     [navigate],
   )
   const closeAddFeed = useCallback(() => setShowAddFeed(false), [])
+  const closeEditFeed = useCallback(() => setEditingFeed(null), [])
   const refreshSidebarLater = useCallback(() => void refreshSidebar(), [refreshSidebar])
+
+  /**
+   * Finishes an edit, keeping the reader where they were.
+   *
+   * A new address moves the subscription onto another feed, so the id the sheet reports can differ
+   * from the one the selection holds. Following it is what stops the edit from looking like it
+   * deleted the row the reader was reading.
+   */
+  const finishFeedEdit = useCallback(
+    (previousId: string, nextId: string) => {
+      if (previousId !== nextId) {
+        setSelection((current) =>
+          current.kind === "feed" && current.feedId === previousId
+            ? { kind: "feed", feedId: nextId }
+            : current,
+        )
+      }
+      refreshSidebarLater()
+    },
+    [refreshSidebarLater],
+  )
 
   // Column widths are a layout concern, so they live beside the shell rather than in settings: the
   // dividers are the only control, and the choice follows the device.
@@ -1226,6 +1324,8 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
           hideReadFeeds={preferences.hideReadFeeds}
           groupFeedsBySite={preferences.groupFeedsBySite}
           view={activeView}
+          sort={feedSort}
+          onSortMenu={openSortMenu}
           loading={sidebarLoading}
           query={query}
           onViewChange={changeView}
@@ -1312,6 +1412,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
           onClose={closeSettings}
           onSignedOut={onSignedOut}
           onChanged={refreshSidebarLater}
+          onEditFeed={setEditingFeed}
         />
       )}
 
@@ -1323,16 +1424,26 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         />
       )}
 
+      {editingFeed && (
+        <EditFeedSheet
+          feed={editingFeed}
+          categories={categories}
+          onClose={closeEditFeed}
+          onSaved={(feedId) => finishFeedEdit(editingFeed.id, feedId)}
+        />
+      )}
+
       {contextMenu.menu && (
         <ContextMenu
           x={contextMenu.menu.x}
           y={contextMenu.menu.y}
           entries={contextMenu.menu.entries}
+          anchor={contextMenu.menu.anchor}
+          placement={contextMenu.menu.placement}
+          compact={contextMenu.menu.compact}
           onClose={contextMenu.close}
         />
       )}
-
-      {prompt && <PromptDialog state={prompt} onClose={() => setPrompt(null)} />}
 
       {/* Keyboard shortcuts a reader expects: j/k move, s stars, r toggles read. */}
       <Shortcuts
@@ -1341,7 +1452,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         onOpen={(entry) => void openEntry(entry)}
         onStar={(entry) => void toggleStar(entry)}
         onRead={(entry) => void toggleRead(entry)}
-        enabled={!settingsSection && !showAddFeed && !query}
+        enabled={!settingsSection && !showAddFeed && !editingFeed && !query}
       />
     </div>
   )

@@ -136,6 +136,19 @@ function startFeedServer() {
 </channel></rss>`)
         return
       }
+      // A third feed, so the edit-address check has somewhere to move a subscription to.
+      if (req.url === "/feed3.xml") {
+        res.writeHead(200, { "content-type": "application/rss+xml" })
+        res.end(`<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>Third Blog</title>
+  <link>http://127.0.0.1:${FEED_PORT}/noicon</link>
+  <description>third</description>
+  <item><title>Third only</title><link>http://127.0.0.1:${FEED_PORT}/article?id=t1</link>
+  <guid>third-1</guid><pubDate>Mon, 24 Nov 2025 08:00:00 +0000</pubDate></item>
+</channel></rss>`)
+        return
+      }
       res.writeHead(404)
       res.end("not found")
     })
@@ -468,6 +481,92 @@ async function main() {
     res = await http("/categories")
     check("the category is listed", res.json?.data?.some?.((c) => c.name === "Tech") === true, JSON.stringify(res.json?.data))
 
+    // ------------------------------------------------------------ M3: edit a subscription
+    //
+    // The address is the interesting field: it is not a column on the subscription, so changing it
+    // has to move the row onto another feed instead of rewriting the shared feed row. Both halves
+    // of that are asserted — the row moves, and the old feed keeps its entries for whoever else
+    // follows it.
+    res = await http("/subscriptions", {
+      method: "PATCH",
+      body: JSON.stringify({ feedId: feedID, title: "Renamed Blog", view: 2 }),
+    })
+    check("editing a subscription's title and view succeeds", res.status === 200, String(res.status))
+    check("the edit reports the feed it left on", res.json?.data?.feedId === feedID, JSON.stringify(res.json?.data))
+
+    res = await http("/api/v1/feeds")
+    let editedFeed = (res.json?.items ?? []).find((f) => f.id === feedID)
+    check("the new title is the one the sidebar reads", editedFeed?.title === "Renamed Blog", String(editedFeed?.title))
+    check("the new view is stored", editedFeed?.view === 2, String(editedFeed?.view))
+
+    // The account follows two feeds here (the test blog and the icon-less one), so the count is
+    // the baseline a move must not change.
+    res = await http("/subscriptions")
+    const subscriptionsBeforeMove = res.json?.data?.length
+
+    const thirdURL = `http://127.0.0.1:${FEED_PORT}/feed3.xml`
+    res = await http("/subscriptions", {
+      method: "PATCH",
+      body: JSON.stringify({ feedId: feedID, url: thirdURL }),
+    })
+    check("changing the subscription address succeeds", res.status === 200, `${res.status} ${res.text.slice(0, 160)}`)
+    const movedID = res.json?.data?.feedId
+    check("the address change reports the new feed id", Boolean(movedID) && movedID !== feedID, String(movedID))
+
+    res = await http("/api/v1/feeds")
+    const movedFeed = (res.json?.items ?? []).find((f) => f.id === movedID)
+    check("the subscription now points at the new address", movedFeed?.url === thirdURL, String(movedFeed?.url))
+    check("the old feed is no longer in this account's list", !(res.json?.items ?? []).some((f) => f.id === feedID), "the old row is still listed")
+    check(
+      "the fields that were not sent are kept",
+      movedFeed?.title === "Renamed Blog" && movedFeed?.view === 2,
+      JSON.stringify({ title: movedFeed?.title, view: movedFeed?.view }),
+    )
+
+    // A move transfers the subscription; it does not add a second one alongside it.
+    res = await http("/subscriptions")
+    check(
+      "the move does not add a subscription",
+      res.json?.data?.length === subscriptionsBeforeMove,
+      `${res.json?.data?.length} vs ${subscriptionsBeforeMove}`,
+    )
+
+    // Moving onto a feed the account already follows would violate the (user, feed) unique index.
+    res = await http("/subscriptions", {
+      method: "PATCH",
+      body: JSON.stringify({ feedId: movedID, url: thirdURL }),
+    })
+    check("re-pointing at the same address is a no-op", res.status === 200 && res.json?.data?.feedId === movedID, String(res.status))
+
+    // Moving onto a feed this account already follows would break the (user, feed) unique index.
+    // The handler checks first so the reader gets a sentence instead of a constraint error. Both
+    // rows are followed here: the icon-less feed, and the third feed the first one moved onto.
+    res = await http("/subscriptions", {
+      method: "PATCH",
+      body: JSON.stringify({ feedId: noIconFeedID, url: thirdURL }),
+    })
+    check("moving onto a feed already followed is refused", res.status === 409, `${res.status} ${res.text.slice(0, 120)}`)
+
+    res = await http("/subscriptions", {
+      method: "PATCH",
+      body: JSON.stringify({ feedId: movedID, url: "not a url" }),
+    })
+    check("a malformed address is refused", res.status === 400, `${res.status} ${res.text.slice(0, 120)}`)
+
+    res = await http("/api/v1/feeds")
+    const afterBadURL = (res.json?.items ?? []).find((f) => f.id === movedID)
+    check("a refused address leaves the subscription alone", afterBadURL?.url === thirdURL, String(afterBadURL?.url))
+
+    // Put the account back where the rest of the script expects it.
+    res = await http("/subscriptions", {
+      method: "PATCH",
+      body: JSON.stringify({ feedId: movedID, url: feedURL }),
+    })
+    check("the address can be changed back", res.status === 200 && res.json?.data?.feedId === feedID, `${res.status} ${res.json?.data?.feedId}`)
+    res = await http("/api/v1/feeds")
+    editedFeed = (res.json?.items ?? []).find((f) => f.id === feedID)
+    check("the restored subscription keeps its edited title", editedFeed?.title === "Renamed Blog", String(editedFeed?.title))
+
     res = await http("/lists", { method: "POST", body: JSON.stringify({ name: "Daily", feedIds: [feedID] }) })
     check("creating a list succeeds", res.status === 200, String(res.status))
     const listID = res.json?.data?.id
@@ -522,6 +621,71 @@ async function main() {
       res.json?.data?.items?.every((item) => item.view === undefined),
       JSON.stringify(res.json?.data?.items?.map((item) => item.view)),
     )
+
+    // ------------------------------------------------------------ M3: unreachable sources are kept
+    //
+    // Whether a source answers today is not a property of the subscription the reader asked for. A
+    // moved host, an expired credential or a network this server cannot reach are all repairable,
+    // and the row is the only place the address can be corrected from — so an import keeps the
+    // entry and records why it failed. Dropping it left the reader with nothing to edit.
+    const goneURL = `http://127.0.0.1:${FEED_PORT}/gone.xml`
+    res = await http("/subscriptions", {
+      method: "POST",
+      body: JSON.stringify({ url: goneURL, title: "Gone Blog", category: "Imported", allowUnreachable: true }),
+    })
+    check("an unreachable source still subscribes when the caller asks for it", res.status === 200, `${res.status} ${res.text.slice(0, 160)}`)
+    const goneFeedID = res.json?.data?.feed?.id
+    check("the kept subscription comes back with its id", Boolean(goneFeedID), String(goneFeedID))
+    check(
+      "the reason the source failed is reported with the subscription",
+      Boolean(res.json?.data?.errorMessage),
+      JSON.stringify(res.json?.data?.errorMessage),
+    )
+
+    res = await http("/api/v1/feeds")
+    const keptFeed = (res.json?.items ?? []).find((f) => f.id === goneFeedID)
+    check("the kept source is in the subscription list", Boolean(keptFeed), JSON.stringify(res.json?.items?.map((f) => f.url)))
+    check("the kept source keeps its folder", keptFeed?.category === "Imported", String(keptFeed?.category))
+    check("the kept source keeps the title the file gave it", keptFeed?.title === "Gone Blog", String(keptFeed?.title))
+    check("the kept source carries the failure for the sidebar", Boolean(keptFeed?.error), String(keptFeed?.error))
+    check("the kept source is still addressable, so its URL can be edited", keptFeed?.url === goneURL, String(keptFeed?.url))
+
+    // The same address without the option is refused, which is what the add-feed dialog relies on:
+    // the reader typed it a second ago and a retry is one keystroke away.
+    const strictURL = `http://127.0.0.1:${FEED_PORT}/gone-strict.xml`
+    res = await http("/subscriptions", { method: "POST", body: JSON.stringify({ url: strictURL }) })
+    check("a plain subscribe still refuses an unreachable address", res.status === 400, `${res.status} ${res.text.slice(0, 120)}`)
+    res = await http("/api/v1/feeds")
+    check(
+      "a refused subscribe writes no subscription",
+      !(res.json?.items ?? []).some((f) => f.url === strictURL),
+      JSON.stringify(res.json?.items?.map((f) => f.url)),
+    )
+
+    // Correcting the address of a kept source has to keep the correction even when it still fails:
+    // otherwise the edit is lost and the row falls back to the address the reader just replaced.
+    const goneEditURL = `http://127.0.0.1:${FEED_PORT}/gone-edited.xml`
+    res = await http("/subscriptions", {
+      method: "PATCH",
+      body: JSON.stringify({ feedId: goneFeedID, url: goneEditURL, allowUnreachable: true }),
+    })
+    check("a corrected address is saved even though it still fails", res.status === 200, `${res.status} ${res.text.slice(0, 160)}`)
+    const goneEditedID = res.json?.data?.feedId
+    check("the corrected address reports the feed it moved to", Boolean(goneEditedID) && goneEditedID !== goneFeedID, String(goneEditedID))
+    check(
+      "the corrected address reports why it still fails",
+      Boolean(res.json?.data?.errorMessage),
+      JSON.stringify(res.json?.data?.errorMessage),
+    )
+    res = await http("/api/v1/feeds")
+    const editedGone = (res.json?.items ?? []).find((f) => f.id === goneEditedID)
+    check("the row now holds the corrected address", editedGone?.url === goneEditURL, String(editedGone?.url))
+    check("the corrected row is still one subscription", (res.json?.items ?? []).filter((f) => f.url === goneEditURL).length === 1, JSON.stringify(res.json?.items?.map((f) => f.url)))
+
+    // The kept row is an ordinary subscription, so removing it is an ordinary unsubscribe. This is
+    // also what leaves the account in the state the sections below count against.
+    res = await http(`/subscriptions/${goneEditedID}`, { method: "DELETE" })
+    check("the kept source can be unsubscribed like any other", res.status === 200, `${res.status} ${res.text.slice(0, 120)}`)
 
     // ------------------------------------------------------------ M4: full text
     res = await http("/entries/content", { method: "POST", body: JSON.stringify({ entryId: entryID }) })

@@ -3,13 +3,14 @@ import { memo, useCallback, useMemo, useState } from "react"
 import type { Category, Feed, ReadingList } from "../api"
 import { displayName, hostOf, initialOf } from "../lib/format"
 import type { Selection } from "../lib/selection"
-import { ALL_VIEWS, VIEWS } from "../lib/views"
+import { type FeedSort, fieldLabel, sortDescription, sortFeeds, sortRows } from "../lib/sort"
+import { ALL_VIEWS, VIEWS, viewLabel } from "../lib/views"
 import { FeedAvatar } from "./FeedAvatar"
 import { ScrollArea } from "./ScrollArea"
+import { ViewIcon } from "./ViewIcons"
 import {
   IconChevronRight,
   IconEyeOff,
-  IconImage,
   IconLayers,
   IconLock,
   IconMore,
@@ -17,10 +18,7 @@ import {
   IconRss,
   IconSearch,
   IconSettings,
-  IconSocial,
   IconStar,
-  IconText,
-  IconVideo,
   IconWarning,
   IconX,
 } from "./icons"
@@ -40,6 +38,10 @@ interface RailProps {
   groupFeedsBySite: boolean
   /** The timeline's view filter, or -1 for every view. */
   view: number
+  /** How the subscription tree is ordered. */
+  sort: FeedSort
+  /** Opens the ordering menu, anchored to the control that opened it. */
+  onSortMenu: (event: React.MouseEvent) => void
   /** True until the first load settles; the empty state waits for it. */
   loading: boolean
   query: string
@@ -56,21 +58,6 @@ interface RailProps {
 /** The identity of a folder row: its label and the view it was filed under. */
 function categoryKey(name: string, view: number): string {
   return `${name}\u0000${view}`
-}
-
-/** The icon for each view, matching the labels in lib/views.
- *
- * These have to be recognisable at a glance: "social" is a conversation, not a dot. A circle is
- * ambiguous next to the unread dot in the list, which is exactly the confusion this set avoids.
- *
- * A view glyph carries no state and never changes shape. Selection is the accent plate and the
- * accent ink on the button (see `.view-btn[aria-pressed]`), so all four read as one filled set and
- * nothing doubles as both "outline" and "filled" depending on the row. */
-const VIEW_ICONS: Record<number, React.ReactNode> = {
-  0: <IconText size={24} />,
-  1: <IconSocial size={24} />,
-  2: <IconImage size={24} />,
-  3: <IconVideo size={24} />,
 }
 
 /**
@@ -127,6 +114,8 @@ export const Rail = memo(function Rail({
   hideReadFeeds,
   groupFeedsBySite,
   view,
+  sort,
+  onSortMenu,
   loading,
   query,
   onViewChange,
@@ -144,13 +133,26 @@ export const Rail = memo(function Rail({
   // The preference only applies while the reader is looking at unread: hiding a feed that still
   // has articles would make the sidebar disagree with the list beside it.
   //
+  // A feed that failed is never hidden by it. It has no unread articles precisely because it could
+  // not be read, so the filter would drop the one row the reader needs in order to repair it — the
+  // row they just imported from a file and cannot find anywhere else.
+  //
   // The view tab filters this tree the same way it filters the timeline. The buttons sit above the
   // subscriptions and read as navigation, so a tab that changed only the list beside them left the
   // tree showing every view at once - the reader could not tell which sources the tab contained.
   const visibleFeeds = useMemo(() => {
     const byView = view === ALL_VIEWS ? feeds : feeds.filter((feed) => feed.view === view)
-    return unreadOnly && hideReadFeeds ? byView.filter((feed) => feed.unread > 0) : byView
+    if (!unreadOnly || !hideReadFeeds) return byView
+    return byView.filter((feed) => feed.unread > 0 || Boolean(feed.error))
   }, [feeds, unreadOnly, hideReadFeeds, view])
+
+  // The count in the view header describes the whole tab, not the tree below it: the tree can be
+  // narrowed further by "hide read feeds", and a header that changed with that filter would stop
+  // answering "how much is left in this view".
+  const viewUnread = useMemo(() => {
+    const scoped = view === ALL_VIEWS ? feeds : feeds.filter((feed) => feed.view === view)
+    return scoped.reduce((sum, feed) => sum + feed.unread, 0)
+  }, [feeds, view])
 
   const { grouped, loose } = useMemo(() => {
     const byCategory = new Map<string, Feed[]>()
@@ -190,11 +192,21 @@ export const Rail = memo(function Rail({
       const key = categoryKey(feed.category, feed.view)
       if (!rows.has(key)) rows.set(key, { key, name: feed.category, view: feed.view })
     }
-    return Array.from(rows.values()).sort((a, b) => {
-      const byName = a.name.localeCompare(b.name, "zh-CN")
-      return byName !== 0 ? byName : a.view - b.view
-    })
-  }, [categories, visibleFeeds, view])
+    const folderUnread = (key: string) =>
+      (grouped.get(key) ?? []).reduce((sum, feed) => sum + feed.unread, 0)
+
+    // The header's ordering applies to folders as well as to feeds: sorting only the leaves would
+    // leave the top level in name order and make the choice look broken.
+    return sortRows(
+      Array.from(rows.values()),
+      sort,
+      (row) => ({ unread: folderUnread(row.key), name: row.name }),
+    )
+  }, [categories, grouped, visibleFeeds, view, sort])
+
+  // The field's name, and the direction as an arrow: two facts, one small control.
+  const sortLabel = fieldLabel(sort.field)
+  const sortArrow = sort.desc ? "↓" : "↑"
 
   const unreadByCategory = (key: string) =>
     (grouped.get(key) ?? []).reduce((sum, feed) => sum + feed.unread, 0)
@@ -208,10 +220,14 @@ export const Rail = memo(function Rail({
   // drops the folders entirely: the first thing in the tree is the site, and the feeds sit under it.
   // Folding sites *inside* each folder produced "folder > site > feed" - a third level nobody asked
   // for, and the folder names it kept were the ones the preference was meant to replace.
-  const siteRows = useMemo(
-    () => (groupFeedsBySite ? buildRows(visibleFeeds) : null),
-    [visibleFeeds, groupFeedsBySite],
-  )
+  const siteRows = useMemo(() => {
+    if (!groupFeedsBySite) return null
+    return sortRows(buildRows(visibleFeeds), sort, (row) =>
+      row.kind === "feed"
+        ? { unread: row.feed.unread, name: row.feed.title }
+        : { unread: row.feeds.reduce((sum, feed) => sum + feed.unread, 0), name: row.host },
+    )
+  }, [visibleFeeds, groupFeedsBySite, sort])
 
   return (
     <>
@@ -278,7 +294,7 @@ export const Rail = memo(function Rail({
             aria-label={item.label}
             onClick={() => onViewChange(item.value)}
           >
-            {VIEW_ICONS[item.value] ?? <IconText size={24} />}
+            <ViewIcon value={item.value} size={24} />
             <span className="view-btn-label">{item.label}</span>
           </button>
         ))}
@@ -294,6 +310,40 @@ export const Rail = memo(function Rail({
             active={selection.kind === "starred"}
             onClick={() => onSelect({ kind: "starred" })}
           />
+        </div>
+
+        {/* The view header names what the tree below it contains and how much is left in it. It
+         * sits under the star because the star is a saved view and this row describes the scope
+         * every row under it is drawn from; the ordering control lives here because it applies to
+         * this tree and nowhere else.
+         *
+         * The title starts on the icon axis, not the text axis: it is the heading of the rows below
+         * it, and a heading indented past their icons reads as one of them. */}
+        <div className="nav-group">
+          <div className="view-head">
+            <span className="view-head-title" title={`${viewLabel(view)}视图`}>
+              {viewLabel(view)}
+            </span>
+            <button
+              className="view-sort"
+              onClick={onSortMenu}
+              aria-haspopup="menu"
+              aria-label={`排序方式：${sortDescription(sort)}。打开可选排序字段与方向`}
+              title={`排序方式：${sortDescription(sort)}`}
+            >
+              <span>{sortLabel}</span>
+              <span className="view-sort-dir" aria-hidden>
+                {sortArrow}
+              </span>
+            </button>
+            {/* The count comes last so it lands on the same right edge as the row counts below:
+             * one column of numbers is the whole reason the rail can be scanned. */}
+            {viewUnread > 0 && (
+              <span className="view-head-count" aria-label={`${viewUnread} 篇未读`}>
+                {viewUnread}
+              </span>
+            )}
+          </div>
         </div>
 
         {lists.length > 0 && (
@@ -336,6 +386,7 @@ export const Rail = memo(function Rail({
               onToggleSite={toggleSite}
               onSelect={onSelect}
               onFeedMenu={onFeedMenu}
+              sort={sort}
             />
           ) : (
             <>
@@ -384,12 +435,16 @@ export const Rail = memo(function Rail({
                     </div>
                     {open && (
                       <FeedRows
-                        rows={children.map((feed) => ({ kind: "feed" as const, feed }))}
+                        rows={sortFeeds(children, sort).map((feed) => ({
+                          kind: "feed" as const,
+                          feed,
+                        }))}
                         selection={selection}
                         collapsedSites={collapsedSites}
                         onToggleSite={toggleSite}
                         onSelect={onSelect}
                         onFeedMenu={onFeedMenu}
+                        sort={sort}
                         child
                       />
                     )}
@@ -398,12 +453,13 @@ export const Rail = memo(function Rail({
               })}
 
               <FeedRows
-                rows={loose.map((feed) => ({ kind: "feed" as const, feed }))}
+                rows={sortFeeds(loose, sort).map((feed) => ({ kind: "feed" as const, feed }))}
                 selection={selection}
                 collapsedSites={collapsedSites}
                 onToggleSite={toggleSite}
                 onSelect={onSelect}
                 onFeedMenu={onFeedMenu}
+                sort={sort}
               />
             </>
           )}
@@ -444,6 +500,7 @@ function FeedRows({
   onToggleSite,
   onSelect,
   onFeedMenu,
+  sort,
   child,
 }: {
   rows: TreeRow[]
@@ -452,6 +509,7 @@ function FeedRows({
   onToggleSite: (host: string) => void
   onSelect: (next: Selection) => void
   onFeedMenu: (event: React.MouseEvent, feed: Feed) => void
+  sort: FeedSort
   child?: boolean
 }) {
   return (
@@ -496,7 +554,7 @@ function FeedRows({
               </span>
             </div>
             {open &&
-              row.feeds.map((feed) => (
+              sortFeeds(row.feeds, sort).map((feed) => (
                 <NavItem
                   key={feed.id}
                   className="is-child"

@@ -132,13 +132,13 @@ export function AddFeedSheet({ categories, onClose, onAdded }: AddFeedSheetProps
 
           {error && <p className="error-text">{error}</p>}
 
-          <div style={{ display: "flex", gap: 8, marginTop: "auto" }}>
+          <div className="dialog-actions" style={{ marginTop: "auto" }}>
+            <button className="btn btn-quiet" type="button" onClick={onClose}>
+              取消
+            </button>
             <button className="btn btn-primary" type="submit" disabled={busy || !url.trim()}>
               <IconPlus size={14} />
               {busy ? "正在抓取…" : "订阅"}
-            </button>
-            <button className="btn btn-quiet" type="button" onClick={onClose}>
-              取消
             </button>
           </div>
         </form>

@@ -233,6 +233,130 @@ func TestSubscribeRejectsHTMLPage(t *testing.T) {
 	}
 }
 
+// An import must not lose a source just because it cannot be reached right now: the row is the only
+// place its address can be corrected from, so it is written with the reason recorded instead.
+func TestSubscribeKeepOnFailureWritesTheRow(t *testing.T) {
+	// A port nothing listens on: the failure is a connection refusal, not a parse error.
+	dead := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	deadURL := dead.URL
+	dead.Close()
+
+	db := newTestDB(t)
+	svc := NewService(db, testFetcher(2*time.Second, ""), 2*time.Hour)
+
+	row, err := svc.SubscribeWithOptions(context.Background(), deadURL, SubscribeOptions{
+		KeepOnFailure: true,
+		Title:         "Kept Feed",
+	})
+	if err != nil {
+		t.Fatalf("keep on failure should not fail the subscribe: %v", err)
+	}
+	if row.ID == "" {
+		t.Fatal("no feed row was written")
+	}
+	if row.ErrorMessage == "" {
+		t.Error("the reason was not recorded on the row")
+	}
+	if row.Title != "Kept Feed" {
+		t.Errorf("title = %q, want the title from the document", row.Title)
+	}
+	if row.SiteURL == "" {
+		t.Error("site URL is empty, so the sidebar has no label for the row")
+	}
+	if row.LastSuccessAt != nil {
+		t.Error("a source that was never read must not claim a success")
+	}
+	if row.NextRetryAt == nil {
+		t.Error("a kept row needs a retry time or it is polled on every tick")
+	}
+
+	var stored models.Feed
+	if err := db.First(&stored, "id = ?", row.ID).Error; err != nil {
+		t.Fatalf("the row is not in the table: %v", err)
+	}
+	if stored.ErrorMessage == "" {
+		t.Error("the recorded reason did not survive the write")
+	}
+
+	// Without the option the same situation still fails, which is what the add-feed dialog relies
+	// on. A different address, because the first one now has a row and a subscribe would reuse it.
+	strict := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	strictURL := strict.URL
+	strict.Close()
+	if _, err := svc.Subscribe(context.Background(), strictURL); err == nil {
+		t.Error("a strict subscribe to an unreachable address should still fail")
+	}
+	var leaked int64
+	db.Model(&models.Feed{}).Where("url = ?", strictURL).Count(&leaked)
+	if leaked != 0 {
+		t.Errorf("a strict failure wrote %d rows", leaked)
+	}
+}
+
+// An address that is not usable at all is still an address the reader can correct, so a keeping
+// subscribe writes it too. Only an entry with no address is a parse-level skip, and that decision
+// belongs to the OPML reader, not here.
+func TestSubscribeKeepOnFailureKeepsAnUnusableAddress(t *testing.T) {
+	db := newTestDB(t)
+	svc := NewService(db, testFetcher(2*time.Second, ""), 2*time.Hour)
+
+	row, err := svc.SubscribeWithOptions(context.Background(), "ftp://example.com/feed.xml", SubscribeOptions{
+		KeepOnFailure: true,
+		Title:         "Wrong Scheme",
+	})
+	if err != nil {
+		t.Fatalf("keep on failure: %v", err)
+	}
+	if row.ErrorMessage == "" {
+		t.Error("the reason was not recorded")
+	}
+	if row.Title != "Wrong Scheme" {
+		t.Errorf("title = %q", row.Title)
+	}
+}
+
+// A kept row is polled like any other, so a source that comes back needs nothing from the reader.
+func TestKeptFeedRecoversOnTheNextPoll(t *testing.T) {
+	var live bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !live {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		_, _ = w.Write([]byte(testRSS))
+	}))
+	defer server.Close()
+
+	db := newTestDB(t)
+	svc := NewService(db, testFetcher(5*time.Second, ""), 2*time.Hour)
+
+	row, err := svc.SubscribeWithOptions(context.Background(), server.URL, SubscribeOptions{
+		KeepOnFailure: true,
+	})
+	if err != nil {
+		t.Fatalf("keep on failure: %v", err)
+	}
+
+	live = true
+	if _, err := svc.Poll(context.Background(), row); err != nil {
+		t.Fatalf("the poll after recovery failed: %v", err)
+	}
+
+	var stored models.Feed
+	if err := db.First(&stored, "id = ?", row.ID).Error; err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	if stored.ErrorMessage != "" {
+		t.Errorf("the failure was not cleared: %q", stored.ErrorMessage)
+	}
+	if stored.LastSuccessAt == nil {
+		t.Error("the recovered row should record its first success")
+	}
+	if stored.Title != "Test Feed" {
+		t.Errorf("title = %q, want the one from the document", stored.Title)
+	}
+}
+
 func TestResolveRSSHubURL(t *testing.T) {
 	f := testFetcher(5*time.Second, "http://localhost:1200")
 

@@ -101,7 +101,7 @@ RSS 阅读器的核心工作量在服务端。把抓取与额度交给外部服�
 | `go build -o dist/hark.exe ./cmd/hark` | 通过，产物约 28 MB |
 | `go vet ./...` | 通过，无告警 |
 | `go test ./...` | 通过，8 个包共 84 个测试函数 |
-| `node scripts/verify.mjs` | 通过，105 项检查全绿 |
+| `node scripts/verify.mjs` | 通过，123 项检查全绿 |
 
 ## 待确认事项
 

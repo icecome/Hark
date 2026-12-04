@@ -76,13 +76,13 @@
 | 方法 | 路径 | 作用 |
 | --- | --- | --- |
 | GET | `/subscriptions` | 订阅列表 |
-| POST | `/subscriptions` | 新建订阅 |
-| PATCH | `/subscriptions` | 修改订阅（重命名、分类、视图、私有标记） |
+| POST | `/subscriptions` | 新建订阅。`allowUnreachable` 为 `true` 时，地址暂时读不到也照常写入并返回 `data.errorMessage`（失败原因记在源行上，由抓取调度按退避重试）；不带该字段时，抓取失败仍返回 400 |
+| PATCH | `/subscriptions` | 修改订阅（重命名、分类、视图、私有标记、订阅地址）。带 `url` 时把这条订阅移到新地址对应的源上，响应里的 `data.feedId` 是新 ID；共享的 `feeds` 行不改写，其他读者的订阅不受影响。地址解析失败返回 400，已关注同一源返回 409。带 `allowUnreachable` 时，新地址读不到也照常保存，失败原因在 `data.errorMessage` 里返回 |
 | DELETE | `/subscriptions/:feedId` | 取消订阅 |
 | GET | `/feeds` | 源信息 |
 | POST | `/feeds/refresh` | 立即抓取 |
 | GET | `/subscriptions/export` | 导出 OPML。`?redact=1` 时把 URL 里的密钥类查询参数替换为 `REDACTED`，用于对外分享的文件；不带参数时导出完整 URL，作为备份 |
-| POST | `/subscriptions/import` | 解析 OPML 并返回其中每个源，不实际订阅。`items[].existing` 表示本账号已关注该源；文件夹保留完整层级，形如 `Articles/博客`。`head/title` 为 `Folo` 时按 Folo 视图解析：顶层 `Articles`、`SocialMedia`、`Pictures`、`Videos` 映射为 `view` 0~3 且不进入分类路径，`items[].view` 随之给出；其余文件不带 `view` 字段 |
+| POST | `/subscriptions/import` | 解析 OPML 并返回其中每个源，不实际订阅。`items[].existing` 表示本账号已关注该源；文件夹保留完整层级，形如 `Articles/博客`。`head/title` 为 `Folo` 时按 Folo 视图解析：顶层 `Articles`、`SocialMedia`、`Pictures`、`Videos` 映射为 `view` 0~3 且不进入分类路径，`items[].view` 随之给出；其余文件不带 `view` 字段。解析层的问题（文件结构错乱、条目本身没有地址）进 `skipped`；地址连不上不算跳过，由调用方带 `allowUnreachable` 订阅 |
 
 ### 3.4 阅读与状态
 

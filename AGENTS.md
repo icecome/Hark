@@ -58,10 +58,10 @@
 # 后端
 go build -o dist/hark.exe ./cmd/hark    # 退出码 0，产物约 28 MB
 go vet ./...                              # 无输出
-go test ./...                             # 8 个包，84 个测试函数，全部 ok
+go test ./...                             # 7 个包，90 个测试函数，全部 ok
 
 # 端到端验收（自带本地假源，不访问外网）
-node scripts/verify.mjs                   # verified — 105 checks passed
+node scripts/verify.mjs                   # verified — 139 checks passed
 
 # 自建前端
 cd webapp && npm install && npm run build # tsc -b 后 vite build，产物 webapp/dist

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import { friendlyError } from "../api"
 import { useFocusTrap } from "../hooks/useFocusTrap"
@@ -7,6 +7,7 @@ import { IconX } from "./icons"
 /** One dialog request: a rename field, a new-folder name, or a yes/no confirmation. */
 export interface PromptState {
   title: string
+  /** Rendered with its line breaks preserved, so a consequence can sit on its own line. */
   description?: string
   /** When absent the dialog is a confirmation and only shows `description`. */
   label?: string
@@ -15,23 +16,46 @@ export interface PromptState {
   confirmLabel: string
   danger?: boolean
   /** Resolves to an error message to show inline, or nothing when it succeeded. */
-  onSubmit: (value: string) => Promise<string | void> | string | void
+  onSubmit?: (value: string) => Promise<string | void> | string | void
 }
 
 /**
- * The one dialog the context menus need.
+ * The one dialog the app shows.
  *
- * Menus act immediately, except for the three cases that need a value or a decision: renaming a
- * feed or a folder, naming a new one, and confirming a destructive action. All three are the same
- * shape, so they share one component rather than three near-identical modals.
+ * Menus act immediately, except for the cases that need a value or a decision: renaming a feed, a
+ * folder or a list, naming a new one, and confirming a destructive action. All of them are the
+ * same shape, so they share one component rather than several near-identical modals. It is driven
+ * by `DialogHost`, never mounted ad hoc.
  */
-export function PromptDialog({ state, onClose }: { state: PromptState; onClose: () => void }) {
+export function PromptDialog({
+  state,
+  onClose,
+}: {
+  state: PromptState
+  /** Called with true when the request was submitted, false when it was dismissed. */
+  onClose: (submitted: boolean) => void
+}) {
   const [value, setValue] = useState(state.initial ?? "")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const panelRef = useFocusTrap<HTMLDivElement>()
 
   const withField = state.label !== undefined
+  const dismiss = () => onClose(false)
+
+  // Escape dismisses, and it stops there. This dialog can be opened from inside the settings
+  // window, which closes itself on Escape; without the capture-phase stop the one key press would
+  // dismiss the dialog and the window behind it, dropping the reader out of the pane they were in.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return
+      event.stopPropagation()
+      if (busy) return
+      dismiss()
+    }
+    document.addEventListener("keydown", onKey, true)
+    return () => document.removeEventListener("keydown", onKey, true)
+  }, [busy, onClose])
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -44,12 +68,12 @@ export function PromptDialog({ state, onClose }: { state: PromptState; onClose: 
     setError("")
     setBusy(true)
     try {
-      const failure = await state.onSubmit(value.trim())
+      const failure = await state.onSubmit?.(value.trim())
       if (typeof failure === "string" && failure) {
         setError(failure)
         return
       }
-      onClose()
+      onClose(true)
     } catch (err) {
       setError(friendlyError(err))
     } finally {
@@ -58,7 +82,7 @@ export function PromptDialog({ state, onClose }: { state: PromptState; onClose: 
   }
 
   return (
-    <div className="overlay overlay-center" onClick={onClose}>
+    <div className="overlay overlay-center overlay-top" onClick={dismiss}>
       <div
         ref={panelRef}
         className="sheet sheet-card"
@@ -70,13 +94,13 @@ export function PromptDialog({ state, onClose }: { state: PromptState; onClose: 
       >
         <div className="sheet-head">
           <h2>{state.title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="关闭">
+          <button className="icon-btn" onClick={dismiss} aria-label="关闭">
             <IconX size={17} />
           </button>
         </div>
 
         <form className="sheet-body" onSubmit={submit}>
-          {state.description && <p className="prose-note">{state.description}</p>}
+          {state.description && <p className="prose-note prose-note-lines">{state.description}</p>}
 
           {withField && (
             <div className="field">
@@ -95,16 +119,16 @@ export function PromptDialog({ state, onClose }: { state: PromptState; onClose: 
 
           {error && <p className="error-text">{error}</p>}
 
-          <div className="prompt-actions">
+          <div className="dialog-actions">
+            <button className="btn btn-quiet" type="button" onClick={dismiss}>
+              取消
+            </button>
             <button
               className={`btn${state.danger ? " btn-danger" : " btn-primary"}`}
               type="submit"
               disabled={busy}
             >
               {busy ? "处理中…" : state.confirmLabel}
-            </button>
-            <button className="btn btn-quiet" type="button" onClick={onClose}>
-              取消
             </button>
           </div>
         </form>

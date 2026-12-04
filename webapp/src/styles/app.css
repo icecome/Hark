@@ -369,7 +369,7 @@ body.is-resizing * {
   /* The icon sits inside the filled plate, not on its edge. A negative `left` used to cancel the
    * glyph's own optical inset, which pushed the painted edge onto the plate's border and read as
    * the magnifier being clipped by the field. 8px is the plate padding, so the glyph shares the
-   * rail's one grid, and the field's 28px text padding still clears the 14px icon box by 6px. */
+   * rail's one grid, and the field's 30px text padding still clears the 14px icon box by 8px. */
   left: var(--hs-plate-pad);
   display: grid;
   place-items: center;
@@ -385,12 +385,12 @@ body.is-resizing * {
  * the start and is transparent, so focus does not move the text by a pixel when it paints. */
 .rail-search input {
   width: 100%;
-  height: var(--hs-control-h);
-  padding: 0 24px 0 28px;
+  height: var(--hs-control-h-md);
+  padding: 0 26px 0 30px;
   border: 1px solid transparent;
   border-radius: var(--hs-radius-sm);
   background-color: var(--hs-surface-3);
-  font-size: var(--hs-text-12);
+  font-size: var(--hs-text-13);
   outline: none;
   transition:
     border-color var(--hs-dur-1) var(--hs-ease-enter),
@@ -412,7 +412,7 @@ body.is-resizing * {
 /* The clear button is a visual 18px disc inside a 26px hit box.
  *
  * 18px was both the box and the target, which is below the 24px floor WCAG 2.2 (2.5.8) sets for a
- * pointer target, and it sits inside a 28px field, so a larger painted disc would have crowded the
+ * pointer target, and it sits inside a 32px field, so a larger painted disc would have crowded the
  * glyph beside it. The pseudo-element carries the extra reach instead: the disc stays the size the
  * field needs, the touch area meets the floor, and nothing in the layout moves.
  *
@@ -593,7 +593,7 @@ body.is-resizing * {
 }
 
 .feed-mark-text {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 650;
   color: var(--hs-ink-3);
   text-transform: uppercase;
@@ -601,6 +601,94 @@ body.is-resizing * {
 
 .nav-group + .nav-group {
   margin-top: var(--hs-space-3);
+}
+
+/* The view header: the name of the view the tree below is drawn from, how much is left in it, and
+ * the control that orders it.
+ *
+ * It is a caption band, not a row: nothing here is selectable, so it carries no hover plate and no
+ * aria-current. The count right-aligns with the counts below it.
+ *
+ * The title starts on the ICON axis, not the text axis. It heads the rows under it, and a heading
+ * indented past their icons reads as one more row - the reader then looks for its unread dot and
+ * its hover plate. That axis is 12px from the rail's edge: the scroll content carries 4px and a row
+ * plate carries 8px, so the band's own left padding is the plate padding (4 + 8 = 12), and the
+ * title's box lands exactly on the glyph boxes of the rows below. */
+.view-head {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-rail-icon-gap);
+  min-height: 30px;
+  padding: 0 var(--hs-plate-pad);
+}
+
+.view-head-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* The same size as a row label, one weight step heavier. A heading smaller than the rows it names
+   * reads as a caption of the group; at the same size and weight it read as a row that had lost its
+   * glyph. The weight is what separates the two, and the icon-axis alignment is what stops it from
+   * looking like one of them. */
+  font-size: var(--hs-text-14);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--hs-ink-2);
+}
+
+/* The count describes the whole view, not the tree under the current filter, so it is stated in the
+ * same ink as a row count and in the same tabular figures: the two columns of numbers line up. */
+.view-head-count {
+  flex-shrink: 0;
+  min-width: 26px;
+  font-size: var(--hs-text-12);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--hs-ink-4);
+}
+
+/* The ordering control is a field name and one arrow: "未读 ↓" is a complete statement of what the
+ * tree below is ordered by. It is deliberately the smallest control in the band - a full-width
+ * button here competed with the rows and covered them when its menu opened.
+ *
+ * The plate is painted only on hover, and the hit area is widened with a pseudo-element rather than
+ * with padding, so a 22px control still meets the pointer floor without taking width from the
+ * title beside it. */
+.view-sort {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: var(--hs-radius-xs);
+  font-size: var(--hs-text-12);
+  font-variant-numeric: tabular-nums;
+  color: var(--hs-ink-4);
+  transition:
+    background-color var(--hs-dur-1) var(--hs-ease-enter),
+    color var(--hs-dur-1) var(--hs-ease-enter);
+}
+
+.view-sort::before {
+  content: "";
+  position: absolute;
+  inset: -11px -6px;
+}
+
+.view-sort:hover {
+  background-color: var(--hs-row-hover);
+  color: var(--hs-ink-1);
+}
+
+/* The arrow carries the direction, so the word does not have to: "未读 ↓" is shorter than
+ * "未读降序" and reads at a glance. It takes the same size as the word, because an 11px arrow beside
+ * 12px text read as a glyph that had failed to load. */
+.view-sort-dir {
+  line-height: 1;
 }
 
 /* A group label is a caption, not a heading: 11px, 600, +0.06em tracking, upper case. MD3 calls
@@ -613,8 +701,8 @@ body.is-resizing * {
   display: flex;
   align-items: center;
   gap: var(--hs-rail-icon-gap);
-  /* 28px tall with no extra bottom padding, so the caption's baseline sits the same 28px band as a
-   * row and the group below it starts on the 4px grid instead of on a 31px sum. */
+  /* 28px tall with no extra bottom padding, so the caption's baseline sits the same band as a row
+   * and the group below it starts on the 4px grid instead of on an odd sum. */
   min-height: 28px;
   /* A caption has no glyph, so it skips both the slot and the gap and starts where the row labels
    * start: 12 + 8 + 16 = 36px. `--hs-rail-text` is 44 because a row label also pays the 8px gap
@@ -623,7 +711,7 @@ body.is-resizing * {
    * The four sides are written out because the rail body's own 4px of scroll padding sits outside
    * this box: a `0 ... 0 ...` shorthand left the caption at 40 instead of 36. */
   padding: 4px var(--hs-plate-pad) 0 calc(var(--hs-rail-text) - var(--hs-rail-icon-gap) - 4px);
-  font-size: var(--hs-text-11);
+  font-size: var(--hs-text-12);
   font-weight: 600;
   letter-spacing: var(--hs-tracking-caps);
   text-transform: uppercase;
@@ -665,11 +753,12 @@ body.is-resizing * {
   color: var(--hs-ink-1);
 }
 
-/* 28px rows, 13px label, 400 weight.
+/* 28px rows, 14px label, 400 weight.
  *
- * The row height reconciles Fluent's medium navigation row (32px) and MD3's list item with what a
- * pointer actually needs: 28 is where a 13px label, a 16px glyph and 8px of vertical padding meet on
- * the 4px grid without the row reading as a button.
+ * The height stays 28 for the reason recorded in design-system 4.2: 32 was tried and withdrawn, and
+ * 28 fits 21 rows in a 720px window where 32 fits 18. The label went 13 -> 14 because the rail is
+ * the column a reader scans most often and 13 was the smallest text in the window; 14 still sits a
+ * step below the 15px list headline, so the tree does not compete with the articles.
  *
  * Weight stays 400 at rest on purpose. A 450-500 resting weight made every row compete with the
  * selected one; selection is a fill, and the fill is enough. */
@@ -687,7 +776,7 @@ body.is-resizing * {
   height: 28px;
   padding: 0 var(--hs-plate-pad);
   border-radius: var(--hs-radius-sm);
-  font-size: var(--hs-text-13);
+  font-size: var(--hs-text-14);
   font-weight: 400;
   color: var(--hs-ink-2);
   text-align: left;
@@ -803,8 +892,8 @@ body.is-resizing * {
  * count on one vertical line, whatever its length. */
 .nav-count {
   flex-shrink: 0;
-  min-width: 24px;
-  font-size: var(--hs-text-11);
+  min-width: 26px;
+  font-size: var(--hs-text-12);
   font-variant-numeric: tabular-nums;
   text-align: right;
   color: var(--hs-ink-4);
@@ -916,7 +1005,7 @@ body.is-resizing * {
   height: 100%;
   margin-left: var(--hs-rail-icon-gap);
   padding-right: var(--hs-plate-pad);
-  font-size: var(--hs-text-13);
+  font-size: var(--hs-text-14);
   color: var(--hs-ink-2);
   text-align: left;
 }
@@ -974,14 +1063,14 @@ body.is-resizing * {
   border-radius: var(--hs-radius-pill);
   background-color: var(--hs-brand-container);
   color: var(--hs-on-brand-container);
-  font-size: var(--hs-text-11);
+  font-size: var(--hs-text-12);
   font-weight: 600;
 }
 
 .account-name {
   min-width: 0;
   flex: 1;
-  font-size: var(--hs-text-12);
+  font-size: var(--hs-text-13);
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1802,6 +1891,30 @@ textarea.input {
   transform-origin: top left;
 }
 
+/* A short menu of one choice per row: the ordering panel, and anything else that picks a value
+ * rather than running an action. 224px was the width of a menu of verbs with shortcut chips; a menu
+ * of two words in that box covered a third of the rail. The rows are also shorter, because a panel
+ * of four 32px rows next to the control that opened it reads as a dialog rather than as a menu. */
+.ctx-menu-compact {
+  min-width: 132px;
+  max-width: 200px;
+  padding: 4px;
+  /* The panel opens to the right of its control, so it grows out of its own top-left corner. */
+  transform-origin: top left;
+}
+
+.ctx-menu-compact .ctx-item {
+  height: 26px;
+  padding: 0 6px;
+  font-size: var(--hs-text-12);
+}
+
+/* The tick sits where a shortcut chip would, so a checked row and an unchecked one end on the same
+ * edge: without the min-width the checked row is wider than its neighbours by the width of a check. */
+.ctx-menu-compact .ctx-check {
+  min-width: 14px;
+}
+
 @keyframes ctx-in {
   from {
     opacity: 0;
@@ -1960,6 +2073,12 @@ textarea.input {
   margin-bottom: 0;
 }
 
+/* A confirmation puts its consequence on its own line ("已下载的文章会保留…"). The dialog receives
+ * that as one string with a newline in it, which HTML would otherwise collapse into a space. */
+.prose-note-lines {
+  white-space: pre-line;
+}
+
 /* A dialog, not a side sheet: the same card the sheet uses, centred and sized to its content. */
 .overlay-center {
   justify-content: center;
@@ -1970,6 +2089,11 @@ textarea.input {
 .sheet-card {
   width: min(420px, 100%);
   height: auto;
+  /* Without this the radius is only decoration: a child that paints its own background — the
+   * action bar at the bottom of the edit-subscription dialog does — draws a square rectangle right
+   * over the corner, so the card reads as "rounded on top, square at the bottom". Every other
+   * rounded container in this file (.settings, .card) already clips; this one was the exception. */
+  overflow: hidden;
   border: 1px solid var(--hs-line);
   border-radius: var(--hs-radius-lg);
   box-shadow: var(--hs-shadow-4);
@@ -1987,10 +2111,171 @@ textarea.input {
   }
 }
 
-.prompt-actions {
+/* ---------------------------------------------------------------- dialog actions
+ *
+ * One rule for every dialog's action row, so no surface invents its own alignment.
+ *
+ * Right-aligned, with the affirmative last. The right edge is where a dialog's own close button
+ * sits, and it is where the eye already is after reading a form top to bottom; a row pinned to the
+ * left makes the commit action the furthest thing from that edge, and every surface that did it
+ * looked like it belonged to a different product. Cancel sits to its left, which is the order both
+ * macOS and Material use: the destructive-ish choice is never under the pointer that just finished
+ * typing.
+ */
+.dialog-actions {
   display: flex;
+  justify-content: flex-end;
   gap: var(--hs-space-2);
   margin-top: var(--hs-space-5);
+}
+
+/* ---------------------------------------------------------------- edit subscription
+ *
+ * A dialog, not a side sheet: the form is read top to bottom and then dismissed, and a sheet that
+ * covers the reader would hide the article the reader is deciding whether to keep following.
+ *
+ * 520px is the width at which the identity block's URL fits on one line at 12px. Narrower and a
+ * long RSSHub address wraps to three lines, which pushes the first field below the fold on a
+ * laptop; wider and the form reads as a page rather than a dialog.
+ *
+ * The height is the whole form at this width, so nothing scrolls on a 900px-tall window: the save
+ * button sits below the view picker, and a dialog whose primary action is out of sight until the
+ * reader scrolls reads as unfinished. A shorter window still scrolls the body, not the dialog.
+ */
+
+.edit-feed {
+  width: min(520px, 100%);
+  max-height: min(830px, 100%);
+}
+
+/* The edit sheet can be opened from inside the settings window, which is its own layer at 50.
+ * Without a step above it the dialog would open behind the window that spawned it. */
+.overlay-top {
+  z-index: 70;
+}
+
+.edit-feed-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The fields are the scrolling half. A zero min-height is what lets a flex child actually shrink
+ * below its content height; without it the body grows past the dialog and the actions are pushed
+ * out of the window instead of the fields scrolling. */
+.edit-feed-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-4);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--hs-space-5);
+}
+
+/* The action bar stays put. On a phone the form is taller than the window, and a save button that
+ * has to be scrolled for is a save button readers miss. On a desktop the whole form already fits,
+ * so the bar simply sits at the bottom of the dialog. */
+.edit-feed-actions {
+  margin-top: 0;
+  padding: var(--hs-space-3) var(--hs-space-5);
+  border-top: 1px solid var(--hs-line);
+  background-color: var(--hs-surface);
+}
+
+/* The source being edited, stated once at the top: the icon, the name it will be listed under, and
+ * the address it currently points at. Without it the dialog is a form with no subject, and after
+ * changing the address the reader has no way to see what the old one was. */
+.edit-identity {
+  display: flex;
+  gap: var(--hs-space-3);
+  align-items: flex-start;
+  padding: var(--hs-space-3);
+  border-radius: var(--hs-radius-lg);
+  background-color: var(--hs-surface-2);
+}
+
+.edit-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--hs-radius-sm);
+  object-fit: cover;
+  background-color: var(--hs-surface-3);
+  flex-shrink: 0;
+}
+
+.edit-avatar-initial {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--hs-radius-sm);
+  background-color: var(--hs-surface-3);
+  color: var(--hs-ink-3);
+  font-size: var(--hs-text-13);
+  font-weight: 550;
+  flex-shrink: 0;
+}
+
+/* A field plus the one button that belongs to it. The input keeps `1fr` so a long address pushes
+ * the button to the edge instead of squeezing it below its minimum. */
+.field-row {
+  display: flex;
+  gap: var(--hs-space-2);
+  align-items: center;
+}
+
+.field-row > .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.field-row > .btn {
+  flex-shrink: 0;
+}
+
+.edit-flags {
+  border-radius: var(--hs-radius-lg);
+}
+
+/* The four views, as one selectable row.
+ *
+ * A segmented control, not a `<select>`: the four views are the product's own taxonomy and the
+ * glyph is what tells them apart, so the choice has to be visible before it is opened. Selection is
+ * the accent plate rather than the primary fill — the same MD3 rule the theme picker follows, so a
+ * stored preference does not look like an action waiting to be pressed.
+ */
+.view-choice {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
+}
+
+.view-choice-btn {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: var(--hs-space-2) 0;
+  border-radius: var(--hs-radius-sm);
+  color: var(--hs-ink-3);
+  font-size: var(--hs-text-11);
+  line-height: 1.2;
+}
+
+.view-choice-btn:hover:not([disabled]) {
+  background-color: var(--hs-row-hover);
+  color: var(--hs-ink-1);
+}
+
+.view-choice-btn[aria-pressed="true"] {
+  background-color: var(--hs-brand-container);
+  color: var(--hs-on-brand-container);
+  font-weight: 550;
+}
+
+.view-choice-btn:disabled {
+  opacity: 0.55;
 }
 
 /* ---------------------------------------------------------------- settings modal
@@ -2033,7 +2318,10 @@ textarea.input {
   align-items: center;
   gap: var(--hs-space-2);
   height: var(--hs-header-h);
-  padding: 0 var(--hs-space-3);
+  /* Same inset as .sheet-head: 20px before the title, 12px after the close button. The two dialog
+   * families have to agree on this, or switching between the settings window and a dialog shifts
+   * the title by 8px. */
+  padding: 0 var(--hs-space-3) 0 var(--hs-space-5);
   border-bottom: 1px solid var(--hs-line);
   background-color: var(--hs-surface);
   flex-shrink: 0;
@@ -2938,6 +3226,26 @@ textarea.input {
     flex: 0 0 auto;
   }
 
+  /* A subscription row's action strip is wider than the row at this width: eight controls at 28px
+   * plus two selects do not fit beside a title in 274px, so the buttons used to run past the card's
+   * edge and became unreachable. Give the strip its own line and let it scroll if it still does not
+   * fit — the title keeps the first line to itself, which is the part a reader scans. */
+  .feed-row {
+    flex-wrap: wrap;
+  }
+
+  .feed-row .row-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .feed-row .feed-actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    overflow-x: auto;
+    opacity: 1;
+  }
+
   /* Below this width the columns take turns, so there is no seam left to drag. */
   .col-divider {
     display: none;
@@ -2986,6 +3294,7 @@ textarea.input {
 
 .account-form-actions {
   display: flex;
+  justify-content: flex-end;
   gap: var(--hs-space-2);
   padding-top: var(--hs-space-1);
 }
@@ -3028,4 +3337,11 @@ textarea.input {
   font-size: var(--hs-text-11);
   color: var(--hs-ink-4);
   overflow-wrap: anywhere;
+}
+
+/* The kept-but-unreadable list carries an editor, so its rows are taller than the plain report.
+ * The input is the point of the row: the address is what the reader came to fix. */
+.import-unreadable li {
+  gap: var(--hs-space-2);
+  padding: var(--hs-space-3);
 }

@@ -50,9 +50,9 @@ webapp/src/
 ├── App.tsx              应用壳：三栏布局、路由、数据加载
 ├── api.ts               HTTP 层与全部类型定义
 ├── main.tsx             挂载入口
-├── components/          界面组件（20 个）
+├── components/          界面组件（20 个，含统一弹窗调度 DialogHost）
 ├── hooks/               自定义 hook：外观、列宽、右键菜单、路由
-├── lib/                 纯逻辑：账号存储、格式化、净化、选择、视图
+├── lib/                 纯逻辑：格式化、净化、选择、视图、排序
 ├── screens/             整页级界面（登录页）
 └── styles/              全局样式与设计令牌
 ```

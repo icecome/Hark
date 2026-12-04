@@ -138,14 +138,51 @@ func (s *Service) StoreURL(raw string) string {
 	return s.fetcher.StoreURL(raw)
 }
 
+// SubscribeOptions tunes one subscribe.
+type SubscribeOptions struct {
+	// KeepOnFailure writes the feed row even when the address cannot be read right now, and returns
+	// it with ErrorMessage set.
+	//
+	// An import uses this. Whether a source answers today is not a property of the subscription the
+	// reader asked for: a moved host, an expired credential or a network this server cannot reach
+	// are all repairable, and the row is the only place the address can be repaired from. Dropping
+	// the entry leaves the reader with nothing to edit and no record that the source existed.
+	//
+	// It does not cover a broken document: that is decided while parsing the file, before any of
+	// this runs.
+	KeepOnFailure bool
+	// Title is the title to store when the fetch produced none. An unreachable address has no
+	// document to read a title from, and an untitled row is unrecognisable in the sidebar.
+	Title string
+}
+
 // Subscribe resolves a URL, creates the feed when it is new, and returns the row.
 //
 // A feed that already exists by URL is reused rather than re-fetched: several users following the
 // same site share one row (and one poll), which is what keeps the scheduler cheap.
+//
+// This is the strict form: an address that cannot be read is an error and no row is written.
 func (s *Service) Subscribe(ctx context.Context, rawURL string) (*models.Feed, error) {
-	// Validate first: a rejected scheme should fail here, not after a row has been shaped.
+	return s.SubscribeWithOptions(ctx, rawURL, SubscribeOptions{})
+}
+
+// SubscribeWithOptions is Subscribe with the failure policy made explicit.
+//
+// With KeepOnFailure the row is written even when the address fails, and the returned row carries
+// the reason in ErrorMessage instead of the call failing. The row is otherwise ordinary — same
+// table, same scheduler — so the next poll retries it on the usual backoff and a source that comes
+// back needs nothing from the reader.
+func (s *Service) SubscribeWithOptions(ctx context.Context, rawURL string, opts SubscribeOptions) (*models.Feed, error) {
+	// Validate first: a rejected scheme should fail here, not after a row has been shaped. When the
+	// row is being kept anyway, the rejection becomes the reason recorded on it — an unusable scheme
+	// is one of the things the reader can repair in the address field, and the entry did carry an
+	// address. Only an entry with no address at all is a parse-level skip.
+	var invalid error
 	if _, err := s.fetcher.ResolveURL(rawURL); err != nil {
-		return nil, fmt.Errorf("%w: %s", ErrFeedUnavailable, err)
+		if !opts.KeepOnFailure {
+			return nil, fmt.Errorf("%w: %s", ErrFeedUnavailable, err)
+		}
+		invalid = err
 	}
 
 	// RSSHub subscriptions are stored with their marker scheme so the instance can be changed
@@ -162,15 +199,22 @@ func (s *Service) Subscribe(ctx context.Context, rawURL string) (*models.Feed, e
 		return nil, err
 	}
 
+	now := time.Now().UTC()
+	if invalid != nil {
+		return s.keepUnreachable(storeURL, opts.Title, invalid, now)
+	}
+
 	// Before creating a row, prove the URL is actually a feed. Subscribing to a web page and only
 	// finding out on the next poll is a bad first experience.
 	probe := &models.Feed{URL: storeURL}
 	result, err := s.fetcher.Fetch(ctx, probe)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", ErrFeedUnavailable, err)
+		if !opts.KeepOnFailure {
+			return nil, fmt.Errorf("%w: %s", ErrFeedUnavailable, err)
+		}
+		return s.keepUnreachable(storeURL, opts.Title, err, now)
 	}
 
-	now := time.Now().UTC()
 	row := &models.Feed{
 		ID:            newID(),
 		URL:           storeURL,
@@ -215,6 +259,61 @@ func (s *Service) Subscribe(ctx context.Context, rawURL string) (*models.Feed, e
 	s.queueIconProbe(row.ID)
 
 	return row, nil
+}
+
+// keepUnreachable writes a feed row for an address that could not be read.
+//
+// The row is what makes the source recoverable: it holds the address the reader will edit, it is
+// polled like every other row, and the reason it failed is stored next to it so the sidebar can say
+// why. Nothing here is special-cased in the schema — a kept row is an ordinary feed that happens to
+// have an error and no entries yet.
+//
+// LastSuccessAt stays nil on purpose. It means "this source has never been read", which is true,
+// and the admin table and the sidebar both read it that way.
+func (s *Service) keepUnreachable(storeURL, fallbackTitle string, cause error, now time.Time) (*models.Feed, error) {
+	// The sidebar labels a row with the host of its site URL, so a kept row needs one even though
+	// nothing was read: the instance is the only address that exists for an rsshub:// route, and
+	// the feed's own host is the right answer for everything else.
+	siteURL := storeURL
+	if resolved, err := s.fetcher.ResolveURL(storeURL); err == nil {
+		siteURL = resolved
+	}
+	row := &models.Feed{
+		ID:      newID(),
+		URL:     storeURL,
+		Title:   strings.TrimSpace(fallbackTitle),
+		SiteURL: siteURLOrHost("", siteURL),
+		// Recorded through the same backoff as a failed poll, so a kept row is retried on the
+		// normal schedule instead of being hammered on every tick.
+		LastFetchedAt: &now,
+		ErrorAt:       &now,
+		ErrorMessage:  truncate(cause.Error(), 500),
+		FailCount:     1,
+		NextRetryAt:   timePointer(now.Add(backoffDelay(1))),
+	}
+	if row.Title == "" {
+		if u, err := urlHost(storeURL); err == nil {
+			row.Title = u
+		}
+	}
+	if row.Title == "" {
+		// Not a parseable URL either, which is exactly the case the reader has to see to fix.
+		row.Title = storeURL
+	}
+
+	if err := s.db.Create(row).Error; err != nil {
+		// A concurrent subscribe won the race; the row it wrote is the one to use.
+		var other models.Feed
+		if e := s.db.Where("url = ?", storeURL).First(&other).Error; e == nil {
+			return &other, nil
+		}
+		return nil, err
+	}
+	return row, nil
+}
+
+func timePointer(t time.Time) *time.Time {
+	return &t
 }
 
 // Poll fetches one feed and writes the result.

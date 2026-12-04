@@ -471,6 +471,11 @@ type ImportOPMLRequest struct {
 // There is no `failed` list here: this endpoint does no network work, so nothing can fail during
 // it. Per-feed outcomes belong to the subscribe calls the client makes afterwards, and it reports
 // those itself.
+//
+// Nothing here is dropped for being unreachable either. Whether a source answers today is decided
+// by the subscribe call, and an import keeps a source that fails (see fetch.SubscribeOptions) —
+// Skipped is only about the document: an outline with no address at all, or a file whose structure
+// does not parse.
 type ImportResult struct {
 	// Found is how many outlines the document held, feeds and folders alike.
 	Found int `json:"found"`

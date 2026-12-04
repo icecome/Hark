@@ -24,10 +24,31 @@ export type MenuEntry =
       onSelect?: () => void
     }
 
+export type MenuPlacement = "below" | "side"
+
 export interface MenuState {
   x: number
   y: number
   entries: MenuEntry[]
+  /**
+   * The control the menu belongs to, captured when it opened.
+   *
+   * A menu that hangs off a button is read as that button's options, so it is placed against the
+   * button's edge rather than at the pointer. Without this a click on a small control in the rail
+   * dropped a 224px panel over the very rows it was meant to leave visible.
+   */
+  anchor?: { left: number; right: number; top: number; bottom: number }
+  /**
+   * Which side of the anchor to open on.
+   *
+   *   "below"  under the control, right edges aligned. The default, and what a menu bar does.
+   *   "side"   to the right of the control, tops aligned. Used inside a narrow column: a panel
+   *            under a rail control covers the rows the control is about to reorder, and covering
+   *            them makes the choice impossible to judge while it is open.
+   */
+  placement?: MenuPlacement
+  /** A menu of one short choice per row: narrower panel, tighter rows. */
+  compact?: boolean
 }
 
 const MARGIN = 8
@@ -43,7 +64,15 @@ const SUBMENU_OFFSET = -6
  * Submenus are separate panels in the same portal, so the outside-click test only has to look for
  * one class rather than walking a nested tree.
  */
-export function ContextMenu({ x, y, entries, onClose }: MenuState & { onClose: () => void }) {
+export function ContextMenu({
+  x,
+  y,
+  entries,
+  anchor,
+  placement,
+  compact,
+  onClose,
+}: MenuState & { onClose: () => void }) {
   // A right-click that lands on a new row while a menu is open closes the old one first, then opens
   // the new one; closing here rather than in every caller keeps that behaviour in one place.
   useEffect(() => {
@@ -79,7 +108,15 @@ export function ContextMenu({ x, y, entries, onClose }: MenuState & { onClose: (
   // controls inside elements marked data-focus-trap-portal, so a menu opened from inside a dialog
   // would otherwise be skipped by Tab.
   return createPortal(
-    <MenuPanel entries={entries} x={x} y={y} onClose={onClose} />,
+    <MenuPanel
+      entries={entries}
+      x={x}
+      y={y}
+      anchor={anchor}
+      placement={placement}
+      compact={compact}
+      onClose={onClose}
+    />,
     getPopoverRoot(),
   )
 }
@@ -89,12 +126,18 @@ function MenuPanel({
   entries,
   x,
   y,
+  anchor,
+  placement = "below",
+  compact,
   onClose,
   onBack,
 }: {
   entries: MenuEntry[]
   x: number
   y: number
+  anchor?: MenuState["anchor"]
+  placement?: MenuPlacement
+  compact?: boolean
   onClose: () => void
   onBack?: () => void
 }) {
@@ -108,13 +151,44 @@ function MenuPanel({
   useLayoutEffect(() => {
     const node = ref.current
     if (!node) return
-    const rect = node.getBoundingClientRect()
-    const left = Math.max(MARGIN, Math.min(x, window.innerWidth - rect.width - MARGIN))
-    const top = Math.max(MARGIN, Math.min(y, window.innerHeight - rect.height - MARGIN))
+    // offsetWidth/offsetHeight, not getBoundingClientRect: the panel is mid-`ctx-in` here, so a
+    // bounding rect reports the animated 0.97 scale. Measuring the scaled box put the panel a few
+    // pixels inside the edge it was aligned to - the seam the anchored placement exists to avoid.
+    const width = node.offsetWidth
+    const height = node.offsetHeight
+
+    if (anchor) {
+      // "side": to the right of the control, tops aligned. The panel stays out of the column the
+      // control lives in, so the rows it is about to reorder stay readable while it is open.
+      if (placement === "side" && anchor.right + 6 + width + MARGIN <= window.innerWidth) {
+        const top = Math.max(
+          MARGIN,
+          Math.min(anchor.top - 2, window.innerHeight - height - MARGIN),
+        )
+        setPlaced({ left: anchor.right + 6, top })
+        if (!onBack) node.focus({ preventScroll: true })
+        return
+      }
+
+      // "below": right edges aligned, 4px under the control, so the panel reads as hanging off the
+      // button it came from. It flips above the control when there is no room below.
+      const left = Math.max(MARGIN, Math.min(anchor.right - width, window.innerWidth - width - MARGIN))
+      const below = anchor.bottom + 4
+      const top =
+        below + height + MARGIN <= window.innerHeight
+          ? below
+          : Math.max(MARGIN, anchor.top - height - 4)
+      setPlaced({ left, top })
+      if (!onBack) node.focus({ preventScroll: true })
+      return
+    }
+
+    const left = Math.max(MARGIN, Math.min(x, window.innerWidth - width - MARGIN))
+    const top = Math.max(MARGIN, Math.min(y, window.innerHeight - height - MARGIN))
     setPlaced({ left, top })
     // Focus the panel itself so the arrow keys reach it without the reader having to click first.
     if (!onBack) node.focus({ preventScroll: true })
-  }, [x, y, onBack])
+  }, [x, y, anchor, placement, onBack])
 
   const selectable = entries
     .map((entry, index) => ({ entry, index }))
@@ -169,7 +243,7 @@ function MenuPanel({
     <>
       <div
         ref={ref}
-        className="ctx-menu"
+        className={`ctx-menu${compact ? " ctx-menu-compact" : ""}`}
         role="menu"
         tabIndex={-1}
         style={{

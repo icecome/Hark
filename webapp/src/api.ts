@@ -195,6 +195,8 @@ export function friendlyError(err: unknown): string {
     "Current password is incorrect": "当前密码不正确",
     "Enter a valid email address": "请输入有效的邮箱地址",
     "You are not subscribed to that feed": "你没有订阅该源",
+    "You already follow that feed": "你已经订阅了这个源，换地址会与它重复",
+    "Could not change the feed address": "改不了订阅地址，请稍后重试",
     "No such feed": "找不到该订阅源",
     "No such entry": "找不到这篇文章",
     "A feed URL is required": "请填写订阅源地址",
@@ -211,8 +213,10 @@ export function friendlyError(err: unknown): string {
   const mapped = known[err.message]
   if (mapped) return mapped
 
-  // Feed resolution failures arrive as "<url>: <reason>"; the reason is the useful half.
-  if (/unsupported|not a feed|unreachable|timed out|status/i.test(err.message)) {
+  // Feed resolution failures arrive as "<url>: <reason>"; the reason is the useful half. The
+  // reason is the fetch layer's own wording — "the feed answered HTTP 404", "this is an HTML page,
+  // not a feed" — so the match has to cover the verbs it uses, not only the word "status".
+  if (/unsupported|not a feed|unreachable|timed out|status|answered HTTP|could not read|could not reach|larger than/i.test(err.message)) {
     return `订阅源抓取失败：${err.message}`
   }
   return err.message
@@ -303,33 +307,67 @@ export async function listFeeds(): Promise<Feed[]> {
   return body.items
 }
 
-/** Adds a feed by URL. The server fetches it first, so this can take a second. */
+/**
+ * Adds a feed by URL. The server fetches it first, so this can take a second.
+ *
+ * `allowUnreachable` keeps the subscription when the address cannot be read right now: the row is
+ * written with the failure recorded on it instead of the call failing. An import sets it, because
+ * an unreachable source is still one the reader wants and the row is the only place its address can
+ * be corrected from. `errorMessage` carries the recorded reason in that case.
+ */
 export async function subscribe(input: {
   url: string
   category?: string
   title?: string
   view?: number
-}): Promise<{ existing: boolean }> {
-  const body = await request<Envelope<{ existing?: boolean } | null>>("/subscriptions", {
+  allowUnreachable?: boolean
+}): Promise<{ existing: boolean; errorMessage: string; feedId: string }> {
+  const body = await request<
+    Envelope<{ existing?: boolean; errorMessage?: string; feed?: { id?: string } } | null>
+  >("/subscriptions", {
     method: "POST",
     body: JSON.stringify(input),
   })
-  return { existing: Boolean(body.data && "existing" in body.data && body.data.existing) }
+  return {
+    existing: Boolean(body.data && "existing" in body.data && body.data.existing),
+    errorMessage: body.data?.errorMessage ?? "",
+    feedId: body.data?.feed?.id ?? "",
+  }
 }
 
-/** Renames a subscription or refiles it under another folder. */
+/**
+ * Edits a subscription: its display title, its address, its folder, its view, its two flags.
+ *
+ * Every field is optional and only the ones passed are written. `url` is the exception in kind
+ * rather than in shape: the address belongs to the shared feed row, so changing it moves this
+ * subscription onto another feed instead of rewriting the one other readers follow. That means the
+ * id can change, which is why the new one comes back.
+ *
+ * `allowUnreachable` keeps a corrected address that still fails, recording the reason on the row.
+ * It is what makes a broken source repairable: without it the new address is rejected and the row
+ * stays on the old one.
+ */
 export async function updateSubscription(input: {
   feedId: string
+  url?: string
+  allowUnreachable?: boolean
   title?: string
   category?: string
   view?: number
   isPrivate?: boolean
   hideFromTimeline?: boolean
-}): Promise<void> {
-  await request<Envelope<null>>("/subscriptions", {
-    method: "PATCH",
-    body: JSON.stringify(input),
-  })
+}): Promise<{ feedId: string; errorMessage: string }> {
+  const body = await request<Envelope<{ feedId?: string; errorMessage?: string } | null>>(
+    "/subscriptions",
+    {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    },
+  )
+  return {
+    feedId: body.data?.feedId ?? input.feedId,
+    errorMessage: body.data?.errorMessage ?? "",
+  }
 }
 
 /** The preferences a fresh account starts with, mirroring the server's defaults. */

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -42,9 +43,20 @@ type SubscribeRequest struct {
 	IsPrivate        bool   `json:"isPrivate"`
 	HideFromTimeline bool   `json:"hideFromTimeline"`
 	FeedID           string `json:"feedId"`
+	// AllowUnreachable subscribes even when the address cannot be read right now, recording the
+	// reason on the feed row instead of failing the call. The OPML import sets it: a source that is
+	// temporarily unreachable — a moved host, an expired credential, a network this server cannot
+	// reach — is still a subscription the reader wants, and the row is the only place its address
+	// can be corrected from.
+	AllowUnreachable bool `json:"allowUnreachable"`
 }
 
 // Subscribe answers POST /subscriptions.
+//
+// Failing to read the address is normally the answer, because the reader typed it just now and a
+// second attempt is one keystroke away. With AllowUnreachable the row is written anyway and the
+// reason comes back in `errorMessage`, which is what an import needs: it has no reader standing by
+// to retype a hundred addresses.
 func (h *Subscription) Subscribe(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 
@@ -69,7 +81,10 @@ func (h *Subscription) Subscribe(c *gin.Context) {
 		req.URL = existing.URL
 	}
 
-	feedRow, err := h.fetcher.Subscribe(c.Request.Context(), req.URL)
+	feedRow, err := h.fetcher.SubscribeWithOptions(c.Request.Context(), req.URL, fetch.SubscribeOptions{
+		KeepOnFailure: req.AllowUnreachable,
+		Title:         req.Title,
+	})
 	if err != nil {
 		// The message from the fetch layer names the actual problem (HTML page, HTTP 500, wrong
 		// scheme). Passing it through is more useful than a generic failure.
@@ -115,6 +130,9 @@ func (h *Subscription) Subscribe(c *gin.Context) {
 			// existing tells the client this URL was already followed, so an import can count
 			// "already there" apart from "added".
 			"existing": true,
+			// errorMessage is set only on a row kept despite an unreachable address, so an import
+			// can report "kept, but not readable yet" instead of counting it as healthy.
+			"errorMessage": feedRow.ErrorMessage,
 		}})
 		return
 	}
@@ -146,15 +164,28 @@ func (h *Subscription) Subscribe(c *gin.Context) {
 		"feed":         NewFeedDTO(feedRow),
 		"subscription": NewSubscriptionDTO(sub, feedRow),
 		"unread":       gin.H{feedRow.ID: h.countUnread(user.ID, feedRow.ID)},
+		// Same meaning as on the already-followed branch: a kept row that could not be read.
+		"errorMessage": feedRow.ErrorMessage,
 	}})
 }
 
 // UpdateSubscription answers PATCH /subscriptions.
 //
-// The client sends the whole subscription with the changed fields; only the presentation fields are
-// updatable here, since the feed itself belongs to everyone subscribed to it.
+// The client sends the whole subscription with the changed fields. Everything on the subscription
+// row is updatable; the feed row is not, because it belongs to everyone who follows it.
+//
+// `url` is the one field that looks like it breaks that rule and does not: it moves the subscription
+// onto the feed the new address resolves to instead of rewriting the shared row in place. See
+// repoint.
 type UpdateSubscriptionRequest struct {
-	FeedID           string  `json:"feedId"`
+	FeedID string `json:"feedId"`
+	// URL repoints the subscription at another address. Absent leaves the source untouched.
+	URL *string `json:"url"`
+	// AllowUnreachable saves the new address even when it cannot be read yet, which is how a source
+	// that failed once is repaired: the reader corrects the URL, the row keeps it, and the next
+	// poll decides. Without it a corrected address that still fails would be thrown away and the
+	// row left on the old, broken one.
+	AllowUnreachable bool    `json:"allowUnreachable"`
 	View             *int    `json:"view"`
 	Category         *string `json:"category"`
 	Title            *string `json:"title"`
@@ -175,19 +206,42 @@ func (h *Subscription) Update(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "view must be 0..3"})
 		return
 	}
-
-	var sub models.Subscription
-	q := h.store.DB().Where("user_id = ?", user.ID)
-	if req.FeedID != "" {
-		q = q.Where("feed_id = ?", req.FeedID)
-	}
 	if req.FeedID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "feedId is required"})
 		return
 	}
-	if err := q.First(&sub).Error; err != nil {
+
+	var sub models.Subscription
+	if err := h.store.DB().
+		Where("user_id = ? AND feed_id = ?", user.ID, req.FeedID).
+		First(&sub).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"code": 1404, "message": "You are not subscribed to that feed"})
 		return
+	}
+
+	feedID := sub.FeedID
+	fetchError := ""
+	if req.URL != nil {
+		moved, row, err := h.repoint(c.Request.Context(), &sub, strings.TrimSpace(*req.URL), req.AllowUnreachable)
+		if err != nil {
+			switch {
+			case errors.Is(err, errAddressRequired):
+				c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": err.Error()})
+			case errors.Is(err, errAlreadyFollowing):
+				c.JSON(http.StatusConflict, gin.H{"code": 1409, "message": err.Error()})
+			case errors.Is(err, fetch.ErrFeedUnavailable):
+				// The address did not prove itself as a feed. The fetch layer's message names the
+				// actual reason, which is more use than "invalid URL".
+				c.JSON(http.StatusBadRequest, gin.H{"code": 1006, "message": humanFeedError(err)})
+			default:
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not change the feed address"})
+			}
+			return
+		}
+		feedID = moved
+		if row != nil {
+			fetchError = row.ErrorMessage
+		}
 	}
 
 	updates := map[string]any{}
@@ -207,18 +261,84 @@ func (h *Subscription) Update(c *gin.Context) {
 		updates["hide_from_timeline"] = *req.HideFromTimeline
 	}
 	if len(updates) == 0 {
-		c.JSON(http.StatusOK, gin.H{"code": 0, "data": nil})
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"feedId": feedID, "errorMessage": fetchError}})
 		return
 	}
 
 	updates["updated_at"] = time.Now().UTC()
 	if err := h.store.DB().Model(&models.Subscription{}).
-		Where("user_id = ? AND feed_id = ?", user.ID, req.FeedID).
+		Where("user_id = ? AND feed_id = ?", user.ID, feedID).
 		Updates(updates).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not save the subscription"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": nil})
+	// feedId is echoed because a change of address changes it. The client needs the new id to keep
+	// the row it just edited selected instead of losing the selection to a refetch. errorMessage is
+	// the reason a kept-but-unreachable address failed, so the sheet can show it without a refetch.
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"feedId": feedID, "errorMessage": fetchError}})
+}
+
+// Errors repoint can report beyond what the fetch layer raises.
+var (
+	errAddressRequired  = errors.New("A feed URL is required")
+	errAlreadyFollowing = errors.New("You already follow that feed")
+)
+
+// repoint moves one subscription onto the feed its new address resolves to.
+//
+// The address is not a column on the subscription, and it must not become one: a feed row is shared
+// by every reader following it, so rewriting the URL in place would redirect all of them, and would
+// leave this reader's entries attributed to a site they no longer follow. Subscribing to the new
+// address and moving this row onto the resulting feed is exactly what the reader could do by hand —
+// old row keeps its entries and read state for whoever still follows it.
+//
+// It reports the feed id the subscription now points at, which is unchanged when the address
+// resolves to the feed already followed, plus the feed row it settled on so the caller can pass the
+// recorded failure reason back.
+//
+// The move is not one transaction with the field updates that follow it, and cannot be: resolving
+// the new address fetches it and writes a feed row plus its back catalogue, which is a network call
+// that no SQLite transaction should span. The order is chosen so the visible half fails first — a
+// bad address is rejected before anything is written, and a field write that fails afterwards
+// leaves the subscription on its new feed with its old title, which is the state the reader can see
+// and fix rather than a silent half-move.
+func (h *Subscription) repoint(ctx context.Context, sub *models.Subscription, rawURL string, allowUnreachable bool) (string, *models.Feed, error) {
+	if rawURL == "" {
+		return "", nil, errAddressRequired
+	}
+	if h.fetcher == nil {
+		return "", nil, errors.New("no fetcher configured")
+	}
+
+	row, err := h.fetcher.SubscribeWithOptions(ctx, rawURL, fetch.SubscribeOptions{
+		KeepOnFailure: allowUnreachable,
+		Title:         sub.Title,
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	if row.ID == sub.FeedID {
+		return sub.FeedID, row, nil
+	}
+
+	// The unique index on (user_id, feed_id) would reject the move anyway; checking first turns a
+	// constraint error into a sentence the reader can act on.
+	var clash models.Subscription
+	err = h.store.DB().Where("user_id = ? AND feed_id = ?", sub.UserID, row.ID).First(&clash).Error
+	if err == nil {
+		return "", nil, errAlreadyFollowing
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", nil, err
+	}
+
+	if err := h.store.DB().Model(&models.Subscription{}).
+		Where("id = ?", sub.ID).
+		Update("feed_id", row.ID).Error; err != nil {
+		return "", nil, err
+	}
+	sub.FeedID = row.ID
+	return row.ID, row, nil
 }
 
 // Unsubscribe answers DELETE /subscriptions/:feedId.
