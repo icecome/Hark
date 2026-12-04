@@ -119,15 +119,23 @@ async function main() {
           pair.slice(pair.indexOf("=") + 1),
         ])
     : await (async () => {
-        // Password sign-in when one is given, because that is the steady state of a real instance;
-        // the setup token only works on a first boot and is consumed by the first use.
-        const [path, body] = PASSWORD
-          ? ["/better-auth/sign-in/email", { email: EMAIL, password: PASSWORD }]
-          : ["/api/login/token", { token: TOKEN }]
-        const login = await fetch(BASE + path, {
+        // Password sign-in is the only sign-in. A one-time token is an enrolment credential: it is
+        // exchanged once at /api/setup/enrol for an address and password, and it never opens a
+        // session on its own. So a caller that supplies a token gets enrolled first, then signs in
+        // with the password the enrolment set.
+        const password = PASSWORD || "ScreenshotPassw0rd!"
+        if (!PASSWORD && TOKEN) {
+          const enrol = await fetch(BASE + "/api/setup/enrol", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ token: TOKEN, email: EMAIL, password }),
+          })
+          if (!enrol.ok) throw new Error(`enrolment failed: ${enrol.status} ${await enrol.text()}`)
+        }
+        const login = await fetch(BASE + "/better-auth/sign-in/email", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
+          body: JSON.stringify({ email: EMAIL, password }),
         })
         if (!login.ok) throw new Error(`login failed: ${login.status} ${await login.text()}`)
         const sets = login.headers.getSetCookie()

@@ -16,7 +16,7 @@
 
 import { spawn } from "node:child_process"
 import { createServer } from "node:http"
-import { mkdirSync, rmSync } from "node:fs"
+import { mkdirSync, readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 
 const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")
@@ -258,7 +258,29 @@ async function main() {
     const token = log.match(/token\s+:\s+([A-Z0-9-]+)/)?.[1]
     check("first boot prints a one-time setup token", Boolean(token))
 
-    let res = await http("/better-auth/get-session")
+    // First boot is an enrolment, not a sign-in. The token is an enrolment credential: it cannot
+    // open a session on its own, and it is exchanged for the address and password the account uses
+    // from then on. The sign-in screen stays a password form.
+
+    // The sign-in screen must not advertise the token path. An uninitialised instance is
+    // redirected to /setup on boot, so a token entry on the login card could only ever be shown to
+    // people who cannot use it. This is asserted on the source rather than the served page: this
+    // run deliberately has no frontend build (see the shell check at the end of the script).
+    const signInSource = readFileSync(join(ROOT, "webapp/src/screens/SignIn.tsx"), "utf8")
+    check(
+      "the sign-in screen carries no token entry and no link to /setup",
+      !signInSource.includes("令牌") && !signInSource.includes('href="/setup"'),
+      "webapp/src/screens/SignIn.tsx",
+    )
+
+    let res = await http("/api/setup/status")
+    check(
+      "a fresh instance reports that enrolment is required",
+      res.json?.data?.enrolRequired === true,
+      JSON.stringify(res.json?.data),
+    )
+
+    res = await http("/better-auth/get-session")
     // 401, not 200-with-null. The renderer's fetchSession treats only a 401 as "the session is gone";
     // a 200 whose user is null takes an early return and leaves the previously stored account in
     // place, so a signed-out reader keeps seeing the last account and sign-out appears to do nothing.
@@ -270,21 +292,48 @@ async function main() {
     check("signed out, the payload carries no user", res.json?.user === null)
     check("signed out, the role is free", res.json?.role === "free")
 
+    // The token is not a login: posting it to the sign-in endpoint has to fail, or the enrolment
+    // path would be a suggestion rather than a rule.
     res = await http("/api/login/token", { method: "POST", body: JSON.stringify({ token }) })
-    check("the setup token signs the administrator in", res.status === 200, String(res.status))
+    check("the enrolment token cannot sign in", res.status === 404, String(res.status))
+
+    // A placeholder address must not survive enrolment, and a rejected password must not burn the
+    // token: both checks happen before the token is spent.
+    res = await http("/api/setup/enrol", {
+      method: "POST",
+      body: JSON.stringify({ token, email: "admin@example.com", password: "Sup3rSecret!" }),
+    })
+    check("enrolment refuses the placeholder address", res.status === 400, String(res.status))
+    res = await http("/api/setup/enrol", {
+      method: "POST",
+      body: JSON.stringify({ token, email: "owner@example.com", password: "short" }),
+    })
+    check("enrolment refuses a short password", res.status === 400, String(res.status))
+
+    res = await http("/api/setup/enrol", {
+      method: "POST",
+      body: JSON.stringify({ token, email: "owner@example.com", password: "Sup3rSecret!" }),
+    })
+    check("enrolment sets the address and password in one step", res.status === 200, String(res.status))
+    check("enrolment reports the new address", res.json?.data?.user?.email === "owner@example.com")
     check("the session reports role pro", res.json?.data?.role === "pro")
 
-    res = await http("/api/login/token", { method: "POST", body: JSON.stringify({ token }) })
-    check("the setup token cannot be reused", res.status === 401, String(res.status))
-
-    res = await http("/entries", { method: "POST", body: "{}" })
-    check("before onboarding, data routes answer 403 setupRequired", res.status === 403 && res.json?.data?.setupRequired === true)
-
-    res = await http("/api/setup/profile", {
+    res = await http("/api/setup/enrol", {
       method: "POST",
-      body: JSON.stringify({ email: "owner@example.com", newPassword: "Sup3rSecret!" }),
+      body: JSON.stringify({ token, email: "second@example.com", password: "Sup3rSecret!" }),
     })
-    check("onboarding accepts a new address and password", res.status === 200, String(res.status))
+    check("the enrolment token cannot be reused", res.status === 401, String(res.status))
+
+    res = await http("/api/setup/status")
+    check("after enrolment the instance no longer asks for it", res.json?.data?.enrolRequired === false)
+
+    // The steady state: one form, one credential. The token must not be a standing way in.
+    jar.clear()
+    res = await http("/api/login", { method: "POST", body: JSON.stringify({ email: "owner@example.com", password: "Sup3rSecret!" }) })
+    check("the enrolled account signs in with its password", res.status === 200, String(res.status))
+
+    res = await http("/api/login/token", { method: "POST", body: JSON.stringify({ token }) })
+    check("the spent token is not a sign-in method afterwards", res.status === 404, String(res.status))
 
     res = await http("/better-auth/get-session")
     check("the address is replaced", res.json?.user?.email === "owner@example.com")
@@ -474,27 +523,103 @@ async function main() {
     const readerToken = res.json?.data?.token
     check("the new account gets a token instead of a password", Boolean(readerToken))
 
-    jar.clear()
-    res = await http("/api/login/token", { method: "POST", body: JSON.stringify({ token: readerToken }) })
-    check("the reader signs in", res.status === 200, String(res.status))
-    res = await http("/api/admin/users", { method: "POST", body: JSON.stringify({ email: "x@example.com" }) })
-    check("a reader cannot reach the admin API", res.status === 403, String(res.status))
-
-    // ------------------------------------------------------------ isolation
-    // A fresh account is held at onboarding until it replaces the placeholder password, which is
-    // the gate doing its job rather than a data problem.
-    res = await http("/reads/total-count")
+    // Two addresses that differ only after the "@" derive the same handle, and the column is
+    // unique. The insert used to fail with a constraint error that surfaced as an opaque
+    // "Could not create the account"; the handle now gets a counter suffix instead.
+    res = await http("/api/admin/users", {
+      method: "POST",
+      body: JSON.stringify({ email: "reader@another.test", name: "Reader Two" }),
+    })
     check(
-      "a new account is held at onboarding before reading anything",
-      res.status === 403 && res.json?.data?.setupRequired === true,
+      "a second address with the same local part is created instead of colliding",
+      res.status === 200,
       `${res.status} ${JSON.stringify(res.json)}`,
     )
 
-    res = await http("/api/setup/profile", {
+    // The placeholder address belongs to the first-boot account until enrolment replaces it. A
+    // second account on it would collide on the unique index and surface as an opaque 500.
+    res = await http("/api/admin/users", {
       method: "POST",
-      body: JSON.stringify({ email: "reader@example.com", newPassword: "An0therPass!" }),
+      body: JSON.stringify({ email: "admin@example.com", name: "Placeholder" }),
     })
-    check("the reader completes onboarding", res.status === 200, String(res.status))
+    check("the placeholder address cannot be reused for a new account", res.status === 400, String(res.status))
+
+    // A password on creation is the path that makes the account usable immediately, without the
+    // token round trip. It has to work end to end: create, then sign in.
+    res = await http("/api/admin/users", {
+      method: "POST",
+      body: JSON.stringify({ email: "direct@example.com", name: "Direct", password: "DirectPass123!" }),
+    })
+    check("an administrator can set an initial password", res.status === 200, String(res.status))
+    res = await http("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ email: "direct@example.com", password: "DirectPass123!" }),
+    })
+    check("the account created with a password signs in with it", res.status === 200, String(res.status))
+    // That sign-in replaced the cookie with a non-administrator session, so every admin assertion
+    // has to come before it. Signing back in keeps the rest of the script on the admin account.
+    res = await http("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ email: "owner@example.com", password: "Sup3rSecret!" }),
+    })
+    check("the administrator signs back in after the credential round trip", res.status === 200, String(res.status))
+
+    // An account created without a password cannot sign in, and the answer has to say why: "email
+    // or password is incorrect" would send its owner to reset a password that was never set.
+    jar.clear()
+    res = await http("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ email: "reader@example.com", password: "whatever" }),
+    })
+    check(
+      "an account with no password is told to enrol rather than that the password is wrong",
+      res.status === 403 && /not been set up/.test(res.json?.message ?? ""),
+      `${res.status} ${JSON.stringify(res.json)}`,
+    )
+
+    // The same account through the client's own sign-in endpoint. This is the path the reader
+    // actually uses, and it used to answer "email or password is incorrect" — the message that
+    // made a token-only account look like a typo.
+    res = await http("/better-auth/sign-in/email", {
+      method: "POST",
+      body: JSON.stringify({ email: "reader@example.com", password: "whatever" }),
+    })
+    check(
+      "the client sign-in endpoint gives the same explanation, not a credential mismatch",
+      res.status === 403 && res.json?.code === 1007,
+      `${res.status} ${JSON.stringify(res.json)}`,
+    )
+
+    // The account switcher is gone: one browser holds one login, and signing in is what the
+    // sign-in screen is for. The routes must be absent, not merely hidden — a leftover endpoint
+    // would keep the "add account" idea alive for any client that still calls it.
+    for (const path of [
+      "/api/v1/accounts/current",
+      "/api/v1/accounts/list",
+      "/api/v1/accounts/switch",
+      "/api/v1/accounts/add",
+      "/api/v1/accounts/relogin",
+    ]) {
+      const r = await http(path, { method: "POST", body: "{}" })
+      check(`${path} is not served any more`, r.status === 404, `${r.status}`)
+    }
+
+    // The administrator's token is the enrolment credential for that account: one exchange sets
+    // the password, and the token stops working.
+    res = await http("/api/setup/enrol", {
+      method: "POST",
+      body: JSON.stringify({ token: readerToken, email: "reader@example.com", password: "An0therPass!" }),
+    })
+    check("the reader enrols with the token the administrator issued", res.status === 200, String(res.status))
+
+    res = await http("/api/admin/users", { method: "POST", body: JSON.stringify({ email: "x@example.com" }) })
+    check("a reader cannot reach the admin API", res.status === 403, String(res.status))
+
+    res = await http("/api/setup/enrol", {
+      method: "POST",
+      body: JSON.stringify({ token: readerToken, email: "other@example.com", password: "An0therPass!" }),
+    })
+    check("the reader's enrolment token is spent", res.status === 401, String(res.status))
 
     // The reader can see the shared feed but follows nothing, so its unread count is its own:
     // zero, not the owner's two. Sharing the feed table must not leak the owner's reading.
