@@ -12,11 +12,47 @@
 
 | 脚本 | 用途 | 依赖 | 需要网络 |
 | --- | --- | --- | --- |
-| `verify.mjs` | 端到端验收，86 项检查 | 已构建的二进制 | 否 |
+| `start.ps1` / `start.sh` | 一键构建并启动本地实例 | go、npm | 首次 npm install 需要 |
+| `verify.mjs` | 端到端验收，92 项检查 | 已构建的二进制 | 否 |
 | `inspect.mjs` | 用真实浏览器测量界面结构 | 检出目录中的 Playwright | 是（本机服务） |
 | `check-tokens.mjs` | 静态检查设计 token 的引用与死代码 | 无 | 否 |
 | `verify-accent.mjs` | 验证强调色 7 套色板的全部对比度门槛；可从任意色相推导一整套 token | 无 | 否 |
 | `icons.mjs` 等 | 图标集生成与对照预览 | 无 | 否 |
+
+## 1b. start.ps1 / start.sh
+
+```powershell
+pwsh -File scripts/start.ps1                          # Windows
+pwsh -File scripts/start.ps1 -Port 8100 -Rebuild      # 换端口、强制重建
+```
+
+```bash
+./scripts/start.sh                                    # Linux / macOS / Git Bash
+./scripts/start.sh -p 8100 -r                         # 换端口、强制重建
+```
+
+两个脚本是同一条流水线，参数一一对应：
+
+| PowerShell | Bash | 默认 | 作用 |
+| --- | --- | --- | --- |
+| `-Port` | `-p` | 8099 | 监听端口 |
+| `-DataDir` | `-d` | `data` | 数据目录（相对仓库根） |
+| `-NoBrowser` | `-n` | 关闭 | 不自动打开浏览器 |
+| `-Rebuild` | `-r` | 关闭 | 无条件重建，忽略产物新鲜度 |
+
+执行顺序：检查 go 与 npm → 前端过期则构建（`node_modules` 缺失时先 `npm install`）→ 后端过期则编译 → 探测端口 → 建数据目录 → 起进程 → 轮询 `/health` → 打印入口与初始化令牌 → 前台等待 → 收到中断时优雅停止。
+
+| 项目 | 说明 |
+| --- | --- |
+| 新鲜度判据 | 产物 mtime 与源目录 mtime 比较，源更新才重建 |
+| 端口占用 | 直接报错退出，不静默换端口：本地调试时端口漂移比报错更难查 |
+| 首次启动 | 从进程输出中提取一次性初始化令牌并打印；已有账号时不打印 |
+| 日志 | `<数据目录>/riven.log` 与 `riven.err.log` |
+| 停止 | `Ctrl+C`；PowerShell 用 `Stop-Process`，Bash 用 `SIGTERM` 后超时 `SIGKILL` |
+
+**为什么产物判定用 mtime 而不是哈希**：改一行业务代码不该触发前端重新打包，而全量哈希每次启动都要扫一遍 `node_modules` 之外的所有源文件。mtime 的失效场景是「改回旧内容但时间戳变新」，那只会多构建一次，代价可以接受。
+
+**为什么端口冲突不自动换**：脚本若在 8099 被占用时悄悄改用 8100，用户会对着浏览器里的旧实例调试新代码。
 
 ## 2. verify.mjs
 

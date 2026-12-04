@@ -60,7 +60,21 @@ docker compose logs riven | grep token
 
 首次启动自动创建管理员账号 `admin@example.com`，**没有默认密码**。唯一入口是日志里的一次性令牌，默认 24 小时有效、只能用一次。
 
-浏览器打开 `http://<服务器地址>:8080/setup`，粘贴令牌，改邮箱、设密码。
+### 本机一键启动
+
+不想碰 Docker 时，用仓库自带的启动脚本。它会把编译、前端构建、起服务、等健康检查、打印入口一次做完，重复执行只做还没做的部分。
+
+```powershell
+pwsh -File scripts/start.ps1              # Windows
+pwsh -File scripts/start.ps1 -Port 8100 -Rebuild   # 换端口并强制重建
+```
+
+```bash
+./scripts/start.sh                       # Linux / macOS / Git Bash
+./scripts/start.sh -p 8100 -r            # 换端口并强制重建
+```
+
+首次执行会自动 `npm install` 并构建前端；之后改代码只重建受影响的那一半。启动后终端直接打印地址和初始化令牌，首次部署按提示打开 `/setup` 完成初始化。
 
 ### 依赖
 
