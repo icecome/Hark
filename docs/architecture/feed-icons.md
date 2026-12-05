@@ -561,16 +561,78 @@ if h.rsshub != "" && strings.HasPrefix(siteURL, h.rsshub) {
 
 规则：**同主机 + feed 路径不像 feed 文档**（既不是 `/`、`/feed`、`/rss.xml` 这类，也不以 `.xml`/`.rss`/`.atom`/`.json` 结尾）时判为端点，不探测。在真实数据上，这条规则跳过了 12 个聚合器源，且没有误伤任何一个正确补全的源。
 
-**这条规则覆盖不到的两类，如实记在这里**：
+**规则之外补上的两个形状**（2026-12）：
 
-| 形状 | 结果 | 为什么不做 |
+| 形状 | 实例 | 现在的处理 |
 | --- | --- | --- |
-| feed 在 `https://rss.diffbot.com/rss?url=…`，site 在同主机 | 拿到 diffbot 自己的图标 | `/rss` 是合法的 feed 文档名，按规则会放行；把它判成端点会误伤真正的 `/rss` 源 |
-| feed 在 `https://plink.anyfeeder.com/weixin/x`，site 声明成 `weixin.sogou.com` 的搜索页 | 拿到搜狗的验证码页图标 | 两个主机不同，从地址上无法区分「发布者站点」与「聚合器声明的上游站点」 |
+| site 地址就是 feed 文档本身 | BlogsClub 的 `<link>https://www.blogsclub.org/feed.xml</link>` | `samePath` 比对 feed 与 site 的路径，相等即判为端点、不探测。上面那条「路径像 feed 文档就放行」的规则恰好放过了它 |
+| site 是转述服务的落地页 | anyfeeder 指向 `weixin.sogou.com` 搜索页、`wechat2rss.xlab.app` | `isRelayHost` 按固定 host 表判定，命中即 `missing`。之前这里会拿到搜狗验证码页的图标并记成 `ok` |
 
-两者都只在第三方聚合服务上出现，本项目的自建 RSSHub 实例源已被上面的实例判断挡住。彻底解决需要知道「这条订阅的发布者是谁」，而 feed 文档里没有这个字段，只能靠人工指定。当前的处理是：图标是错的但不影响功能，且用户可以手动换掉（见下文）。
+转述服务的判定用固定表而不是推断，理由如实记下：转述路由和真实站点页面在 URL 形状上没有区别，能识别的只有品牌。表在 `internal/fetch/service.go` 的 `relayHosts`，新增一家就加一行。
 
-**手动换图标**：现在没有这个入口。`feeds.image` 是服务端字段，`PATCH /subscriptions` 只改标题、分类与视图。要补这个能力，最小改动是在订阅更新里接受一个 `image` 字段并置 `icon_status = ok`（表示用户已经做了决定，探测不再覆盖它）。这不属于本次实施范围。
+**仍未覆盖的一类**：feed 在 `https://rss.diffbot.com/rss?url=…`，site 在同主机。`/rss` 是合法的 feed 文档名，按路径规则会放行，把它判成端点会误伤真正的 `/rss` 源。当前接受这个误差。
+
+### 2.12 防盗链图床（2026-12）
+
+微博、豆瓣、B 站的图床按 Referer 白名单拒绝请求，而「浏览器直连图片」这条设计的前提在这里不成立：reader 自己的 origin 永远不在白名单里。
+
+实测三种行为（Chrome UA）：
+
+| 图床 | 无 Referer | 本站 Referer | 发布者 Referer |
+| --- | --- | --- | --- |
+| `sinaimg.cn`（微博头像） | 403 | 403 | 200 |
+| `hdslb.com`（B 站头像） | 200 | 403 | 200 |
+| `doubanio.com`（豆瓣头像） | 418（仍带图片字节） | 200 | 200 |
+
+处理分两层：
+
+1. **探测时**：`internal/icon/referer.go` 的 `RefererFor` 给这三家补上发布者 Referer，`isImage` 的 HEAD/GET 探测因此能正确判定。不补的话这些 URL 会被判「不是图片」而丢弃。
+2. **展示时**：新增 `GET /api/v1/icon?u=<encoded>`，由服务端取图后转发。`proxyImageURL` 在 `APIFeed.Image`、`APIEntry.FeedImage` 与兼容接口的 `FeedDTO.Image` 三处把白名单地址改写成这个代理地址，其他地址原样返回。
+
+**为什么必须是白名单**：`NeedsProxy` 只对表内 host 返回真，端点对表外地址一律 400。不加这层，一个已登录账号就能把它当通用图片代理去访问任意地址，绕过 `netguard` 的意图。响应带 `Cache-Control: public, max-age=86400`，与其余接口的 `no-store` 相反：图标变化极少，每次渲染重新取图比裂图更糟。
+
+**代价**：这三家的图标现在由服务端取，实例出口 IP 对图床可见。范围仅限白名单，不是全量图标。
+
+### 2.13 聚合源的条目图标（2026-12）
+
+聚合源（博友圈、BlogTalk、BlogFinder）一个源里有几十到上百个不同站点：实测 BlogFinder 186 条来自 106 个 host，博友圈-最新 107 条来自 89 个。把聚合站自己的 logo 重复画在每一行上，等于没告诉读者任何东西。
+
+**做法是服务端按 host 抓取并缓存。**
+
+| 层 | 内容 |
+| --- | --- |
+| 数据 | `entries.source_host` 记录条目真实来源的 host，仅当与订阅 site 不同时写入；`source_icons` 表按 host 缓存图标 |
+| 写入时机 | `storeEntriesTx` 入库时算出 host；`Poll` 成功后把该源下还没有图标的 host 投进队列 |
+| 抓取 | `Service.drainSourceQueue` 串行探测，一次一个 host，不占用 poll worker |
+| 接口 | `APIEntry.sourceImage` 与 `sourceHost`，一次 `WHERE host IN (...)` 批量读取 |
+| 前端 | `sourceImage || feedImage`，没有额外回退层 |
+
+**为什么不用前端派生**：先做过一版「host 哈希出色相 + 首字母」的方块。实测观感不好 —— 一列彩色字母方块和旁边的真实图标混在一起，比统一用聚合站 logo 更乱。抓真图标是唯一能让聚合源列表看起来正常的方式。
+
+请求量按 host 计，不按条目计。实测 19 个订阅、902 条文章、373 条来自别处、192 个不同 host，首次全量探测约 3 分钟（串行，每 host 最多 3 次请求），之后是零成本读取。
+
+**实测覆盖率**（真实数据副本）：
+
+| 指标 | 数值 |
+| --- | --- |
+| 不同 host | 192 |
+| 解析成功 | 166（86%） |
+| 站点确实没有 | 9 |
+| 失败（域名过期、连接超时、404） | 17 |
+| 有源站图标的条目 | 328 / 902（36%） |
+
+剩下 36% 里大部分条目来自单源站点，本来就该用订阅图标，不算缺口。
+
+**仍然抓不到的两类**，如实记录：
+
+| 站点 | 情况 |
+| --- | --- |
+| blogtalk.org（博友圈-最新） | 页面声明 `<link rel="icon" href="/favicon.ico">` 但该路径返回 404 JSON；唯一可用的 `logo-small.png` 写在 HTML 注释里，解析器按设计不读注释 |
+| plink.anyfeeder.com | 落地页无任何图标声明，`/favicon.ico` 返回 404 |
+
+两者都记 `missing`，界面上退订阅图标，再退首字母。
+
+**没有「本站默认图标」这一档**，本轮按约定不做；`webapp/` 下也没有 `public/favicon.ico`，`/favicon.ico` 请求走 `NoRoute` 的静态资源分支返回 404。
 
 ## 3. 验收标准
 

@@ -165,7 +165,9 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 	// the placeholder address every scanner tries, so no data path may answer before it is renamed.
 	v1.Use(middleware.RequireUser(), middleware.SetupGate())
 	{
-		api := NewAPIServer(st.DB(), scheduler)
+		// The service is where the per-host icon cache lives; the subscription handler already
+		// holds it, so the router does not take another parameter for the same value.
+		api := NewAPIServer(st.DB(), scheduler).WithService(sub.fetcher)
 
 		// Hotlink-protected CDNs (Weibo, Douban, Bilibili) answer 403 to the reader's own origin,
 		// so those icons are served through this instance instead of from the browser. The route

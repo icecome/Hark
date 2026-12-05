@@ -114,7 +114,27 @@ type Feed struct {
 	UpdatedAt time.Time
 }
 
-// Icon probe outcomes. Stored in Feed.IconStatus.
+// SourceIcon is the icon of one publishing host, cached across every entry that points at it.
+//
+// An aggregator feed carries articles from a hundred different sites, and the subscription's own
+// icon says nothing about any of them. Resolving each article's icon on render would mean a
+// network request per row; this table makes it one lookup per host, shared by every feed.
+//
+// The row is keyed by host rather than by feed because the same site appears in several
+// aggregators, and a site's mark does not change per feed.
+type SourceIcon struct {
+	Host string `gorm:"primaryKey;size:255"`
+	// Image is the icon URL; empty until a probe succeeds.
+	Image string `gorm:"size:2048"`
+	// Status is "" (never probed), "ok", "missing" or "failed", matching Feed.IconStatus.
+	Status    string `gorm:"size:16;not null;default:''"`
+	FailCount int    `gorm:"not null;default:0"`
+	CheckedAt *time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// Icon probe outcomes. Stored in Feed.IconStatus and SourceIcon.Status.
 const (
 	IconStatusOK      = "ok"
 	IconStatusMissing = "missing"
@@ -154,6 +174,11 @@ type Entry struct {
 	ReadabilityContent string `gorm:"type:text"`
 	Description        string `gorm:"type:text"`
 	Author             string `gorm:"size:255"`
+	// SourceHost is the host the article actually comes from, when it differs from the feed's own
+	// site. An aggregator carries a hundred sites in one feed, so this is what lets a row show the
+	// publisher's mark instead of repeating the aggregator on every line. Empty when the article
+	// is on the feed's own site, which is the common case.
+	SourceHost string `gorm:"size:255;index"`
 	// Media and Categories hold JSON arrays, mirroring Folo's model.
 	Media       string    `gorm:"type:text"`
 	Categories  string    `gorm:"type:text"`
@@ -212,6 +237,7 @@ func AllModels() []any {
 		&AuthToken{},
 		&Session{},
 		&Feed{},
+		&SourceIcon{},
 		&Subscription{},
 		&Entry{},
 		&EntryRead{},

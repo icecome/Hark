@@ -54,6 +54,11 @@ type Service struct {
 	// next poll interval comes round.
 	iconQueue chan string
 	iconOnce  sync.Once
+
+	// sourceQueue carries publishing hosts whose icon should be probed. One aggregator feed names
+	// a hundred sites, so this queue is longer-lived than the feed one and is drained strictly one
+	// host at a time: it runs beside the poll workers and must not become a burst of requests.
+	sourceQueue chan string
 }
 
 // NewService wires the fetch service.
@@ -91,6 +96,8 @@ func (s *Service) SetIcons(opts IconOptions) {
 		// poll or the startup backfill, so losing one is not a correctness problem.
 		s.iconQueue = make(chan string, 256)
 		go s.drainIconQueue()
+		s.sourceQueue = make(chan string, 1024)
+		go s.drainSourceQueue()
 	})
 }
 
@@ -125,6 +132,137 @@ func (s *Service) drainIconQueue() {
 // iconProbeTimeout bounds one queued probe. Shorter than a feed poll: an icon is decoration, and
 // a site that will not answer in this window can be tried again on the next poll.
 const iconProbeTimeout = 10 * time.Second
+
+// queueSourceProbe asks for a background probe of one publishing host.
+//
+// Dropped when the queue is full, like the feed queue: a host that misses its turn is retried the
+// next time an article from it is stored, and the startup backfill covers the rest.
+func (s *Service) queueSourceProbe(host string) {
+	if s.sourceQueue == nil || host == "" {
+		return
+	}
+	select {
+	case s.sourceQueue <- host:
+	default:
+	}
+}
+
+// drainSourceQueue resolves the icon of one publishing host at a time.
+//
+// Strictly serial: an aggregator feed can name a hundred hosts, and running them concurrently
+// beside the poll workers would multiply the outbound request rate by the worker count. A host is
+// looked up once and cached in source_icons, so the cost is paid per site, not per article.
+func (s *Service) drainSourceQueue() {
+	for host := range s.sourceQueue {
+		ctx, cancel := context.WithTimeout(context.Background(), iconProbeTimeout)
+		s.probeSourceIcon(ctx, host)
+		cancel()
+	}
+}
+
+// probeSourceIcon resolves and stores one host's icon.
+//
+// The status field works like the feed's: "missing" is settled for the retry window, "failed" is
+// retried, and the row exists either way so the render path can tell "no icon" from "not looked".
+func (s *Service) probeSourceIcon(ctx context.Context, host string) {
+	if s.icons == nil || host == "" {
+		return
+	}
+
+	now := time.Now().UTC()
+	var row models.SourceIcon
+	err := s.db.First(&row, "host = ?", host).Error
+	if err != nil {
+		row = models.SourceIcon{Host: host}
+	}
+	if row.Status == models.IconStatusOK && row.Image != "" {
+		return
+	}
+	if row.Status == models.IconStatusMissing && row.CheckedAt != nil &&
+		now.Before(row.CheckedAt.Add(s.iconRetry)) {
+		return
+	}
+	if row.Status == models.IconStatusFailed && row.CheckedAt != nil &&
+		now.Before(row.CheckedAt.Add(backoffDelay(row.FailCount))) {
+		return
+	}
+
+	// The scheme is assumed, because a host on its own carries none. https first: it is what a
+	// site with an icon serves. The http retry is not politeness — a minority of sites, including
+	// the loopback fixtures in the tests, answer only in the clear, and a single failed attempt
+	// would mark them "failed" and then retry on the backoff schedule for nothing.
+	result, resolveErr := s.icons.Resolve(ctx, "https://"+host+"/")
+	if resolveErr != nil {
+		result, resolveErr = s.icons.Resolve(ctx, "http://"+host+"/")
+	}
+
+	record := models.SourceIcon{Host: host, CheckedAt: &now}
+	switch {
+	case resolveErr != nil:
+		record.Status = models.IconStatusFailed
+		record.FailCount = row.FailCount + 1
+		log.Printf("icon: %s: %v", host, resolveErr)
+	case result.URL == "":
+		record.Status = models.IconStatusMissing
+	default:
+		record.Status = models.IconStatusOK
+		record.Image = result.URL
+	}
+
+	// Upserted rather than updated: the row does not exist on the first probe, and an Update on a
+	// missing row affects nothing while reporting success.
+	upsert := s.db.Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "host"}},
+		DoUpdates: clause.AssignmentColumns([]string{
+			"image", "status", "fail_count", "checked_at", "updated_at",
+		}),
+	}).Create(&record)
+	if upsert.Error != nil {
+		log.Printf("icon: %s: could not record the outcome: %v", host, upsert.Error)
+	}
+}
+
+// queueSourceProbes asks for icon lookups for the publishing hosts of one feed's articles.
+//
+// One query per poll, not one per row: an aggregator feed names a hundred hosts, and asking for
+// each in turn would turn a single feed refresh into a hundred lookups on the request path. The
+// LEFT JOIN skips hosts already resolved, so a steady-state poll queues nothing.
+func (s *Service) queueSourceProbes(feedID string) {
+	if s.sourceQueue == nil {
+		return
+	}
+	var hosts []string
+	err := s.db.Table("entries").
+		Select("DISTINCT entries.source_host").
+		Joins("LEFT JOIN source_icons ON source_icons.host = entries.source_host").
+		Where("entries.feed_id = ? AND entries.source_host != ''", feedID).
+		Where("source_icons.host IS NULL OR source_icons.status <> ?", models.IconStatusOK).
+		Pluck("entries.source_host", &hosts).Error
+	if err != nil {
+		return
+	}
+	for _, host := range hosts {
+		s.queueSourceProbe(host)
+	}
+}
+
+// SourceIcons returns the cached icons for a set of hosts, keyed by host.
+//
+// Used by the list endpoint so a page of rows costs one query, not one per row.
+func (s *Service) SourceIcons(hosts []string) map[string]models.SourceIcon {
+	out := map[string]models.SourceIcon{}
+	if len(hosts) == 0 {
+		return out
+	}
+	var rows []models.SourceIcon
+	if err := s.db.Where("host IN ?", hosts).Find(&rows).Error; err != nil {
+		return out
+	}
+	for _, r := range rows {
+		out[r.Host] = r
+	}
+	return out
+}
 
 // ErrAlreadySubscribed reports a duplicate subscribe.
 var ErrAlreadySubscribed = errors.New("already subscribed")
@@ -257,6 +395,9 @@ func (s *Service) SubscribeWithOptions(ctx context.Context, rawURL string, opts 
 	// icon — but the reader is waiting on this call, and a probe adds up to the fetch timeout.
 	// Queue it instead: the subscribe response is not worth a second network round trip.
 	s.queueIconProbe(row.ID)
+	// The articles are already stored, so the sites they come from can be queued now rather than
+	// waiting for the first poll.
+	s.queueSourceProbes(row.ID)
 
 	return row, nil
 }
@@ -343,6 +484,9 @@ func (s *Service) Poll(ctx context.Context, feedRow *models.Feed) (added int, er
 		// The feed did not change, but its icon may still be missing. A 304 is the periodic
 		// opportunity to retry that; the due check keeps it from costing a request every time.
 		s.probeIconAfterPoll(ctx, feedRow, "", now)
+		// Same for the icons of the sites its articles come from: a feed that never changes still
+		// has hosts whose first probe failed or was never made.
+		s.queueSourceProbes(feedRow.ID)
 		return 0, nil
 	}
 
@@ -389,6 +533,10 @@ func (s *Service) Poll(ctx context.Context, feedRow *models.Feed) (added int, er
 	// costs one extra request on the same worker and only while the feed still has no icon.
 	s.probeIconAfterPoll(ctx, feedRow, result.Feed.Image, now)
 
+	// Articles from other sites need their own icons. Queued rather than probed here: a hundred
+	// hosts would otherwise hold this worker for minutes.
+	s.queueSourceProbes(feedRow.ID)
+
 	return int(inserted), nil
 }
 
@@ -433,6 +581,15 @@ func (s *Service) storeEntriesTx(tx *gorm.DB, feedID string, items []feed.Item, 
 		return 0, nil
 	}
 
+	// A row's own site is the subscription's; anything else is the article's publisher. Computing
+	// it here rather than at render time is what makes the per-host icon cache useful: the value
+	// is written once and read on every list request.
+	var feedRow models.Feed
+	if err := tx.First(&feedRow, "id = ?", feedID).Error; err != nil {
+		return 0, fmt.Errorf("load feed %s: %w", feedID, err)
+	}
+	feedHost := icon.SourceHost(feedRow.SiteURL)
+
 	rows := make([]models.Entry, 0, len(items))
 	for _, item := range items {
 		published := item.Published
@@ -441,6 +598,15 @@ func (s *Service) storeEntriesTx(tx *gorm.DB, feedID string, items []feed.Item, 
 			published = now
 		}
 		key := dedupKey(item, published)
+
+		// Only a host that differs from the feed's is recorded. Storing the feed's own host on
+		// every row would make the "comes from elsewhere" test depend on a string comparison that
+		// the site URL's shape can break, and it would fill the column for every ordinary feed.
+		sourceHost := icon.SourceHost(item.URL)
+		if sourceHost == feedHost {
+			sourceHost = ""
+		}
+
 		rows = append(rows, models.Entry{
 			ID:          nextEntryID(),
 			FeedID:      feedID,
@@ -448,6 +614,7 @@ func (s *Service) storeEntriesTx(tx *gorm.DB, feedID string, items []feed.Item, 
 			URL:         item.URL,
 			Title:       item.Title,
 			Content:     item.Content,
+			SourceHost:  sourceHost,
 			// The list view renders `description` as Markdown, so HTML here would appear as literal
 			// tags. Reduce it to text on the way in; `content` keeps its markup, which the reading
 			// pane renders as HTML.
@@ -629,6 +796,42 @@ func (s *Scheduler) backfillIcons() {
 	if total > 0 {
 		log.Printf("scheduler: icon backfill probed %d feeds", total)
 	}
+
+	// The per-site cache has the same cold-start problem: a database that predates it has entries
+	// with a host but no icon, and every row would fall back to the subscription's mark until the
+	// next poll. Queued rather than probed here because the queue is the only place that bounds
+	// how many hosts are looked up at once.
+	s.backfillSourceIcons()
+}
+
+// backfillSourceIcons queues the publishing hosts that have no icon yet.
+//
+// Bounded by the queue's own drain: one host at a time, so a database with two hundred sites does
+// not turn a restart into two hundred simultaneous requests. A host that fails is recorded as
+// failed and retried on the icon backoff, exactly like a feed's own icon.
+func (s *Scheduler) backfillSourceIcons() {
+	if s.service.icons == nil {
+		return
+	}
+
+	var hosts []string
+	err := s.service.db.Table("entries").
+		Select("DISTINCT entries.source_host").
+		Joins("LEFT JOIN source_icons ON source_icons.host = entries.source_host").
+		Where("entries.source_host != ''").
+		Where("source_icons.host IS NULL OR source_icons.status <> ?", models.IconStatusOK).
+		Pluck("entries.source_host", &hosts).Error
+	if err != nil {
+		log.Printf("scheduler: could not list hosts for icon backfill: %v", err)
+		return
+	}
+	if len(hosts) == 0 {
+		return
+	}
+	for _, host := range hosts {
+		s.service.queueSourceProbe(host)
+	}
+	log.Printf("scheduler: icon backfill queued %d publishing hosts", len(hosts))
 }
 
 // tick polls every due feed, worker-pool style.

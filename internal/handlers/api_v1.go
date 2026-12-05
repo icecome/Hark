@@ -66,7 +66,15 @@ type APIEntry struct {
 	FeedID    string `json:"feedId"`
 	FeedTitle string `json:"feedTitle"`
 	// FeedImage is the subscription's icon, so a row can show the site mark beside the title.
-	FeedImage   string `json:"feedImage"`
+	FeedImage string `json:"feedImage"`
+	// SourceImage is the icon of the site this article comes from, resolved per host and cached.
+	// Empty on a feed whose articles are all its own — the common case — so the client falls back
+	// to FeedImage there. On an aggregator every row carries it, which is what makes a list of a
+	// hundred different sites readable instead of a column of the same logo.
+	SourceImage string `json:"sourceImage"`
+	// SourceHost is the site the article comes from, for the tooltip and for the fallback mark
+	// when its icon has not been resolved yet.
+	SourceHost string `json:"sourceHost"`
 	Title       string `json:"title"`
 	URL         string `json:"url"`
 	Summary     string `json:"summary"`
@@ -126,11 +134,36 @@ type APIServer struct {
 	// sched is nil in tests that build the server without a fetch pipeline; Refresh then reports
 	// zero queued rather than panicking.
 	sched *fetch.Scheduler
+	// service is the fetch service, used here only to read the per-host icon cache. Nil in tests
+	// that build the server on its own; the lookup then returns nothing and rows fall back to the
+	// subscription's icon.
+	service *fetch.Service
 }
 
 // NewAPIServer wires the stable API.
 func NewAPIServer(db *gorm.DB, sched *fetch.Scheduler) *APIServer {
 	return &APIServer{db: db, sched: sched}
+}
+
+// WithService attaches the fetch service, which is where the per-host icon cache lives.
+//
+// A separate setter rather than a third argument: every existing test builds the server with two
+// and none of them care about icons, and a nil service has to be a supported state rather than a
+// panic.
+func (h *APIServer) WithService(service *fetch.Service) *APIServer {
+	h.service = service
+	return h
+}
+
+// sourceIcons returns the cached icons for a set of publishing hosts.
+//
+// Missing rows come back as zero values, which the caller treats as "no icon yet" and falls back
+// to the subscription's own mark.
+func (h *APIServer) sourceIcons(hosts []string) map[string]models.SourceIcon {
+	if h.service == nil {
+		return map[string]models.SourceIcon{}
+	}
+	return h.service.SourceIcons(hosts)
 }
 
 // RefreshMine answers POST /api/v1/refresh: poll every feed this account follows, now.
@@ -510,6 +543,16 @@ func (h *APIServer) assemble(userID string, rows []models.Entry, withContent boo
 		}
 	}
 
+	// One query for every publishing host on this page, so an aggregator list costs the same as
+	// an ordinary one. The map is keyed by host because that is what the rows carry.
+	sourceHosts := make([]string, 0, len(rows))
+	for i := range rows {
+		if host := rows[i].SourceHost; host != "" {
+			sourceHosts = append(sourceHosts, host)
+		}
+	}
+	sourceIcons := h.sourceIcons(sourceHosts)
+
 	out := make([]APIEntry, 0, len(rows))
 	for i := range rows {
 		e := &rows[i]
@@ -517,7 +560,9 @@ func (h *APIServer) assemble(userID string, rows []models.Entry, withContent boo
 			ID:          e.ID,
 			FeedID:      e.FeedID,
 			FeedTitle:   feeds[e.FeedID].Title,
-			FeedImage:   feeds[e.FeedID].Image,
+			FeedImage:   proxyImageURL(feeds[e.FeedID].Image),
+			SourceHost:  e.SourceHost,
+			SourceImage: proxyImageURL(sourceIcons[e.SourceHost].Image),
 			Title:       e.Title,
 			URL:         e.URL,
 			Summary:     e.Description,

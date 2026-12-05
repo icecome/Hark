@@ -33,6 +33,7 @@
 | `feeds` | `Feed` | `id` | 抓取目标，全局共享 |
 | `subscriptions` | `Subscription` | `id` | 用户与源的关联及呈现选项 |
 | `entries` | `Entry` | `id` | 文章，按源共享 |
+| `source_icons` | `SourceIcon` | `host` | 按发布站点缓存的图标 |
 | `entry_reads` | `EntryRead` | (`user_id`,`entry_id`) | 已读状态，按用户隔离 |
 | `collections` | `Collection` | (`user_id`,`entry_id`) | 收藏（星标） |
 | `lists` | `List` | `id` | 用户自建的分组 |
@@ -76,6 +77,11 @@
 
 ### 3.3 entries
 
+| 字段 | 类型约束 | 说明 |
+| --- | --- | --- |
+| `source_host` | `size:255`，索引 | 条目真实来源的 host，仅当与订阅 site 不同时写入 |
+| `url` | `size:2048` | 条目原始地址，可能仍是聚合器的跳转地址 |
+
 | 索引名 | 组成 | 用途 |
 | --- | --- | --- |
 | `idx_entry_feed_guid` | 唯一索引 (`feed_id`,`guid`) | 去重：同一源内同一 GUID 只存一行 |
@@ -84,13 +90,29 @@
 
 `feed_id` 同时属于去重索引与时间线索引：同一个 GUID 出现在两个源里保留两行，避免站点全量源与分类源互相吞并。
 
-### 3.4 subscriptions
+`source_host` 只记录「不是这个源自己的站点」，单源站点因此全是空串。这样列表判断是否换图标只需看字段是否为空，不必把两个 URL 的 host 再算一遍——而聚合器的跳转地址里那个真实地址只有入库时解一次。
+
+### 3.4 source_icons
+
+按发布站点缓存的图标，主键是 host。
+
+| 字段 | 类型约束 | 说明 |
+| --- | --- | --- |
+| `host` | 主键，`size:255` | 归一化后的 host，去 `www.`、小写 |
+| `image` | `size:2048` | 图标地址，空表示还没有 |
+| `status` | `size:16`，默认空串 | `""` 未探测、`ok`、`missing`、`failed`，语义与 `feeds.icon_status` 相同 |
+| `fail_count` | 默认 0 | 连续失败次数，驱动退避 |
+| `checked_at` | 可空 | 上次探测时间 |
+
+按 host 而不是按条目或按源建表：同一个站点会出现在多个聚合器里，一个站点在一次探测之后，所有引用它的条目都直接命中。实测 902 条文章只对应 192 个 host。
+
+### 3.5 subscriptions
 
 唯一索引 `idx_sub_user_feed` 由 (`user_id`,`feed_id`) 组成，一个用户对一个源只能有一条订阅。
 
 `view` 的取值沿用兼容前端的数字枚举：0 文章、1 社交、2 图片、3 视频。写入时校验 0 至 3，超出范围返回 400。
 
-### 3.5 sessions 与 auth_tokens
+### 3.6 sessions 与 auth_tokens
 
 两张表都以 `token_hash` 为主键，只存哈希不存原文。原始令牌只在生成时返回一次：
 
@@ -101,7 +123,7 @@
 
 | 数据 | 隔离维度 | 依据 |
 | --- | --- | --- |
-| `feeds`、`entries` | 全局共享 | 抓取只遍历 `feeds`，用户数不影响抓取压力 |
+| `feeds`、`entries`、`source_icons` | 全局共享 | 抓取只遍历 `feeds`，用户数不影响抓取压力 |
 | `subscriptions` | 按 `user_id` | 订阅与呈现选项属于个人 |
 | `entry_reads`、`collections` | 按 `user_id` | 同一篇文章对不同用户可有不同状态 |
 | `lists`、`list_feeds` | 按 `user_id` | 用户自建结构 |
