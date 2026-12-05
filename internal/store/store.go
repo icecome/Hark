@@ -6,16 +6,24 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
-	"github.com/hark/hark/internal/auth"
 	"github.com/hark/hark/internal/models"
 	"github.com/hark/hark/internal/snowflake"
 )
 
 // ErrNotFound is returned when a lookup misses.
 var ErrNotFound = errors.New("not found")
+
+// ErrTokenRejected covers expired, used and unknown one-time tokens alike.
+//
+// It lives here rather than in `auth` so the persistence layer does not import the credential
+// package: that edge ran backwards in the layer diagram, and it is why this package could not be
+// tested without pulling the whole credential surface in with it.
+var ErrTokenRejected = errors.New("token is invalid or expired")
 
 // Store is the persistence layer.
 type Store struct {
@@ -118,13 +126,12 @@ func (s *Store) EmailTaken(email, exceptUserID string) (bool, error) {
 // ------------------------------------------------------------------ auth tokens
 
 // CreateToken stores a hashed one-time token.
-func (s *Store) CreateToken(userID string, purpose models.TokenPurpose, payload, tokenHash string, ttl time.Duration) error {
+func (s *Store) CreateToken(userID string, purpose models.TokenPurpose, tokenHash string, ttl time.Duration) error {
 	now := time.Now().UTC()
 	return s.db.Create(&models.AuthToken{
 		TokenHash: tokenHash,
 		UserID:    userID,
 		Purpose:   purpose,
-		Payload:   payload,
 		ExpiresAt: now.Add(ttl),
 		CreatedAt: now,
 	}).Error
@@ -152,19 +159,19 @@ func (s *Store) RedeemEnrolmentToken(tokenHash string) (*models.AuthToken, *mode
 	var tok models.AuthToken
 	err := s.db.Where("token_hash = ? AND purpose = ?", tokenHash, models.PurposeSetup).First(&tok).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil, auth.ErrInvalidToken
+		return nil, nil, ErrTokenRejected
 	}
 	if err != nil {
 		return nil, nil, err
 	}
 	now := time.Now().UTC()
 	if tok.UsedAt != nil || now.After(tok.ExpiresAt) {
-		return nil, nil, auth.ErrInvalidToken
+		return nil, nil, ErrTokenRejected
 	}
 
 	user, err := s.UserByID(tok.UserID)
 	if err != nil || user.Disabled {
-		return nil, nil, auth.ErrInvalidToken
+		return nil, nil, ErrTokenRejected
 	}
 
 	tok.UsedAt = &now
@@ -183,17 +190,17 @@ func (s *Store) PeekEnrolmentToken(tokenHash string) (*models.AuthToken, *models
 	var tok models.AuthToken
 	err := s.db.Where("token_hash = ? AND purpose = ?", tokenHash, models.PurposeSetup).First(&tok).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil, auth.ErrInvalidToken
+		return nil, nil, ErrTokenRejected
 	}
 	if err != nil {
 		return nil, nil, err
 	}
 	if tok.UsedAt != nil || time.Now().UTC().After(tok.ExpiresAt) {
-		return nil, nil, auth.ErrInvalidToken
+		return nil, nil, ErrTokenRejected
 	}
 	user, err := s.UserByID(tok.UserID)
 	if err != nil || user.Disabled {
-		return nil, nil, auth.ErrInvalidToken
+		return nil, nil, ErrTokenRejected
 	}
 	return &tok, user, nil
 }
@@ -338,6 +345,90 @@ func (s *Store) CreateSession(userID, tokenHash, userAgent, ip string, ttl time.
 	}).Error
 }
 
+// Read-state predicates.
+//
+// The same NOT EXISTS appears in the sidebar count, the list filter, the scope filter and the
+// subscription cleanup. Written out each time it drifted: two copies used the alias e/s and the
+// rest used the table name, so a change to the join had to be made in two shapes. These are the
+// only two forms; a query that needs a third should add it here rather than paste the SQL again.
+const (
+	// UnreadEntries reads "this viewer has no read mark for the entry". The query must select from
+	// entries without an alias.
+	UnreadEntries = "NOT EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)"
+	// ReadEntries is its negation.
+	ReadEntries = "EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)"
+	// UnreadOfSubscription is the joined form: entries aliased e, subscriptions aliased s.
+	UnreadOfSubscription = "NOT EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = e.id AND r.user_id = s.user_id)"
+)
+
+// SetReadMarks writes or clears read marks for a set of entries, in chunks.
+//
+// "Mark this whole feed read" can hand this function every id in a source with thousands of
+// articles, and SQLite caps the number of bound parameters in one statement: a single IN list fails
+// with "too many SQL variables". Re-reading an entry the reader already finished is routine, so
+// duplicates are dropped by the database rather than by a pre-check that would race with a
+// concurrent mark.
+//
+// The affected row count is returned rather than the number of ids handed in: an id that was
+// already read conflicts and inserts nothing, and reporting the attempt would claim work that did
+// not happen.
+func (s *Store) SetReadMarks(userID string, entryIDs []string, read bool) (int, error) {
+	const chunk = 400
+	total := 0
+	for start := 0; start < len(entryIDs); start += chunk {
+		end := start + chunk
+		if end > len(entryIDs) {
+			end = len(entryIDs)
+		}
+		part := entryIDs[start:end]
+
+		err := s.db.Transaction(func(tx *gorm.DB) error {
+			if !read {
+				res := tx.Where("user_id = ? AND entry_id IN ?", userID, part).
+					Delete(&models.EntryRead{})
+				total += int(res.RowsAffected)
+				return res.Error
+			}
+			now := time.Now().UTC()
+			rows := make([]models.EntryRead, 0, len(part))
+			for _, id := range part {
+				rows = append(rows, models.EntryRead{UserID: userID, EntryID: id, ReadAt: now})
+			}
+			res := tx.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(rows, chunk)
+			total += int(res.RowsAffected)
+			return res.Error
+		})
+		if err != nil {
+			return total, err
+		}
+	}
+	return total, nil
+}
+
+// SessionCounts reports how many live logins each account holds, keyed by account id.
+//
+// One grouped query rather than one per row: the account list is small, but a per-row query is the
+// shape that stops being small.
+func (s *Store) SessionCounts(now time.Time) (map[string]int, error) {
+	var rows []struct {
+		UserID string `gorm:"column:user_id"`
+		N      int    `gorm:"column:n"`
+	}
+	err := s.db.Model(&models.Session{}).
+		Select("user_id, COUNT(*) AS n").
+		Where("expires_at > ?", now).
+		Group("user_id").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int, len(rows))
+	for _, r := range rows {
+		out[r.UserID] = r.N
+	}
+	return out, nil
+}
+
 // ListSessions returns one account's live logins, newest first.
 //
 // Expired rows are filtered here rather than left to the hourly purge: the list is what a reader
@@ -424,9 +515,18 @@ func (s *Store) PurgeExpired() error {
 	return nil
 }
 
+// truncate cuts a string to at most n bytes without splitting a character.
+//
+// Slicing by byte is what a length limit asks for, but a multi-byte rune cut in half is stored as
+// U+FFFD and shows up as a replacement character wherever the value is displayed — a user agent
+// with a Chinese product name is enough to trigger it.
 func truncate(s string, n int) string {
 	if len(s) <= n {
 		return s
 	}
-	return s[:n]
+	cut := n
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
 }

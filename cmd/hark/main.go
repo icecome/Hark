@@ -203,7 +203,7 @@ func bootstrapAdmin(st *store.Store, cfg *config.Config) error {
 	if err != nil {
 		return fmt.Errorf("create setup token: %w", err)
 	}
-	if err := st.CreateToken(user.ID, models.PurposeSetup, "", hash, cfg.SetupTokenTTL); err != nil {
+	if err := st.CreateToken(user.ID, models.PurposeSetup, hash, cfg.SetupTokenTTL); err != nil {
 		return fmt.Errorf("store setup token: %w", err)
 	}
 

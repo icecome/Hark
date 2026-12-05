@@ -59,10 +59,7 @@ type AuthToken struct {
 	TokenHash string       `gorm:"primaryKey;size:64"`
 	UserID    string       `gorm:"size:32;not null;index"`
 	Purpose   TokenPurpose `gorm:"size:24;not null;index"`
-	// Payload carries flow-specific state, such as the address awaiting confirmation. It stays a
-	// plain string so the table does not grow a column per flow.
-	Payload   string    `gorm:"type:text"`
-	ExpiresAt time.Time `gorm:"not null;index"`
+	ExpiresAt time.Time    `gorm:"not null;index"`
 	UsedAt    *time.Time
 	CreatedAt time.Time
 }
@@ -221,9 +218,12 @@ type List struct {
 	UserID      string `gorm:"size:32;not null;index"`
 	Name        string `gorm:"size:120;not null"`
 	Description string `gorm:"type:text"`
-	View        int    `gorm:"not null;default:0"`
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	// View is the tab the list belongs to. The self-built frontend does not read it, but the
+	// compatible surface emits it on every list, so dropping the column would change a contract
+	// this repository does not own.
+	View      int `gorm:"not null;default:0"`
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // ListFeed is one feed inside a list.

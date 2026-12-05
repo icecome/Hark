@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/hark/hark/internal/auth"
 	"github.com/hark/hark/internal/models"
 	"github.com/hark/hark/internal/store"
 )
@@ -88,7 +89,7 @@ func TestMembersRejectNonAdministrators(t *testing.T) {
 		{"create", http.MethodPost, "/api/v1/members", "/api/v1/members", `{"email":"x@example.com","password":"Passw0rd!"}`, handler.Create},
 		{"update", http.MethodPatch, "/api/v1/members/:id", "/api/v1/members/u-admin", `{"role":"user"}`, handler.Update},
 		{"delete", http.MethodDelete, "/api/v1/members/:id", "/api/v1/members/u-admin", "", handler.Delete},
-		{"password", http.MethodPost, "/api/v1/members/:id/password", "/api/v1/members/u-admin/password", `{"password":"Passw0rd!"}`, handler.ResetPassword},
+		{"password", http.MethodPatch, "/api/v1/members/:id", "/api/v1/members/u-admin", `{"password":"Passw0rd!"}`, handler.Update},
 	}
 	for _, tc := range cases {
 		rec := memberCall(t, member, tc.method, tc.route, tc.target, tc.body, tc.handler)
@@ -299,11 +300,11 @@ func TestMembersListReportsSessions(t *testing.T) {
 	if !byID[admin.ID].IsSelf {
 		t.Fatal("the caller was not marked as self")
 	}
-	if byID[admin.ID].SessionCount != 0 {
-		t.Fatalf("admin sessionCount = %d, want 0", byID[admin.ID].SessionCount)
+	if got := byID[admin.ID].SessionCount; got == nil || *got != 0 {
+		t.Fatalf("admin sessionCount = %v, want 0", got)
 	}
-	if byID[member.ID].SessionCount != 1 {
-		t.Fatalf("member sessionCount = %d, want 1", byID[member.ID].SessionCount)
+	if got := byID[member.ID].SessionCount; got == nil || *got != 1 {
+		t.Fatalf("member sessionCount = %v, want 1", got)
 	}
 }
 
@@ -377,4 +378,260 @@ func TestCreateRequiresPassword(t *testing.T) {
 	if created.Role != models.RoleAdmin {
 		t.Fatalf("role = %q, want admin", created.Role)
 	}
+}
+
+// TestUpdateEditsProfile pins the three fields the edit form sends besides role and state.
+func TestUpdateEditsProfile(t *testing.T) {
+	st := newHandlerDB(t)
+	admin, member := memberFixture(t, st)
+	handler := NewMembers(st)
+
+	if err := st.CreateSession(member.ID, "hash-member", "ua", "192.0.2.1", time.Hour); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	rec := memberCall(t, admin, http.MethodPatch, "/api/v1/members/:id",
+		"/api/v1/members/"+member.ID,
+		`{"name":"Renamed","email":"renamed@example.com","handle":"renamed","password":"NewPass123!"}`,
+		handler.Update)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update: status %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	var payload struct {
+		Member MemberView `json:"member"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if payload.Member.Name != "Renamed" {
+		t.Fatalf("name = %q", payload.Member.Name)
+	}
+	if payload.Member.Email != "renamed@example.com" {
+		t.Fatalf("email = %q", payload.Member.Email)
+	}
+	if payload.Member.Handle != "renamed" {
+		t.Fatalf("handle = %q", payload.Member.Handle)
+	}
+
+	// The new password is the one that works, and the old sessions are gone.
+	updated, err := st.UserByID(member.ID)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if err := auth.CheckPassword(updated.PasswordHash, "NewPass123!"); err != nil {
+		t.Fatalf("the new password does not verify: %v", err)
+	}
+	var sessions int64
+	if err := st.DB().Model(&models.Session{}).Where("user_id = ?", member.ID).Count(&sessions).Error; err != nil {
+		t.Fatalf("count sessions: %v", err)
+	}
+	if sessions != 0 {
+		t.Fatalf("sessions after a password change = %d, want 0", sessions)
+	}
+}
+
+// TestUpdateRefusesDuplicateEmail keeps the unique column from surfacing as a 500.
+func TestUpdateRefusesDuplicateEmail(t *testing.T) {
+	st := newHandlerDB(t)
+	admin, member := memberFixture(t, st)
+	handler := NewMembers(st)
+
+	// A third account, so the address is a real duplicate rather than the first-boot placeholder,
+	// which is refused earlier and for a different reason.
+	other := &models.User{
+		ID: "u-other", Email: "other@example.com", PasswordHash: "x",
+		Handle: "other", Role: models.RoleUser,
+	}
+	if err := st.DB().Create(other).Error; err != nil {
+		t.Fatalf("create other: %v", err)
+	}
+
+	rec := memberCall(t, admin, http.MethodPatch, "/api/v1/members/:id",
+		"/api/v1/members/"+member.ID, `{"email":"other@example.com"}`, handler.Update)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("duplicate email: status %d, want 409 (%s)", rec.Code, rec.Body.String())
+	}
+}
+
+// TestSelfPasswordChangeNeedsCurrentPassword pins the credential check on the administrator's own
+// account.
+//
+// Without it a stolen session is a permanent takeover: the thief already holds the cookie, so
+// setting a new password from it costs nothing and locks the real owner out of their own instance.
+func TestSelfPasswordChangeNeedsCurrentPassword(t *testing.T) {
+	st := newHandlerDB(t)
+	admin, _ := memberFixture(t, st)
+	handler := NewMembers(st)
+
+	// The fixture's stored hash is a placeholder that no password matches, so give the account a
+	// real one first.
+	hash, err := auth.HashPassword("OwnerPass123!")
+	if err != nil {
+		t.Fatalf("hash: %v", err)
+	}
+	admin.PasswordHash = hash
+	if err := st.SaveUser(admin); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+
+	rec := memberCall(t, admin, http.MethodPatch, "/api/v1/members/:id",
+		"/api/v1/members/"+admin.ID, `{"password":"Hijacked999!"}`, handler.Update)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("self password change without the current one: status %d, want 401 (%s)", rec.Code, rec.Body.String())
+	}
+
+	rec = memberCall(t, admin, http.MethodPatch, "/api/v1/members/:id",
+		"/api/v1/members/"+admin.ID, `{"currentPassword":"OwnerPass123!","password":"Hijacked999!"}`, handler.Update)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("self password change with the current one: status %d (%s)", rec.Code, rec.Body.String())
+	}
+	updated, err := st.UserByID(admin.ID)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if err := auth.CheckPassword(updated.PasswordHash, "Hijacked999!"); err != nil {
+		t.Fatalf("the new password does not verify: %v", err)
+	}
+}
+
+// TestSelfPasswordChangeKeepsTheRequestingLogin pins the half of the session rule the reader
+// notices: the page they saved from stays signed in, every other login goes.
+func TestSelfPasswordChangeKeepsTheRequestingLogin(t *testing.T) {
+	st := newHandlerDB(t)
+	admin, _ := memberFixture(t, st)
+	handler := NewMembers(st)
+
+	hash, err := auth.HashPassword("OwnerPass123!")
+	if err != nil {
+		t.Fatalf("hash: %v", err)
+	}
+	admin.PasswordHash = hash
+	if err := st.SaveUser(admin); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	// The cookie the handler compares against is the token hash, so the row that must survive is
+	// the one keyed by the hash of the token this request carries.
+	const token = "phone-token"
+	for _, h := range []string{auth.HashToken(token), "hash-laptop"} {
+		if err := st.CreateSession(admin.ID, h, "ua", "192.0.2.1", time.Hour); err != nil {
+			t.Fatalf("create session: %v", err)
+		}
+	}
+
+	rec := memberCallWithCookie(t, admin, "hark_session", token,
+		http.MethodPatch, "/api/v1/members/:id", "/api/v1/members/"+admin.ID,
+		`{"currentPassword":"OwnerPass123!","password":"Hijacked999!"}`, handler.Update)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("self password change: status %d (%s)", rec.Code, rec.Body.String())
+	}
+	rows, err := st.ListSessions(admin.ID)
+	if err != nil {
+		t.Fatalf("list sessions: %v", err)
+	}
+	if len(rows) != 1 {
+		t.Fatalf("sessions after a self password change = %d, want 1", len(rows))
+	}
+	if rows[0].TokenHash != auth.HashToken(token) {
+		t.Fatalf("the surviving session is not the one that made the request")
+	}
+}
+
+// TestSelfEditsWithoutPasswordKeepSessions pins the other direction: changing only the name must
+// not sign anybody out.
+func TestSelfEditsWithoutPasswordKeepSessions(t *testing.T) {
+	st := newHandlerDB(t)
+	admin, _ := memberFixture(t, st)
+	handler := NewMembers(st)
+
+	if err := st.CreateSession(admin.ID, "hash-phone", "ua", "192.0.2.1", time.Hour); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	rec := memberCall(t, admin, http.MethodPatch, "/api/v1/members/:id",
+		"/api/v1/members/"+admin.ID, `{"name":"Renamed Owner"}`, handler.Update)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("rename: status %d (%s)", rec.Code, rec.Body.String())
+	}
+	rows, err := st.ListSessions(admin.ID)
+	if err != nil {
+		t.Fatalf("list sessions: %v", err)
+	}
+	if len(rows) != 1 {
+		t.Fatalf("sessions after a rename = %d, want 1", len(rows))
+	}
+}
+
+// TestCreateUsesTheTypedHandle pins the field the create form sends.
+//
+// The form has had a handle input since the pane was written, and the server derived one from the
+// address instead: the reader typed a name, saved successfully, and the row showed a different one.
+func TestCreateUsesTheTypedHandle(t *testing.T) {
+	st := newHandlerDB(t)
+	admin, _ := memberFixture(t, st)
+	handler := NewMembers(st)
+
+	rec := memberCall(t, admin, http.MethodPost, "/api/v1/members", "/api/v1/members",
+		`{"email":"carol@example.com","password":"CarolPass123!","handle":"carol-custom"}`, handler.Create)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create: status %d (%s)", rec.Code, rec.Body.String())
+	}
+	var payload struct {
+		Member MemberView `json:"member"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if payload.Member.Handle != "carol-custom" {
+		t.Fatalf("handle = %q, want carol-custom", payload.Member.Handle)
+	}
+}
+
+// TestProfileFieldsAreBounded pins the limits SQLite does not enforce.
+func TestProfileFieldsAreBounded(t *testing.T) {
+	st := newHandlerDB(t)
+	admin, member := memberFixture(t, st)
+	handler := NewMembers(st)
+
+	long := strings.Repeat("a", 200)
+	cases := []struct {
+		name string
+		body string
+	}{
+		{"name too long", `{"name":"` + strings.Repeat("b", 300) + `"}`},
+		{"handle too long", `{"handle":"` + long + `"}`},
+		{"handle with a space", `{"handle":"bad handle"}`},
+		{"handle with cjk", `{"handle":"中文"}`},
+	}
+	for _, tc := range cases {
+		rec := memberCall(t, admin, http.MethodPatch, "/api/v1/members/:id",
+			"/api/v1/members/"+member.ID, tc.body, handler.Update)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s: status %d, want 400 (%s)", tc.name, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+// memberCallWithCookie is memberCall with a session cookie attached.
+func memberCallWithCookie(
+	t *testing.T,
+	user *models.User,
+	cookieName, cookieValue, method, route, target, body string,
+	handler gin.HandlerFunc,
+) *httptest.ResponseRecorder {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Set("hark.user", user)
+		c.Next()
+	})
+	r.Handle(method, route, handler)
+
+	req := httptest.NewRequest(method, target, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: cookieName, Value: cookieValue})
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	return rec
 }

@@ -136,7 +136,10 @@ func (h *Auth) Login(c *gin.Context) {
 	user, err := h.store.UserByEmail(req.Email)
 	if err != nil {
 		// Same answer for an unknown address and a wrong password, so the form does not reveal
-		// which addresses exist.
+		// which addresses exist. The answer has to cost the same too: returning in a millisecond
+		// where a real address spends 250 ms in bcrypt is an account enumerator that reads the
+		// clock instead of the message.
+		auth.BurnPasswordCost(req.Password)
 		c.JSON(http.StatusUnauthorized, gin.H{"code": 1002, "message": "Email or password is incorrect"})
 		return
 	}
@@ -203,8 +206,8 @@ func (h *Auth) UpdateProfile(c *gin.Context) {
 
 	if req.Email != "" {
 		email := strings.ToLower(strings.TrimSpace(req.Email))
-		if !strings.Contains(email, "@") {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "Enter a valid email address"})
+		if err := validateEmail(email); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": err.Error()})
 			return
 		}
 		if email != strings.ToLower(user.Email) {
@@ -223,11 +226,20 @@ func (h *Auth) UpdateProfile(c *gin.Context) {
 		}
 	}
 	if req.Name != "" {
-		user.Name = req.Name
+		name := strings.TrimSpace(req.Name)
+		if err := validateName(name); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": err.Error()})
+			return
+		}
+		user.Name = name
 	}
 	if req.Handle != "" {
 		handle := strings.ToLower(strings.TrimSpace(req.Handle))
 		if handle != user.Handle {
+			if err := validateHandle(handle); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": err.Error()})
+				return
+			}
 			// The column is unique. Without this check a second account picking the same handle
 			// hits the constraint and the caller sees "Could not save the account" — a 500 for what
 			// is an ordinary conflict, with no way to tell what to change.
@@ -249,13 +261,20 @@ func (h *Auth) UpdateProfile(c *gin.Context) {
 		return
 	}
 
-	// A password change invalidates every other login, so a stolen cookie does not outlive it.
+	// A password change invalidates every other login, so a stolen cookie does not outlive it. The
+	// session that made the request is kept rather than deleted and re-minted: the reader is using
+	// it, and replacing a working cookie to prove a point costs a round trip and can lose the
+	// response if the write fails.
 	if req.NewPassword != "" {
-		if cookie, err := c.Cookie(middleware.SessionCookieName); err == nil {
-			_ = h.store.DeleteUserSessions(user.ID)
-			_ = h.store.DeleteSession(auth.HashToken(cookie))
+		cookie, err := c.Cookie(middleware.SessionCookieName)
+		if err != nil || cookie == "" {
+			if err := h.store.DeleteUserSessions(user.ID); err != nil {
+				log.Printf("auth: could not drop sessions for %s: %v", user.ID, err)
+			}
+			h.issueSession(c, user)
+		} else if _, err := h.store.DeleteOtherSessions(user.ID, auth.HashToken(cookie)); err != nil {
+			log.Printf("auth: could not drop other sessions for %s: %v", user.ID, err)
 		}
-		h.issueSession(c, user)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": NewSessionPayload(user, h.sessionTTL)})

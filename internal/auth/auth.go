@@ -37,17 +37,44 @@ var ErrAccountNotEnrolled = errors.New("account has no password")
 // without a visible login delay beyond the first request.
 const bcryptCost = 12
 
+// dummyHash is a real bcrypt hash of a string nobody knows, used to spend the same time on an
+// unknown address as on a known one.
+//
+// Without it the two answers differ by two orders of magnitude — the address that does not exist
+// returns in about a millisecond, the one that does takes the full cost of bcrypt — and that gap
+// is a working account enumerator even though both answers are the same 401.
+var dummyHash = []byte("$2a$12$FpCoOiUmsWBYGDm201NYvuQtGSJxG65JPeHflBRppNGdAuev1XXYm")
+
+// BurnPasswordCost performs one bcrypt comparison against a fixed hash.
+//
+// Call it on the path where there is no stored hash to compare against, so the time spent answering
+// "no such account" matches the time spent answering "wrong password". The result is discarded.
+func BurnPasswordCost(plain string) {
+	_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(plain))
+}
+
 // tokenEncoding is Crockford-free base32 without padding. The token is read off a log line and
 // pasted into a form, so the alphabet avoids characters that are easy to confuse when retyped.
 var tokenEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
 
-// HashPassword returns a bcrypt hash.
-func HashPassword(plain string) (string, error) {
+// ValidatePassword reports whether a plaintext password is acceptable.
+//
+// Split out from HashPassword so a caller can reject a bad password before spending 250 ms of CPU
+// on it — and, on the enrolment path, before spending the one-time token.
+func ValidatePassword(plain string) error {
 	if len(plain) < 8 {
-		return "", fmt.Errorf("password must be at least 8 characters")
+		return fmt.Errorf("password must be at least 8 characters")
 	}
 	if len(plain) > 200 {
-		return "", fmt.Errorf("password must be at most 200 characters")
+		return fmt.Errorf("password must be at most 200 characters")
+	}
+	return nil
+}
+
+// HashPassword returns a bcrypt hash.
+func HashPassword(plain string) (string, error) {
+	if err := ValidatePassword(plain); err != nil {
+		return "", err
 	}
 	digest, err := bcrypt.GenerateFromPassword([]byte(plain), bcryptCost)
 	if err != nil {

@@ -3,6 +3,7 @@ package handlers
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/hark/hark/internal/snowflake"
 	"github.com/hark/hark/internal/store"
@@ -74,4 +75,58 @@ func uniqueHandle(st *store.Store, email, exceptUserID string) (string, error) {
 		candidate = fmt.Sprintf("%s%d", base, n)
 	}
 	return "", fmt.Errorf("no free handle derived from %q", email)
+}
+
+// Account field limits. They mirror the column widths in models.User; SQLite does not enforce a
+// `size:` tag, so without these a 300-character name is stored and read back as if it were valid.
+const (
+	maxNameLen   = 120
+	maxHandleLen = 60
+	maxEmailLen  = 255
+)
+
+// validHandle reports whether a handle is one the client can render next to an address.
+//
+// The same character set deriveHandle produces, applied to what a person typed: a handle with a
+// space or a CJK character is not a display bug, it is a value the sidebar cannot lay out and the
+// unique index treats as a different account from the one it looks like.
+func validHandle(handle string) bool {
+	if handle == "" || len(handle) > maxHandleLen {
+		return false
+	}
+	for _, r := range handle {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '.', r == '_', r == '-':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// validateName reports whether a display name fits the column.
+func validateName(name string) error {
+	if utf8.RuneCountInString(name) > maxNameLen {
+		return fmt.Errorf("the name must be at most %d characters", maxNameLen)
+	}
+	return nil
+}
+
+// validateEmail checks the shape and the width of an address.
+func validateEmail(email string) error {
+	if !strings.Contains(email, "@") {
+		return fmt.Errorf("Enter a valid email address")
+	}
+	if len(email) > maxEmailLen {
+		return fmt.Errorf("the address must be at most %d characters", maxEmailLen)
+	}
+	return nil
+}
+
+// validateHandle returns the error a caller should show when a handle is unusable.
+func validateHandle(handle string) error {
+	if !validHandle(handle) {
+		return fmt.Errorf("the handle may only contain a-z, 0-9, dot, underscore and hyphen, up to %d characters", maxHandleLen)
+	}
+	return nil
 }

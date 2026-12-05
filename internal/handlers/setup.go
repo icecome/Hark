@@ -3,13 +3,16 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/hark/hark/internal/auth"
 	"github.com/hark/hark/internal/middleware"
 	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/ratelimit"
 	"github.com/hark/hark/internal/store"
 )
 
@@ -23,11 +26,32 @@ import (
 type Setup struct {
 	store  *store.Store
 	auther *Auth
+	// attempts throttles enrolment attempts per client address.
+	//
+	// This route is public by necessity — it is how a fresh instance becomes usable — and it is
+	// the only unauthenticated endpoint that touches the password hasher, so it needs the same
+	// ceiling the sign-in form has.
+	attempts *ratelimit.Limiter
 }
 
 // NewSetup wires the setup handlers.
 func NewSetup(st *store.Store, auther *Auth) *Setup {
-	return &Setup{store: st, auther: auther}
+	return &Setup{store: st, auther: auther, attempts: ratelimit.New(10, 5*time.Minute)}
+}
+
+// throttled answers 429 when this client has used up its enrolment attempts.
+func (h *Setup) throttled(c *gin.Context) bool {
+	key := c.ClientIP()
+	if h.attempts.Allow(key) {
+		return false
+	}
+	retry := h.attempts.RetryAfter(key)
+	c.Header("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
+	c.JSON(http.StatusTooManyRequests, gin.H{
+		"code":    1429,
+		"message": "Too many enrolment attempts. Wait a few minutes and try again.",
+	})
+	return true
 }
 
 // EnrolmentRequest is the body of POST /api/setup/enrol.
@@ -50,6 +74,10 @@ type EnrolmentRequest struct {
 // lifetimes differ, and every reader has to work out which one applies to them. Enrolment has one
 // credential per phase and the screen can stay a password form.
 func (h *Setup) Enrol(c *gin.Context) {
+	if h.throttled(c) {
+		return
+	}
+
 	var req EnrolmentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "A token, an email address and a password are required"})
@@ -71,9 +99,9 @@ func (h *Setup) Enrol(c *gin.Context) {
 		return
 	}
 
-	// Hash before spending the token: a rejected password must not burn the only way in.
-	hash, err := auth.HashPassword(req.Password)
-	if err != nil {
+	// The length rules run first: a password that cannot be accepted must not cost 250 ms of
+	// bcrypt, and must not spend the only way into the account.
+	if err := auth.ValidatePassword(req.Password); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": err.Error()})
 		return
 	}
@@ -81,6 +109,10 @@ func (h *Setup) Enrol(c *gin.Context) {
 	// Every check that can reject the request runs before the token is spent. Redemption writes
 	// UsedAt immediately, so a 409 after it would burn the only way into the account; the peek
 	// resolves the token without touching it.
+	//
+	// The peek also comes before the hash: this route is unauthenticated by necessity, so hashing
+	// first let anyone who could reach it spend a bcrypt round per request with a token that was
+	// never valid.
 	_, pending, err := h.store.PeekEnrolmentToken(auth.HashToken(req.Token))
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{
@@ -97,6 +129,12 @@ func (h *Setup) Enrol(c *gin.Context) {
 	}
 	if taken {
 		c.JSON(http.StatusConflict, gin.H{"code": 1005, "message": "That email is already in use"})
+		return
+	}
+
+	hash, err := auth.HashPassword(req.Password)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": err.Error()})
 		return
 	}
 

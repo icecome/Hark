@@ -363,19 +363,18 @@ document.getElementById('create').addEventListener('click', async () => {
   if (password && password.length < 8) return show('密码至少 8 位。');
   try {
     const r = await call('/api/admin/users', 'POST', { email, name, password });
-    const tail = password
-      ? '该账号可以直接用你设置的密码登录；上面的令牌是重置凭据。'
-      : '未设置密码：对方需要打开 /setup 兑换上面的令牌。';
-    show('账号已创建。\n邮箱：' + r.data.email + '\n令牌：' + r.data.token + '\n\n' + tail +
-         '\n令牌 7 天内有效，且只能使用一次。');
+    show('账号已创建。\n邮箱：' + r.data.email + '\n\n对方现在可以用这个邮箱和你设置的密码登录。');
     setTimeout(() => location.reload(), 100);
   } catch (e) { show(e.message); }
 });
 document.querySelectorAll('[data-reset]').forEach((btn) => {
   btn.addEventListener('click', async () => {
+    const password = window.prompt('为 ' + btn.dataset.email + ' 设置新密码（至少 8 位）：');
+    if (password === null) return;
+    if (password.length < 8) return show('密码至少 8 位。');
     try {
-      const r = await call('/api/admin/users/' + btn.dataset.reset + '/reset-password', 'POST', {});
-      show('账号 ' + r.data.email + ' 的令牌：\n' + r.data.token + '\n\n' + r.data.note);
+      const r = await call('/api/admin/users/' + btn.dataset.reset + '/reset-password', 'POST', { password });
+      show('账号 ' + r.data.email + ' 的密码已重设。\n该账号原有的登录已全部失效，请把新密码告知对方。');
     } catch (e) { show(e.message); }
   });
 });

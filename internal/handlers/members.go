@@ -56,20 +56,26 @@ type MemberView struct {
 	LastLoginAt string `json:"lastLoginAt"`
 	// SessionCount is how many logins this account currently holds. An administrator looking at a
 	// stale account wants to know whether anything is still using it, and that is one number.
-	SessionCount int `json:"sessionCount"`
+	// Null when the count could not be read: zero would be a claim the server cannot make.
+	SessionCount *int `json:"sessionCount"`
 }
 
 // viewMember renders one account.
 func (h *Members) viewMember(user *models.User, selfID string, sessions map[string]int) MemberView {
 	view := MemberView{
-		ID:           user.ID,
-		Email:        user.Email,
-		Name:         displayName(user),
-		Handle:       user.Handle,
-		Role:         string(user.Role),
-		Disabled:     user.Disabled,
-		IsSelf:       user.ID == selfID,
-		SessionCount: sessions[user.ID],
+		ID:       user.ID,
+		Email:    user.Email,
+		Name:     displayName(user),
+		Handle:   user.Handle,
+		Role:     string(user.Role),
+		Disabled: user.Disabled,
+		IsSelf:   user.ID == selfID,
+	}
+	// A successful query answers zero for an account with no logins; only a failed one is unknown,
+	// and that is signalled by a nil map rather than by an empty one.
+	if sessions != nil {
+		n := sessions[user.ID]
+		view.SessionCount = &n
 	}
 	view.CreatedAt = user.CreatedAt.UTC().Format(time.RFC3339)
 	if user.LastLoginAt != nil {
@@ -83,23 +89,21 @@ func (h *Members) viewMember(user *models.User, selfID string, sessions map[stri
 // One grouped query rather than one per row: the list is small, but a per-row query is the shape
 // that stops being small.
 func (h *Members) sessionCounts() (map[string]int, error) {
-	var rows []struct {
-		UserID string `gorm:"column:user_id"`
-		N      int    `gorm:"column:n"`
-	}
-	err := h.store.DB().Model(&models.Session{}).
-		Select("user_id, COUNT(*) AS n").
-		Where("expires_at > ?", time.Now().UTC()).
-		Group("user_id").
-		Scan(&rows).Error
+	return h.store.SessionCounts(time.Now().UTC())
+}
+
+// respondMember writes one account row.
+//
+// The login count is decoration on a row that has already been written, so a failure there must not
+// turn a successful edit into a 500. It must not be reported as zero either: "this account holds no
+// logins" is a statement an administrator acts on, so an unknown count is sent as null.
+func (h *Members) respondMember(c *gin.Context, user *models.User, selfID string) {
+	sessions, err := h.sessionCounts()
 	if err != nil {
-		return nil, err
+		log.Printf("members: could not count sessions: %v", err)
+		sessions = nil
 	}
-	out := make(map[string]int, len(rows))
-	for _, r := range rows {
-		out[r.UserID] = r.N
-	}
-	return out, nil
+	c.JSON(http.StatusOK, gin.H{"member": h.viewMember(user, selfID, sessions)})
 }
 
 // requireAdmin answers 403 unless the caller is an administrator.
@@ -146,7 +150,11 @@ type CreateMemberRequest struct {
 	Email    string `json:"email" binding:"required"`
 	Password string `json:"password" binding:"required"`
 	Name     string `json:"name"`
-	Role     string `json:"role"`
+	// Handle is optional. Absent, one is derived from the address; present, it is used as typed
+	// (lowercased) after the same checks the edit path applies. The form has a field for it, and a
+	// field the server silently ignores is worse than no field at all.
+	Handle string `json:"handle"`
+	Role   string `json:"role"`
 }
 
 // Create answers POST /api/v1/members: an administrator makes an account that can sign in now.
@@ -167,8 +175,13 @@ func (h *Members) Create(c *gin.Context) {
 	}
 
 	email := strings.ToLower(strings.TrimSpace(req.Email))
-	if !strings.Contains(email, "@") {
-		fail(c, http.StatusBadRequest, "bad_request", "Enter a valid email address")
+	if err := validateEmail(email); err != nil {
+		fail(c, http.StatusBadRequest, "bad_request", err.Error())
+		return
+	}
+	name := strings.TrimSpace(req.Name)
+	if err := validateName(name); err != nil {
+		fail(c, http.StatusBadRequest, "bad_request", err.Error())
 		return
 	}
 	// The placeholder address belongs to the first-boot account until enrolment replaces it.
@@ -204,17 +217,35 @@ func (h *Members) Create(c *gin.Context) {
 		return
 	}
 
-	handle, err := uniqueHandle(h.store, email, "")
-	if err != nil {
-		fail(c, http.StatusInternalServerError, "db_error", "Could not allocate a handle")
-		return
+	handle := strings.ToLower(strings.TrimSpace(req.Handle))
+	if handle != "" {
+		if err := validateHandle(handle); err != nil {
+			fail(c, http.StatusBadRequest, "bad_request", err.Error())
+			return
+		}
+		taken, err := h.store.HandleTaken(handle, "")
+		if err != nil {
+			fail(c, http.StatusInternalServerError, "db_error", "Could not check the handle")
+			return
+		}
+		if taken {
+			fail(c, http.StatusConflict, "handle_taken", "That handle is already in use")
+			return
+		}
+	} else {
+		derived, err := uniqueHandle(h.store, email, "")
+		if err != nil {
+			fail(c, http.StatusInternalServerError, "db_error", "Could not allocate a handle")
+			return
+		}
+		handle = derived
 	}
 
 	member := &models.User{
 		ID:           newID(),
 		Email:        email,
 		PasswordHash: hash,
-		Name:         req.Name,
+		Name:         name,
 		Handle:       handle,
 		Role:         role,
 	}
@@ -225,8 +256,7 @@ func (h *Members) Create(c *gin.Context) {
 
 	log.Printf("members: %s created %s (%s, role %s)", admin.ID, member.ID, member.Email, member.Role)
 
-	sessions, _ := h.sessionCounts()
-	c.JSON(http.StatusOK, gin.H{"member": h.viewMember(member, admin.ID, sessions)})
+	h.respondMember(c, member, admin.ID)
 }
 
 // parseRole validates a role name.
@@ -242,12 +272,25 @@ func parseRole(raw string) (models.Role, error) {
 }
 
 // UpdateMemberRequest is the body of PATCH /api/v1/members/:id.
+//
+// Every field is optional and absent means "leave it alone". The edit form sends the whole profile
+// at once, so one request carries the name, the address and the password; a caller that only wants
+// to flip a switch sends only that.
 type UpdateMemberRequest struct {
-	Role     string `json:"role"`
-	Disabled *bool  `json:"disabled"`
+	Name     string `json:"name"`
+	Email    string `json:"email"`
+	Handle   string `json:"handle"`
+	Password string `json:"password"`
+	// CurrentPassword is required when an account changes its own password. Setting a password on
+	// somebody else's account is an administrator action and does not need it: the administrator
+	// does not know it, and this instance has no mail server to ask its holder with.
+	CurrentPassword string `json:"currentPassword"`
+	Role            string `json:"role"`
+	Disabled        *bool  `json:"disabled"`
 }
 
-// Update answers PATCH /api/v1/members/:id: change a role, or turn an account on or off.
+// Update answers PATCH /api/v1/members/:id: edit a profile, change a role, or turn an account on or
+// off.
 //
 // The guards are the point of this handler. Each of them protects a state the instance cannot be
 // argued out of afterwards: no administrator left who can sign in, or an administrator who took
@@ -272,7 +315,88 @@ func (h *Members) Update(c *gin.Context) {
 
 	self := target.ID == admin.ID
 	changed := false
+	// A password change on somebody else's account signs them out; on your own it keeps the session
+	// you are editing from, or the pane would reload into the sign-in screen mid-edit.
+	passwordChanged := false
 
+	// ---------------------------------------------------------------- profile
+	if name := strings.TrimSpace(req.Name); name != "" && name != target.Name {
+		if err := validateName(name); err != nil {
+			fail(c, http.StatusBadRequest, "bad_request", err.Error())
+			return
+		}
+		target.Name = name
+		changed = true
+	}
+
+	if raw := strings.TrimSpace(req.Email); raw != "" {
+		email := strings.ToLower(raw)
+		if err := validateEmail(email); err != nil {
+			fail(c, http.StatusBadRequest, "bad_request", err.Error())
+			return
+		}
+		// The placeholder belongs to the first-boot account until enrolment replaces it. Letting a
+		// second account take it would collide on the unique index and surface as an opaque 500.
+		if email == models.DefaultAdminEmail {
+			fail(c, http.StatusBadRequest, "bad_request", "Choose an address other than the placeholder one")
+			return
+		}
+		if email != strings.ToLower(target.Email) {
+			taken, err := h.store.EmailTaken(email, target.ID)
+			if err != nil {
+				fail(c, http.StatusInternalServerError, "db_error", "Could not check the address")
+				return
+			}
+			if taken {
+				fail(c, http.StatusConflict, "email_taken", "That email is already in use")
+				return
+			}
+			target.Email = email
+			// Nothing verifies the new address yet; the column is here for M8.
+			target.EmailVerifiedAt = nil
+			changed = true
+		}
+	}
+
+	if handle := strings.ToLower(strings.TrimSpace(req.Handle)); handle != "" && handle != target.Handle {
+		if err := validateHandle(handle); err != nil {
+			fail(c, http.StatusBadRequest, "bad_request", err.Error())
+			return
+		}
+		taken, err := h.store.HandleTaken(handle, target.ID)
+		if err != nil {
+			fail(c, http.StatusInternalServerError, "db_error", "Could not check the handle")
+			return
+		}
+		if taken {
+			fail(c, http.StatusConflict, "handle_taken", "That handle is already in use")
+			return
+		}
+		target.Handle = handle
+		changed = true
+	}
+
+	if req.Password != "" {
+		// Changing your own password is a credential change like any other: it needs the password
+		// being replaced. Without that check a stolen session can quietly take the account over,
+		// because it already holds the cookie it would need to stay signed in afterwards.
+		if self && target.PasswordHash != "" {
+			if err := auth.CheckPassword(target.PasswordHash, req.CurrentPassword); err != nil {
+				fail(c, http.StatusUnauthorized, "bad_password", "Current password is incorrect")
+				return
+			}
+		}
+		hash, err := auth.HashPassword(req.Password)
+		if err != nil {
+			fail(c, http.StatusBadRequest, "bad_request", err.Error())
+			return
+		}
+		target.PasswordHash = hash
+		changed = true
+		passwordChanged = true
+	}
+
+	// ---------------------------------------------------------------- role and state
 	if req.Role != "" {
 		role, err := parseRole(req.Role)
 		if err != nil {
@@ -311,8 +435,7 @@ func (h *Members) Update(c *gin.Context) {
 	}
 
 	if !changed {
-		sessions, _ := h.sessionCounts()
-		c.JSON(http.StatusOK, gin.H{"member": h.viewMember(target, admin.ID, sessions)})
+		h.respondMember(c, target, admin.ID)
 		return
 	}
 
@@ -321,18 +444,29 @@ func (h *Members) Update(c *gin.Context) {
 		return
 	}
 
-	// A disabled account loses every way back in. The sessions go now rather than at their expiry,
-	// so "disabled" means disabled on the next request rather than in thirty days.
+	// A disabled account loses every way back in, and so does one whose password was just replaced:
+	// a login that survives its own password is not a password change.
+	//
+	// The session that made the request is the one exception, because the reader is standing on it.
+	// Deleting every login would answer 200 and then sign the caller out of the page they had just
+	// saved, which is why the "other sessions" call takes the current cookie's hash.
 	if target.Disabled {
 		if err := h.store.DeleteUserSessions(target.ID); err != nil {
 			log.Printf("members: could not drop sessions for %s: %v", target.ID, err)
 		}
+	} else if passwordChanged {
+		keep := ""
+		if cookie, err := c.Cookie(middleware.SessionCookieName); err == nil {
+			keep = auth.HashToken(cookie)
+		}
+		if _, err := h.store.DeleteOtherSessions(target.ID, keep); err != nil {
+			log.Printf("members: could not drop other sessions for %s: %v", target.ID, err)
+		}
 	}
 
-	log.Printf("members: %s updated %s (role %s, disabled %t)", admin.ID, target.ID, target.Role, target.Disabled)
+	log.Printf("members: %s updated %s (role %s, disabled %t, password %t)", admin.ID, target.ID, target.Role, target.Disabled, passwordChanged)
 
-	sessions, _ := h.sessionCounts()
-	c.JSON(http.StatusOK, gin.H{"member": h.viewMember(target, admin.ID, sessions)})
+	h.respondMember(c, target, admin.ID)
 }
 
 // requireAnotherAdmin refuses an operation that would leave nobody able to administer the instance.
@@ -348,56 +482,6 @@ func (h *Members) requireAnotherAdmin(excludingID string) error {
 		return errors.New("This instance needs at least one administrator who can sign in")
 	}
 	return nil
-}
-
-// ResetPassword answers POST /api/v1/members/:id/password.
-//
-// This is the recovery path on an instance with no mail server: the administrator sets a new
-// password and tells the holder what it is. The account's sessions are dropped, so whoever was
-// signed in with the old password is signed out at the same time — a reset that left the old logins
-// alive would not be a reset.
-func (h *Members) ResetPassword(c *gin.Context) {
-	admin, ok := requireAdmin(c)
-	if !ok {
-		return
-	}
-
-	target, err := h.store.UserByID(c.Param("id"))
-	if err != nil {
-		fail(c, http.StatusNotFound, "not_found", "No such account")
-		return
-	}
-
-	var req ResetPasswordRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		fail(c, http.StatusBadRequest, "bad_request", "A new password is required")
-		return
-	}
-
-	hash, err := auth.HashPassword(req.Password)
-	if err != nil {
-		fail(c, http.StatusBadRequest, "bad_request", err.Error())
-		return
-	}
-
-	target.PasswordHash = hash
-	if err := h.store.SaveUser(target); err != nil {
-		fail(c, http.StatusInternalServerError, "db_error", "Could not save the password")
-		return
-	}
-
-	// The caller's own login survives: an administrator changing their own password from here
-	// should not be thrown back to the sign-in screen mid-session.
-	if target.ID != admin.ID {
-		if err := h.store.DeleteUserSessions(target.ID); err != nil {
-			log.Printf("members: could not drop sessions for %s: %v", target.ID, err)
-		}
-	}
-
-	log.Printf("members: %s reset the password of %s", admin.ID, target.ID)
-
-	sessions, _ := h.sessionCounts()
-	c.JSON(http.StatusOK, gin.H{"member": h.viewMember(target, admin.ID, sessions)})
 }
 
 // Delete answers DELETE /api/v1/members/:id.
