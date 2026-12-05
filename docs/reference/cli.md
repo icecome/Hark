@@ -187,7 +187,24 @@ docker compose start hark
 
 `--data-dir` 不是二进制参数：数据目录来自 `HARK_DATA_DIR` 环境变量，镜像里已设为 `/data`。
 
-## 8. 退出码
+### 在宿主机上跑子命令
+
+数据目录默认是相对于当前工作目录的 `data/`，所以在仓库根执行命令就能命中服务正在用的库：
+
+```bash
+./hark icon-reset
+# database: data/hark.db (19 feeds)
+```
+
+每条维护命令的第一行都会打印它实际打开的路径与源数量。路径和预期不符时，多半是从别的目录执行的；用 `HARK_DATA_DIR` 指过去即可：
+
+```bash
+HARK_DATA_DIR=./data ./hark icon-reset
+```
+
+服务本身也必须用同一个 `HARK_DATA_DIR`（或从同一个目录启动），否则改的是一个库、跑的是另一个。容器里这个变量由镜像设为 `/data`，与仓库里的 `data/` 无关。
+
+## 10. 退出码
 
 | 退出码 | 含义 |
 | --- | --- |

@@ -329,8 +329,9 @@ async function main() {
       HARK_ADDR: `:${PORT}`,
       HARK_DATA_DIR: dataDir,
       // No HARK_WEB_DIR and no HARK_APP_DIR: this run must pass on a checkout that never built
-      // a frontend. The server falls back to its explanatory page, which is what the shell check
-      // asserts on.
+      // a frontend. The defaults are webapp/dist and web, both relative to the working directory;
+      // on a clean checkout neither exists, so the server answers with its explanatory page and
+      // the shell check accepts either that or a real build.
       HARK_THEME_DIR: join(ROOT, "theme"),
       HARK_FETCH_INTERVAL_MINUTES: "120",
       // The fixtures listen on 127.0.0.1, which production refuses. This flag is the documented

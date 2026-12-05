@@ -92,7 +92,7 @@ scp hark-data.tar.gz user@newhost:~/
 # 新主机
 cd ~/hark
 tar xzf ~/hark-data.tar.gz
-docker compose up -d --build
+docker compose pull && docker compose up -d
 ```
 
 新版 `docker-compose.yml` 与旧版环境变量差异需要按 [docs/operations/configuration.md](configuration.md) 对齐后再启动。
