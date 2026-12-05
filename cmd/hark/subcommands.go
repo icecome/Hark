@@ -36,6 +36,8 @@ func runSubcommand(name string, args []string) (handled bool, err error) {
 		return true, iconReset(args)
 	case "backfill-source-host":
 		return true, backfillSourceHost(args)
+	case "prune-feeds":
+		return true, pruneFeeds(args)
 	default:
 		return false, nil
 	}
@@ -440,6 +442,96 @@ func backfillSourceHost(args []string) error {
 	} else {
 		fmt.Printf("backfill-source-host: rewrote %d of %d entries\n", changed, len(rows))
 	}
+	return nil
+}
+
+// pruneFeeds deletes feeds nobody subscribes to, together with their articles.
+//
+// A feed row outlives the last subscription that pointed at it: unsubscribing and deleting a member
+// both only touch their own rows, because another member may still follow the same feed. What is
+// left behind is a row, its whole article history and an icon cache entry that no request can
+// reach. The scheduler already skips them (DueFeeds filters on a subscriber), so this is about
+// disk rather than traffic.
+//
+// Deliberately not part of the delete-member request: SQLite has a single writer, and cascading
+// tens of thousands of entries inside a request would stall every other write on the instance for
+// as long as it ran. This is the same shape as the backfill commands — a deliberate, stoppable,
+// dry-runnable pass.
+//
+// Run it with the service stopped: it deletes rows the poll writes to.
+func pruneFeeds(args []string) error {
+	fs := flag.NewFlagSet("prune-feeds", flag.ContinueOnError)
+	dryRun := fs.Bool("dry-run", false, "report what would be deleted without writing")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	_, db, err := openForMaintenance()
+	if err != nil {
+		return err
+	}
+
+	var orphans []models.Feed
+	if err := db.
+		Where("NOT EXISTS (SELECT 1 FROM subscriptions WHERE subscriptions.feed_id = feeds.id)").
+		Find(&orphans).Error; err != nil {
+		return fmt.Errorf("load orphan feeds: %w", err)
+	}
+
+	if len(orphans) == 0 {
+		fmt.Println("prune-feeds: no orphan feeds")
+		return nil
+	}
+
+	ids := make([]string, 0, len(orphans))
+	for i := range orphans {
+		ids = append(ids, orphans[i].ID)
+	}
+
+	var entries int64
+	if err := db.Model(&models.Entry{}).Where("feed_id IN ?", ids).Count(&entries).Error; err != nil {
+		return fmt.Errorf("count entries: %w", err)
+	}
+
+	if *dryRun {
+		fmt.Printf("prune-feeds: %d feeds and %d entries would be deleted (dry run)\n", len(ids), entries)
+		return nil
+	}
+
+	// One transaction per batch rather than one for the whole run: a long transaction holds the
+	// write lock for its whole duration, and this can run for minutes on a large library.
+	const batch = 50
+	deletedFeeds := 0
+	deletedEntries := int64(0)
+	for start := 0; start < len(ids); start += batch {
+		end := start + batch
+		if end > len(ids) {
+			end = len(ids)
+		}
+		part := ids[start:end]
+
+		err := db.Transaction(func(tx *gorm.DB) error {
+			// Entries first: feeds is the parent, and a half-deleted feed would leave articles
+			// that no query can reach.
+			res := tx.Where("feed_id IN ?", part).Delete(&models.Entry{})
+			if res.Error != nil {
+				return fmt.Errorf("delete entries: %w", res.Error)
+			}
+			deletedEntries += res.RowsAffected
+
+			res = tx.Where("id IN ?", part).Delete(&models.Feed{})
+			if res.Error != nil {
+				return fmt.Errorf("delete feeds: %w", res.Error)
+			}
+			deletedFeeds += int(res.RowsAffected)
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+	}
+
+	fmt.Printf("prune-feeds: deleted %d feeds and %d entries\n", deletedFeeds, deletedEntries)
 	return nil
 }
 

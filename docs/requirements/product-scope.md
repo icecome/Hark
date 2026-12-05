@@ -51,6 +51,7 @@ RSS 阅读器的核心工作量在服务端。把抓取与额度交给外部服�
 | --- | --- |
 | 首次初始化与令牌登录 | `internal/handlers/setup.go`、`internal/handlers/auth.go` |
 | 多用户与管理员后台 | `internal/handlers/setup.go` 的 `Admin`、`router.go` 的 `/admin/*` 组 |
+| 账号管理（创建、改角色、重设密码、启停、删除）与登录会话管理 | `internal/handlers/members.go`、`internal/handlers/sessions.go`、`/api/v1/members`、`/api/v1/sessions` |
 | RSS 2.0 / RSS 1.0（RDF）/ Atom / JSON Feed 抓取与解析 | `internal/feed/parse.go` |
 | 条件请求（ETag、If-Modified-Since）、失败退避、GUID 去重 | `internal/fetch/` |
 | 订阅 CRUD、已读、收藏、分组（lists）、分类、OPML 导入导出 | `internal/handlers/` |
@@ -65,8 +66,9 @@ RSS 阅读器的核心工作量在服务端。把抓取与额度交给外部服�
 | 不提供 | 原因 | 替代 |
 | --- | --- | --- |
 | 增量同步 `/sync/state`、`/sync/delta` | 让客户端保持全量刷新，省掉变更日志与游标复杂度 | 故意返回 404，见 [docs/api/compat.md](../api/compat.md) |
-| 公开注册 | 账号由管理员创建，不开放自助注册 | `/admin/users` 创建并发放一次性令牌 |
-| 邮箱验证与邮件重置密码 | 依赖外部 SMTP，未实现 | 管理员重发令牌 |
+| 公开注册 | 账号由管理员创建，不开放自助注册 | 设置页「账号管理」或 `/admin/users` 直接创建，管理员设定密码 |
+| 第三档角色（只读 / 审核） | 权限面只有「自己的订阅」与「实例账号表」两片，没有对象级授权；三家同类自托管产品也都只有两档 | 需要只读运维视角时，先考虑把实例状态页对普通账号开放只读，而不是新增角色 |
+| 邮箱验证与邮件重置密码 | 依赖外部 SMTP，未实现 | 管理员在账号管理里直接重设密码 |
 | AI 摘要、翻译、对话 | 需要模型服务与密钥，未内建 | `/ai/chat/config` 只返回配置形状，不含生成能力 |
 | 全文搜索的高级语义 | `/api/v1/search` 只做标题与正文的包含匹配 | 待确认是否引入 FTS5 |
 | Postgres 支持 | 单实例、个人与小组规模，SQLite 足够 | 待确认 |
@@ -86,7 +88,7 @@ RSS 阅读器的核心工作量在服务端。把抓取与额度交给外部服�
 | M7 | AI 中继 | 未开始 |
 | M8 | SMTP 邮箱验证与邮件重置密码 | 未开始 |
 
-基线之后新增的能力（不在原里程碑内）：自建前端改为默认启用、`/api/v1/*` 稳定接口、阅读偏好。
+基线之后新增的能力（不在原里程碑内）：自建前端改为默认启用、`/api/v1/*` 稳定接口、阅读偏好、成员管理与登录会话管理。
 
 多账号切换器曾实现过，后来整体移除：一个浏览器一个登录，换账号即退出再登。理由见 [docs/reference/routes.md](../reference/routes.md) 第 3 节。
 
@@ -100,8 +102,8 @@ RSS 阅读器的核心工作量在服务端。把抓取与额度交给外部服�
 | --- | --- |
 | `go build -o dist/hark.exe ./cmd/hark` | 通过，产物约 28 MB |
 | `go vet ./...` | 通过，无告警 |
-| `go test ./...` | 通过，8 个包共 84 个测试函数 |
-| `node scripts/verify.mjs` | 通过，123 项检查全绿 |
+| `go test ./...` | 通过，7 个包共 124 个测试函数 |
+| `node scripts/verify.mjs` | 通过，174 项检查全绿 |
 
 ## 待确认事项
 

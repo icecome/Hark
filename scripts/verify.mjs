@@ -889,20 +889,28 @@ async function main() {
     check("the admin feeds page renders", res.status === 200 && res.text.includes("E2E Test Blog"), String(res.status))
     check("the feeds page shows the poll state", res.text.includes("正常") || res.text.includes("退避中"))
 
+    // Accounts are made with a password. This is a self-hosted instance: an administrator who
+    // wants a second login types the password they want it to have, and the account works from that
+    // moment. There is no invitation token to carry, and no account that exists but cannot be used.
     res = await http("/api/admin/users", {
       method: "POST",
-      body: JSON.stringify({ email: "reader@example.com", name: "Reader One" }),
+      body: JSON.stringify({ email: "reader@example.com", name: "Reader One", password: "ReaderPass1!" }),
     })
-    check("an administrator can create a reader", res.status === 200, String(res.status))
-    const readerToken = res.json?.data?.token
-    check("the new account gets a token instead of a password", Boolean(readerToken))
+    check("an administrator can create an account with a password", res.status === 200, String(res.status))
+    check("creating an account hands back no token", !res.json?.data?.token)
+
+    res = await http("/api/admin/users", {
+      method: "POST",
+      body: JSON.stringify({ email: "nopass@example.com", name: "No Password" }),
+    })
+    check("an account cannot be created without a password", res.status === 400, String(res.status))
 
     // Two addresses that differ only after the "@" derive the same handle, and the column is
     // unique. The insert used to fail with a constraint error that surfaced as an opaque
     // "Could not create the account"; the handle now gets a counter suffix instead.
     res = await http("/api/admin/users", {
       method: "POST",
-      body: JSON.stringify({ email: "reader@another.test", name: "Reader Two" }),
+      body: JSON.stringify({ email: "reader@another.test", name: "Reader Two", password: "ReaderPass2!" }),
     })
     check(
       "a second address with the same local part is created instead of colliding",
@@ -914,22 +922,19 @@ async function main() {
     // second account on it would collide on the unique index and surface as an opaque 500.
     res = await http("/api/admin/users", {
       method: "POST",
-      body: JSON.stringify({ email: "admin@example.com", name: "Placeholder" }),
+      body: JSON.stringify({ email: "admin@example.com", name: "Placeholder", password: "Whatever123!" }),
     })
     check("the placeholder address cannot be reused for a new account", res.status === 400, String(res.status))
 
-    // A password on creation is the path that makes the account usable immediately, without the
-    // token round trip. It has to work end to end: create, then sign in.
-    res = await http("/api/admin/users", {
-      method: "POST",
-      body: JSON.stringify({ email: "direct@example.com", name: "Direct", password: "DirectPass123!" }),
-    })
-    check("an administrator can set an initial password", res.status === 200, String(res.status))
     res = await http("/api/login", {
       method: "POST",
-      body: JSON.stringify({ email: "direct@example.com", password: "DirectPass123!" }),
+      body: JSON.stringify({ email: "reader@example.com", password: "ReaderPass1!" }),
     })
-    check("the account created with a password signs in with it", res.status === 200, String(res.status))
+    check(
+      "the account an administrator created signs in with the password it was given",
+      res.status === 200,
+      String(res.status),
+    )
     // That sign-in replaced the cookie with a non-administrator session, so every admin assertion
     // has to come before it. Signing back in keeps the rest of the script on the admin account.
     res = await http("/api/login", {
@@ -938,31 +943,113 @@ async function main() {
     })
     check("the administrator signs back in after the credential round trip", res.status === 200, String(res.status))
 
-    // An account created without a password cannot sign in, and the answer has to say why: "email
-    // or password is incorrect" would send its owner to reset a password that was never set.
+    // ------------------------------------------------------------ accounts and sessions
+    // The account surface is where an instance can be broken beyond repair, so the guards are
+    // checked through HTTP rather than only in the handler tests: a guard that the route table
+    // bypasses would still pass a unit test.
+    res = await http("/api/v1/members")
+    check("an administrator can list accounts", res.status === 200, String(res.status))
+    const members = res.json?.items ?? []
+    check(
+      "the list includes the administrator",
+      members.some((m) => m.email === "owner@example.com" && m.role === "admin"),
+    )
+    check(
+      "every listed account carries a live-login count instead of a pending state",
+      members.every((m) => typeof m.sessionCount === "number" && m.state === undefined),
+      JSON.stringify(members.map((m) => [m.email, m.sessionCount])),
+    )
+    const selfID = members.find((m) => m.email === "owner@example.com")?.id
+    check("the caller is marked as self", members.find((m) => m.email === "owner@example.com")?.isSelf === true)
+
+    res = await http("/api/v1/members", {
+      method: "POST",
+      body: JSON.stringify({ email: "reader@example.com", password: "Whatever123!" }),
+    })
+    check("an address already in use is refused with a conflict", res.status === 409, String(res.status))
+
+    res = await http("/api/v1/members", {
+      method: "POST",
+      body: JSON.stringify({ email: "admin@example.com", password: "Whatever123!" }),
+    })
+    check("the placeholder address cannot be reused here either", res.status === 400, String(res.status))
+
+    res = await http("/api/v1/members", {
+      method: "POST",
+      body: JSON.stringify({ email: "nopass2@example.com" }),
+    })
+    check("creating an account without a password is refused", res.status === 400, String(res.status))
+
+    // An account made here is usable immediately, and it can be made an administrator up front.
+    res = await http("/api/v1/members", {
+      method: "POST",
+      body: JSON.stringify({ email: "boss@example.com", password: "BossPass123!", role: "admin" }),
+    })
+    check(
+      "an account can be created as an administrator directly",
+      res.status === 200 && res.json?.member?.role === "admin",
+      `${res.status} ${JSON.stringify(res.json)}`,
+    )
+    const bossID = res.json?.member?.id
+
+    // Invariant 1 and 2 on the same account: demoting or deleting yourself is refused.
+    res = await http("/api/v1/members/" + selfID, { method: "PATCH", body: JSON.stringify({ role: "user" }) })
+    check("an administrator cannot demote themselves", res.status === 400, String(res.status))
+    res = await http("/api/v1/members/" + selfID, { method: "DELETE" })
+    check("an administrator cannot delete themselves", res.status === 400, String(res.status))
+
+    // A role change on another account goes through and takes effect on its next request, because
+    // the role is read from the row rather than carried in the cookie.
+    res = await http("/api/v1/members/" + bossID, { method: "PATCH", body: JSON.stringify({ role: "user" }) })
+    check("another account can be demoted", res.status === 200 && res.json?.member?.role === "user", String(res.status))
+    res = await http("/api/v1/members/" + bossID, { method: "PATCH", body: JSON.stringify({ role: "admin" }) })
+    check("and promoted again", res.status === 200 && res.json?.member?.role === "admin", String(res.status))
+
+    // Resetting a password: the old one stops working, the new one starts.
+    res = await http("/api/v1/members/" + bossID + "/password", {
+      method: "POST",
+      body: JSON.stringify({ password: "BossPass456!" }),
+    })
+    check("an administrator can reset another account's password", res.status === 200, String(res.status))
     jar.clear()
     res = await http("/api/login", {
       method: "POST",
-      body: JSON.stringify({ email: "reader@example.com", password: "whatever" }),
+      body: JSON.stringify({ email: "boss@example.com", password: "BossPass123!" }),
     })
-    check(
-      "an account with no password is told to enrol rather than that the password is wrong",
-      res.status === 403 && /not been set up/.test(res.json?.message ?? ""),
-      `${res.status} ${JSON.stringify(res.json)}`,
-    )
-
-    // The same account through the client's own sign-in endpoint. This is the path the reader
-    // actually uses, and it used to answer "email or password is incorrect" — the message that
-    // made a token-only account look like a typo.
-    res = await http("/better-auth/sign-in/email", {
+    check("the old password stops working after a reset", res.status === 401, String(res.status))
+    res = await http("/api/login", {
       method: "POST",
-      body: JSON.stringify({ email: "reader@example.com", password: "whatever" }),
+      body: JSON.stringify({ email: "boss@example.com", password: "BossPass456!" }),
     })
+    check("the new password works", res.status === 200, String(res.status))
+    jar.clear()
+    res = await http("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ email: "owner@example.com", password: "Sup3rSecret!" }),
+    })
+    check("the administrator is back on their own login", res.status === 200, String(res.status))
+
+    // Disabling signs the account out on the next request rather than in thirty days.
+    res = await http("/api/v1/members/" + bossID, { method: "PATCH", body: JSON.stringify({ disabled: true }) })
+    check("an account can be disabled", res.status === 200 && res.json?.member?.disabled === true, String(res.status))
+    res = await http("/api/v1/members/" + bossID, { method: "PATCH", body: JSON.stringify({ disabled: false }) })
+    check("and enabled again", res.status === 200 && res.json?.member?.disabled === false, String(res.status))
+
+    // Sessions: the list is the caller's own, and an id from somewhere else is not a key.
+    res = await http("/api/v1/sessions")
+    check("the login list answers", res.status === 200, String(res.status))
+    const sessions = res.json?.items ?? []
     check(
-      "the client sign-in endpoint gives the same explanation, not a credential mismatch",
-      res.status === 403 && res.json?.code === 1007,
-      `${res.status} ${JSON.stringify(res.json)}`,
+      "exactly one login is marked current",
+      sessions.filter((s) => s.current).length === 1,
+      JSON.stringify(sessions.length),
     )
+    check(
+      "every login carries an id to revoke it by",
+      sessions.every((s) => typeof s.id === "string" && s.id.length > 0),
+    )
+    res = await http("/api/v1/sessions/000000000000000000", { method: "DELETE" })
+    check("an unknown login id answers 404 rather than succeeding", res.status === 404, String(res.status))
 
     // The account switcher is gone: one browser holds one login, and signing in is what the
     // sign-in screen is for. The routes must be absent, not merely hidden — a leftover endpoint
@@ -978,22 +1065,26 @@ async function main() {
       check(`${path} is not served any more`, r.status === 404, `${r.status}`)
     }
 
-    // The administrator's token is the enrolment credential for that account: one exchange sets
-    // the password, and the token stops working.
-    res = await http("/api/setup/enrol", {
+    // A non-administrator is refused the whole surface. The sign-ins above left the jar on the
+    // administrator, so this switches to the ordinary account for the last three checks.
+    jar.clear()
+    res = await http("/api/login", {
       method: "POST",
-      body: JSON.stringify({ token: readerToken, email: "reader@example.com", password: "An0therPass!" }),
+      body: JSON.stringify({ email: "reader@example.com", password: "ReaderPass1!" }),
     })
-    check("the reader enrols with the token the administrator issued", res.status === 200, String(res.status))
-
-    res = await http("/api/admin/users", { method: "POST", body: JSON.stringify({ email: "x@example.com" }) })
-    check("a reader cannot reach the admin API", res.status === 403, String(res.status))
-
-    res = await http("/api/setup/enrol", {
+    check("a non-administrator can sign in", res.status === 200, String(res.status))
+    res = await http("/api/v1/members")
+    check("a non-administrator cannot list accounts", res.status === 403, String(res.status))
+    res = await http("/api/v1/members", {
       method: "POST",
-      body: JSON.stringify({ token: readerToken, email: "other@example.com", password: "An0therPass!" }),
+      body: JSON.stringify({ email: "intruder@example.com", password: "Whatever123!" }),
     })
-    check("the reader's enrolment token is spent", res.status === 401, String(res.status))
+    check("a non-administrator cannot create an account", res.status === 403, String(res.status))
+    res = await http("/api/admin/users", {
+      method: "POST",
+      body: JSON.stringify({ email: "x@example.com", password: "Whatever123!" }),
+    })
+    check("a non-administrator cannot reach the admin API", res.status === 403, String(res.status))
 
     // The reader can see the shared feed but follows nothing, so its unread count is its own:
     // zero, not the owner's two. Sharing the feed table must not leak the owner's reading.

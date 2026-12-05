@@ -201,6 +201,24 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 		v1.GET("/categories", org.Categories)
 		v1.GET("/subscriptions/export", org.ExportOPML)
 		v1.GET("/settings", data.Settings)
+
+		// Account management. The group sits behind RequireUser like the rest of v1 and every
+		// handler repeats the administrator check, because a role lives on the account row while a
+		// route table lives in this file: keeping the check next to the query is what stops a later
+		// edit from widening access by moving a line.
+		members := NewMembers(st)
+		v1.GET("/members", members.List)
+		v1.POST("/members", members.Create)
+		v1.PATCH("/members/:id", members.Update)
+		v1.DELETE("/members/:id", members.Delete)
+		v1.POST("/members/:id/password", members.ResetPassword)
+
+		// Self-service logins. One account only: there is no administrator view of other people's
+		// sessions, which is the same boundary that keeps an administrator out of their reading.
+		sessions := NewSessions(st)
+		v1.GET("/sessions", sessions.List)
+		v1.DELETE("/sessions", sessions.RevokeOthers)
+		v1.DELETE("/sessions/:id", sessions.Revoke)
 	}
 
 	// ---------------------------------------------------------------- admin

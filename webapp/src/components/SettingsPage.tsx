@@ -4,6 +4,7 @@ import {
   ApiError,
   type Category,
   type Feed,
+  type MemberRole,
   type Preferences,
   type ReadingList,
   type SessionUser,
@@ -15,7 +16,6 @@ import {
   importOPML,
   refreshFeed,
   renameCategory,
-  signOut,
   subscribe,
   updateAccount,
   unsubscribe,
@@ -29,7 +29,9 @@ import { VIEWS } from "../lib/views"
 import { AccentPicker } from "./AccentPicker"
 import { useDialog } from "./DialogHost"
 import { FeedAvatar } from "./FeedAvatar"
+import { MembersPane } from "./MembersPane"
 import { ScrollArea } from "./ScrollArea"
+import { SecurityPane } from "./SecurityPane"
 import { SwitchRow } from "./SwitchRow"
 import { useToast } from "./Toast"
 import {
@@ -40,7 +42,7 @@ import {
   IconKeyboard,
   IconLayers,
   IconLock,
-  IconLogout,
+  IconMembers,
   IconMonitor,
   IconMoon,
   IconPen,
@@ -64,6 +66,8 @@ export type SettingsSection =
   | "opml"
   | "shortcuts"
   | "account"
+  | "security"
+  | "members"
   | "about"
 
 export const SETTINGS_SECTIONS: {
@@ -78,6 +82,8 @@ export const SETTINGS_SECTIONS: {
   { id: "opml", label: "导入与导出", icon: <IconDownload size={15} /> },
   { id: "shortcuts", label: "快捷键", icon: <IconKeyboard size={15} /> },
   { id: "account", label: "账号", icon: <IconUser size={15} /> },
+  { id: "security", label: "安全", icon: <IconLock size={15} /> },
+  { id: "members", label: "账号管理", icon: <IconMembers size={15} /> },
   { id: "about", label: "关于", icon: <IconInfo size={15} /> },
 ]
 
@@ -114,7 +120,15 @@ const SECTION_COPY: Record<SettingsSection, { title: string; desc: string }> = {
   },
   account: {
     title: "账号",
-    desc: "当前登录的账号。可以修改密码，或者退出登录换一个账号。",
+    desc: "这是你在这个实例上的身份。名称与用户名对其他账号可见，邮箱只有管理员能看到。",
+  },
+  security: {
+    title: "安全",
+    desc: "改密码会让其他设备上的登录同时失效。下面列出当前有效的登录，可以逐个撤销。",
+  },
+  members: {
+    title: "账号管理",
+    desc: "这个实例上的全部账号。每个账号有自己独立的订阅与阅读状态，共享的是同一份抓取结果：同一个源只抓一次，所有订阅它的人都读这一份。",
   },
   about: {
     title: "关于",
@@ -125,6 +139,8 @@ const SECTION_COPY: Record<SettingsSection, { title: string; desc: string }> = {
 interface SettingsPageProps {
   section: SettingsSection
   user: SessionUser
+  /** The signed-in account's role. Only an administrator sees the member pane. */
+  role: MemberRole | ""
   feeds: Feed[]
   /** Folders as the server reports them, name and view together. */
   categories: Category[]
@@ -153,6 +169,7 @@ interface SettingsPageProps {
 export function SettingsPage({
   section,
   user,
+  role,
   feeds,
   categories,
   lists,
@@ -167,6 +184,11 @@ export function SettingsPage({
   onEditFeed,
 }: SettingsPageProps) {
   const copy = SECTION_COPY[section]
+  // The member pane is the one section that is not for everybody. It is filtered out of the rail
+  // rather than rendered disabled: an entry that always answers 403 is worse than no entry, and the
+  // server refuses the requests either way.
+  const visibleSections =
+    role === "admin" ? SETTINGS_SECTIONS : SETTINGS_SECTIONS.filter((item) => item.id !== "members")
   const mainRef = useRef<HTMLDivElement | null>(null)
   const panelRef = useFocusTrap<HTMLDivElement>()
 
@@ -174,6 +196,14 @@ export function SettingsPage({
   // previous pane's scroll offset.
   useEffect(() => {
     if (mainRef.current) mainRef.current.scrollTop = 0
+  }, [section])
+
+  // Below 768px the section rail is one horizontal strip, and the strip starts at 通用. Opening
+  // /settings/members on a phone therefore showed a row of sections with the current one off-screen,
+  // so the only visible state was "none of these are where I am". Bring it into view on arrival.
+  useEffect(() => {
+    const active = mainRef.current?.ownerDocument.querySelector('.settings-nav-item[aria-current="page"]')
+    active?.scrollIntoView({ inline: "center", block: "nearest" })
   }, [section])
 
   // Escape closes, which is what every modal on a desktop is expected to do.
@@ -209,7 +239,7 @@ export function SettingsPage({
         <div className="settings-body">
           <ScrollArea className="settings-nav">
             <nav aria-label="设置分类">
-              {SETTINGS_SECTIONS.map((item) => (
+              {visibleSections.map((item) => (
                 <button
                   key={item.id}
                   className="settings-nav-item"
@@ -250,8 +280,10 @@ export function SettingsPage({
               {section === "opml" && <OpmlPane onChanged={onChanged} />}
               {section === "shortcuts" && <ShortcutsPane />}
               {section === "account" && (
-                <AccountPane user={user} onSignedOut={onSignedOut} />
+                <ProfilePane user={user} role={role} onOpenMembers={() => onSection("members")} />
               )}
+              {section === "security" && <SecurityPane onSignedOut={onSignedOut} />}
+              {section === "members" && role === "admin" && <MembersPane self={user} />}
               {section === "about" && <AboutPane />}
             </div>
           </ScrollArea>
@@ -264,27 +296,35 @@ export function SettingsPage({
 // ---------------------------------------------------------------- account
 
 /**
- * The account pane: who is signed in, how to change the password, and how to leave.
+ * The profile pane: who is signed in, and how to change what others see.
  *
- * There is one login per browser, so there is no list to manage and nothing to switch to. Adding
- * a second login from here was removed rather than repaired: signing in is what the sign-in screen
- * is for, and an "add account" form inside settings could only ever re-ask for the same
- * credentials while making the reader wonder whether it also created an account.
- *
- * A password change signs every other session out (the server drops them and re-issues this one),
- * which is the behaviour a reader expects from "change password" and the reason the copy says so.
+ * It holds only the parts of the old account page that are edits. The password, the login list and
+ * the sign-out button moved to the security pane, because those carry risk while a name change does
+ * not: putting them in one card made the password button and the sign-out button look equally heavy.
  */
-function AccountPane({ user, onSignedOut }: { user: SessionUser; onSignedOut: () => void }) {
+function ProfilePane({
+  user,
+  role,
+  onOpenMembers,
+}: {
+  user: SessionUser
+  role: MemberRole | ""
+  onOpenMembers: () => void
+}) {
   const toast = useToast()
   const uid = useId()
-  const [currentPassword, setCurrentPassword] = useState("")
-  const [newPassword, setNewPassword] = useState("")
-  const [confirm, setConfirm] = useState("")
+  const [name, setName] = useState(user.name)
+  const [handle, setHandle] = useState(user.handle ?? "")
+  const [email, setEmail] = useState(user.email)
+  const [password, setPassword] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  const [signingOut, setSigningOut] = useState(false)
 
-  const canSubmit = currentPassword.length > 0 && newPassword.length >= 8 && newPassword === confirm
+  const dirty = name !== user.name || handle !== (user.handle ?? "") || email !== user.email
+  // An address change is a credential change: the server requires the current password for it, so
+  // the field cannot be submitted on its own.
+  const emailChanged = email.trim().toLowerCase() !== user.email.toLowerCase()
+  const canSubmit = dirty && (!emailChanged || password.length > 0)
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -292,109 +332,124 @@ function AccountPane({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
     setError("")
     setBusy(true)
     try {
-      await updateAccount({ currentPassword, newPassword })
-      setCurrentPassword("")
-      setNewPassword("")
-      setConfirm("")
-      toast.notify("密码已修改")
+      await updateAccount({
+        name: name.trim() !== user.name ? name.trim() : undefined,
+        handle: handle.trim() !== (user.handle ?? "") ? handle.trim() : undefined,
+        email: emailChanged ? email.trim() : undefined,
+        currentPassword: emailChanged ? password : undefined,
+      })
+      setPassword("")
+      toast.notify("已保存")
+      // The rail reads the name from the session, so a rename only shows up after a reload.
+      window.location.reload()
     } catch (err) {
-      setError(err instanceof ApiError ? friendlyError(err) : "修改密码失败")
+      setError(err instanceof ApiError ? friendlyError(err) : "保存失败")
     } finally {
       setBusy(false)
     }
-  }
-
-  async function handleSignOut() {
-    if (signingOut) return
-    setSigningOut(true)
-    try {
-      await signOut()
-    } catch {
-      // A server that no longer holds the session is the same outcome as a successful sign-out.
-    }
-    onSignedOut()
   }
 
   return (
     <>
       <div className="card">
         <div className="row-between">
+          <span className="avatar" aria-hidden="true">
+            {initialOf(displayName(user.name, user.email))}
+          </span>
           <div className="row-main">
             <div className="row-title">{displayName(user.name, user.email)}</div>
             <div className="row-sub">{user.email}</div>
           </div>
+          <span className={role === "admin" ? "tag" : "tag tag-soft"}>
+            {role === "admin" ? "管理员" : "普通账号"}
+          </span>
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: "var(--hs-space-3)" }}>
-        <form className="account-form" onSubmit={submit}>
-          <div className="row-main" style={{ paddingBottom: "var(--hs-space-2)" }}>
-            <div className="row-title">修改密码</div>
-            <div className="row-sub">改完会用新密码重新登录一次，其他设备上的登录同时失效。</div>
-          </div>
+      <form className="card account-form" onSubmit={submit} style={{ marginTop: "var(--hs-space-3)" }}>
+        <div className="row-main">
+          <div className="row-title">资料</div>
+          <div className="row-sub">用户名用于在账号列表里区分同名账号，只能用小写字母、数字与连字符。</div>
+        </div>
 
+        <div className="field">
+          <label htmlFor={`${uid}-name`}>显示名称</label>
+          <input
+            id={`${uid}-name`}
+            className="input"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </div>
+
+        <div className="field">
+          <label htmlFor={`${uid}-handle`}>用户名</label>
+          <input
+            id={`${uid}-handle`}
+            className="input"
+            value={handle}
+            autoComplete="username"
+            onChange={(event) => setHandle(event.target.value)}
+          />
+        </div>
+
+        <div className="field">
+          <label htmlFor={`${uid}-email`}>邮箱</label>
+          <input
+            id={`${uid}-email`}
+            className="input"
+            type="email"
+            value={email}
+            autoComplete="email"
+            onChange={(event) => setEmail(event.target.value)}
+          />
+          <span className="row-sub">
+            实例没有配置邮件服务，改完立即生效；改邮箱要求先输入当前密码。
+          </span>
+        </div>
+
+        {emailChanged && (
           <div className="field">
-            <label htmlFor={`${uid}-current`}>当前密码</label>
+            <label htmlFor={`${uid}-password`}>当前密码</label>
             <input
-              id={`${uid}-current`}
+              id={`${uid}-password`}
               className="input"
               type="password"
               autoComplete="current-password"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
             />
           </div>
+        )}
 
-          <div className="field">
-            <label htmlFor={`${uid}-new`}>新密码</label>
-            <input
-              id={`${uid}-new`}
-              className="input"
-              type="password"
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-              placeholder="至少 8 个字符"
-            />
-          </div>
+        {error && (
+          <p className="error-text" role="alert">
+            {error}
+          </p>
+        )}
 
-          <div className="field">
-            <label htmlFor={`${uid}-confirm`}>确认新密码</label>
-            <input
-              id={`${uid}-confirm`}
-              className="input"
-              type="password"
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(event) => setConfirm(event.target.value)}
-            />
-          </div>
-
-          {confirm.length > 0 && newPassword !== confirm && (
-            <p className="error-text">两次输入的新密码不一致</p>
-          )}
-          {error && <p className="error-text" role="alert">{error}</p>}
-
-          <div className="account-form-actions">
-            <button className="btn btn-primary" type="submit" disabled={busy || !canSubmit}>
-              {busy ? "保存中…" : "修改密码"}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <div className="card" style={{ marginTop: "var(--hs-space-3)" }}>
-        <div className="row-between">
-          <div className="row-main">
-            <div className="row-title">退出登录</div>
-            <div className="row-sub">退出后回到登录页，用任意账号的邮箱和密码重新登录。</div>
-          </div>
-          <button className="btn btn-quiet" onClick={() => void handleSignOut()} disabled={signingOut}>
-            <IconLogout size={14} />
-            退出登录
+        <div className="account-form-actions">
+          <button className="btn btn-primary" type="submit" disabled={busy || !canSubmit}>
+            {busy ? "保存中…" : "保存"}
           </button>
         </div>
-      </div>
+      </form>
+
+      {role === "admin" && (
+        <div className="card" style={{ marginTop: "var(--hs-space-3)" }}>
+          <div className="row-between">
+            <div className="row-main">
+              <div className="row-title">移交管理员</div>
+              <div className="row-sub">
+                在「账号管理」里把另一个账号设为管理员，再让自己降级。实例至少要留一个管理员。
+              </div>
+            </div>
+            <button className="btn btn-quiet" onClick={onOpenMembers}>
+              前往账号管理
+            </button>
+          </div>
+        </div>
+      )}
     </>
   )
 }

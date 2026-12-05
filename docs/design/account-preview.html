@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-role="admin" data-pane="profile">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>踪声 · 账号管理界面预览</title>
+<style>
+/* ============================================================================
+   account-preview.html — 账号页重设计的静态预览。
+
+   不是应用，不参与构建。取值照抄 webapp/src/styles/tokens.css，只把用到的角色
+   抄成一份自包含副本，目的是让设计文档里的每条判断都能在这里被看见与被量。
+
+   配色纪律与 tokens.css 一致：
+     - 底色只有中性阶，不用彩色底、不用渐变、不用半透明材质
+     - 强调色只出现在：主按钮填充、未读点、选中行图标、焦点环、品牌标记
+     - 角色、状态一律用墨色 + 发丝线表达，不用色块（角色是属性，不是警报）
+   ============================================================================ */
+:root{
+  color-scheme:light;
+  --brand:#005A9E; --brand-fill:#0075DB; --brand-fill-h:#006DC6; --brand-fill-p:#005FAE;
+  --on-brand:#FFFFFF; --brand-container:#EBF5FF; --on-brand-container:#005A9E;
+  --ground:#F3F3F3; --surface:#FFFFFF; --surface-2:#F7F7F7; --surface-3:#F0F0F0;
+  --ink-1:#242424; --ink-2:#424242; --ink-3:#616161; --ink-4:#676767;
+  --line:rgb(0 0 0/.09); --line-2:rgb(0 0 0/.12);
+  --row-hover:rgb(0 0 0/.04); --row-selected:rgb(0 0 0/.065);
+  --danger:#B3261E; --danger-container:#FCE8E6; --warning:#6B4400;
+  --r-sm:6px; --r-md:8px; --r-lg:12px; --r-xl:16px; --r-pill:999px;
+  --el-1:0 8px 24px -8px rgb(0 0 0/.24),0 2px 6px -2px rgb(0 0 0/.1);
+  --el-2:0 24px 64px -16px rgb(0 0 0/.28),0 8px 20px -8px rgb(0 0 0/.12);
+  --font-ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Noto Sans CJK SC",system-ui,sans-serif;
+  --font-mono:"SF Mono","Cascadia Mono",ui-monospace,Consolas,monospace;
+  --t-11:11px; --t-12:12px; --t-13:13px; --t-15:15px; --t-20:20px;
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:20px; --s-6:24px; --s-8:32px;
+  --dur-1:100ms; --dur-2:180ms;
+  --ease:cubic-bezier(.2,0,0,1); --ease-enter:cubic-bezier(.05,.7,.1,1);
+  --header-h:48px;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --brand:#57AEFF; --brand-fill:#299BFF; --brand-fill-h:#52ABFF; --brand-fill-p:#7ABFFF;
+  --on-brand:#0A0A0A; --brand-container:#1F3951; --on-brand-container:#57AEFF;
+  --ground:#1C1C1C; --surface:#252525; --surface-2:#2D2D2D; --surface-3:#333333;
+  --ink-1:#F5F5F5; --ink-2:#D6D6D6; --ink-3:#B0B0B0; --ink-4:#A3A3A3;
+  --line:rgb(255 255 255/.10); --line-2:rgb(255 255 255/.16);
+  --row-hover:rgb(255 255 255/.05); --row-selected:rgb(255 255 255/.08);
+  --danger:#F2B8B5; --danger-container:#3B1F1D; --warning:#F0C674;
+  --el-1:0 8px 24px -8px rgb(0 0 0/.55),0 2px 6px -2px rgb(0 0 0/.35);
+  --el-2:0 24px 64px -16px rgb(0 0 0/.7),0 8px 20px -8px rgb(0 0 0/.5);
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0; min-height:100vh; padding:var(--s-6) var(--s-5) var(--s-8);
+  background:var(--ground); color:var(--ink-1);
+  font:400 var(--t-13)/1.5 var(--font-ui);
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+
+/* ---------------------------------------------------------------- preview chrome */
+.chrome{max-width:1040px;margin:0 auto var(--s-4)}
+.chrome-title{margin:0 0 var(--s-1);font-size:var(--t-15);font-weight:650;letter-spacing:-.014em}
+.chrome-note{margin:0 0 var(--s-3);font-size:var(--t-11);color:var(--ink-4)}
+.chrome-row{display:flex;gap:var(--s-4);align-items:center;flex-wrap:wrap}
+.group{display:flex;align-items:center;gap:var(--s-2)}
+.group-label{font-size:var(--t-11);color:var(--ink-4)}
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:var(--r-md);background:var(--surface-3)}
+.seg button{
+  height:26px;padding:0 var(--s-2);border-radius:var(--r-sm);
+  font-size:var(--t-12);color:var(--ink-2);transition:background-color var(--dur-1) var(--ease);
+}
+.seg button[aria-checked="true"]{background:var(--surface);color:var(--ink-1);font-weight:550;box-shadow:0 1px 2px rgb(0 0 0/.06)}
+:root[data-theme="dark"] .seg button[aria-checked="true"]{border:1px solid var(--line-2);box-shadow:none}
+
+/* ---------------------------------------------------------------- settings shell */
+.settings{
+  display:grid;grid-template-rows:auto minmax(0,1fr);
+  width:min(1040px,100%);height:720px;margin:0 auto;overflow:hidden;
+  border:1px solid var(--line);border-radius:var(--r-xl);
+  background:var(--surface);box-shadow:var(--el-2);
+}
+.settings-head{
+  display:flex;align-items:center;gap:var(--s-2);height:var(--header-h);
+  padding:0 var(--s-3) 0 var(--s-5);border-bottom:1px solid var(--line);
+}
+.settings-head h1{margin:0;flex:1;font-size:var(--t-15);font-weight:650;letter-spacing:-.014em}
+.icon-btn{
+  display:grid;place-items:center;width:28px;height:28px;border-radius:var(--r-sm);
+  color:var(--ink-3);transition:background-color var(--dur-1) var(--ease);
+}
+.icon-btn:hover{background:var(--row-hover);color:var(--ink-1)}
+.settings-body{display:grid;grid-template-columns:208px minmax(0,1fr);min-height:0}
+.settings-nav{padding:var(--s-3) var(--s-2);overflow:auto;border-right:1px solid var(--line);background:var(--surface-2)}
+.nav-item{
+  display:flex;align-items:center;gap:var(--s-2);width:100%;height:32px;padding:0 var(--s-2);
+  border-radius:var(--r-sm);font-size:var(--t-13);color:var(--ink-2);text-align:left;
+  white-space:nowrap;overflow:hidden;
+  transition:background-color var(--dur-1) var(--ease);
+}
+.nav-item:hover{background:var(--row-hover);color:var(--ink-1)}
+.nav-item[aria-current="page"]{background:var(--row-selected);color:var(--ink-1);font-weight:550}
+.nav-glyph{display:grid;place-items:center;width:16px;height:16px;flex:0 0 16px;color:var(--ink-3)}
+.nav-item[aria-current="page"] .nav-glyph{color:var(--ink-2)}
+.nav-sep{height:1px;margin:var(--s-2);background:var(--line)}
+.settings-main{overflow:auto;padding:var(--s-6) var(--s-8) var(--s-12)}
+.pane{max-width:720px;margin:0 auto}
+.pane-title{margin:0;font-size:var(--t-20);font-weight:650;letter-spacing:-.021em}
+.pane-desc{margin:var(--s-1) 0 var(--s-5);font-size:var(--t-13);color:var(--ink-3)}
+
+/* ---------------------------------------------------------------- primitives */
+.card{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);overflow:hidden}
+.card + .card{margin-top:var(--s-3)}
+.card-head{
+  display:flex;align-items:center;gap:var(--s-3);padding:var(--s-3) var(--s-4);
+  border-bottom:1px solid var(--line);
+}
+.card-head .grow{flex:1;min-width:0}
+.card-title{font-size:var(--t-13);font-weight:550}
+.card-sub{font-size:var(--t-11);color:var(--ink-4)}
+.card-body{padding:var(--s-4)}
+.row{display:flex;align-items:center;gap:var(--s-3);padding:var(--s-3) var(--s-4)}
+.row + .row{border-top:1px solid var(--line)}
+.row .grow{flex:1;min-width:0}
+.row-title{font-size:var(--t-13);font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-sub{font-size:var(--t-11);color:var(--ink-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-mono{font-size:var(--t-11);color:var(--ink-4);font-family:var(--font-mono)}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--s-1);
+  height:28px;padding:0 var(--s-3);border:1px solid var(--line-2);border-radius:var(--r-sm);
+  background:var(--surface);font-size:var(--t-13);font-weight:500;
+  transition:background-color var(--dur-1) var(--ease);
+}
+.btn:hover{background:var(--surface-2)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn-primary{background:var(--brand-fill);border-color:var(--brand-fill);color:var(--on-brand)}
+.btn-primary:hover{background:var(--brand-fill-h);border-color:var(--brand-fill-h)}
+.btn-quiet{border-color:transparent;background:transparent;color:var(--ink-2)}
+.btn-quiet:hover{background:var(--row-hover);color:var(--ink-1)}
+.btn-danger{border-color:transparent;background:transparent;color:var(--danger)}
+.btn-danger:hover{background:var(--danger-container)}
+.btn-sm{height:26px;padding:0 var(--s-2);font-size:var(--t-12)}
+
+.field{display:flex;flex-direction:column;gap:var(--s-1)}
+.field + .field{margin-top:var(--s-3)}
+.field > label{font-size:var(--t-12);font-weight:550;color:var(--ink-2)}
+.field > .hint{font-size:var(--t-11);color:var(--ink-4)}
+.input{
+  width:100%;height:34px;padding:0 var(--s-2);
+  border:1px solid var(--line-2);border-radius:var(--r-sm);
+  background:var(--surface);color:var(--ink-1);font:inherit;font-size:var(--t-13);
+  transition:border-color var(--dur-1) var(--ease);
+}
+.input:focus{outline:2px solid var(--brand);outline-offset:0;border-color:var(--brand)}
+.input::placeholder{color:var(--ink-4)}
+.input:disabled{background:var(--surface-3);color:var(--ink-3);cursor:not-allowed}
+.form-actions{display:flex;justify-content:flex-end;gap:var(--s-2);padding-top:var(--s-4)}
+
+/* 角色与状态一律是墨色 + 发丝线：角色是属性，不是警报。 */
+.tag{
+  display:inline-flex;align-items:center;height:18px;padding:0 6px;
+  border:1px solid var(--line-2);border-radius:var(--r-sm);
+  font-size:var(--t-11);font-weight:550;color:var(--ink-3);white-space:nowrap;
+}
+.tag-soft{border-color:transparent;background:var(--surface-3);color:var(--ink-3)}
+.tag-danger{border-color:transparent;background:var(--danger-container);color:var(--danger)}
+.tag-you{border-color:transparent;background:var(--brand-container);color:var(--on-brand-container)}
+
+.avatar{
+  display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;
+  border-radius:var(--r-pill);background:var(--brand-container);
+  color:var(--on-brand-container);font-size:var(--t-12);font-weight:600;
+}
+.avatar-quiet{background:var(--surface-3);color:var(--ink-3)}
+
+.token{
+  display:flex;align-items:center;gap:var(--s-2);margin-top:var(--s-3);padding:var(--s-2) var(--s-3);
+  border:1px dashed var(--line-2);border-radius:var(--r-sm);background:var(--surface-2);
+}
+.token code{flex:1;min-width:0;font:500 var(--t-12)/1.6 var(--font-mono);word-break:break-all}
+.token-warn{margin:var(--s-2) 0 0;font-size:var(--t-11);color:var(--ink-3)}
+.empty{padding:var(--s-8) var(--s-4);text-align:center}
+.empty-title{font-size:var(--t-13);font-weight:550}
+.empty-sub{margin-top:var(--s-1);font-size:var(--t-11);color:var(--ink-4)}
+
+/* 危险区：靠标题与留白分隔，不用红色底板把整块区域变成警报。 */
+.danger-zone{margin-top:var(--s-6);padding-top:var(--s-4);border-top:1px solid var(--line)}
+.danger-zone .row-title{color:var(--ink-1)}
+.danger-zone .row-sub{color:var(--ink-4)}
+
+/* 身份可见性。按元素类型显式声明，不用 display:revert —— revert 回到的是浏览器默认
+ * 而不是上一条作者规则，会把 flex 行降级成 inline，行内图标与文字就会折行。 */
+.only-admin,.only-member{display:none}
+:root[data-role="admin"] .nav-item.only-admin{display:flex}
+:root[data-role="admin"] .tag.only-admin{display:inline-flex}
+:root[data-role="admin"] .row.only-admin{display:flex}
+:root[data-role="member"] .tag.only-member{display:inline-flex}
+
+/* 面板切换：三个 pane 同时在 DOM 里，靠 data-pane 决定谁可见，避免预览页写三份壳。 */
+.pane-view{display:none}
+:root[data-pane="profile"] #pane-profile,
+:root[data-pane="security"] #pane-security,
+:root[data-pane="members"] #pane-members{display:block}
+:root[data-role="member"] #nav-members{display:none}
+
+@media (max-width:520px){
+  .row{gap:var(--s-2)}
+  .row > .avatar{display:none}
+}
+
+@media (max-width:760px){
+  .settings-body{grid-template-columns:minmax(0,1fr)}
+  .settings-nav{display:none}
+  .settings-main{padding:var(--s-4) var(--s-4) var(--s-8)}
+}
+</style>
+</head>
+<body>
+
+<div class="chrome">
+  <h1 class="chrome-title">账号管理 · 静态预览</h1>
+  <p class="chrome-note">取值来自 webapp/src/styles/tokens.css。切换身份可以看见「账号管理」分区只对管理员出现；切换主题可以核对深色下的发丝线与标签可辨性。</p>
+  <div class="chrome-row">
+    <div class="group">
+      <span class="group-label">身份</span>
+      <div class="seg" role="radiogroup" aria-label="身份">
+        <button role="radio" data-set-role="admin" aria-checked="true">管理员</button>
+        <button role="radio" data-set-role="member" aria-checked="false">普通账号</button>
+      </div>
+    </div>
+    <div class="group">
+      <span class="group-label">分区</span>
+      <div class="seg" role="radiogroup" aria-label="分区">
+        <button role="radio" data-set-pane="profile" aria-checked="true">个人资料</button>
+        <button role="radio" data-set-pane="security" aria-checked="false">安全</button>
+        <button role="radio" data-set-pane="members" aria-checked="false">账号管理</button>
+      </div>
+    </div>
+    <div class="group">
+      <span class="group-label">主题</span>
+      <div class="seg" role="radiogroup" aria-label="主题">
+        <button role="radio" data-set-theme="light" aria-checked="true">浅色</button>
+        <button role="radio" data-set-theme="dark" aria-checked="false">深色</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="settings" role="dialog" aria-modal="true" aria-label="设置">
+  <div class="settings-head">
+    <h1>设置</h1>
+    <button class="icon-btn" aria-label="关闭设置">
+      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+
+  <div class="settings-body">
+    <nav class="settings-nav" aria-label="设置分类">
+      <button class="nav-item"><span class="nav-glyph" aria-hidden="true"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.9v1.5M8 12.6v1.5M1.9 8h1.5M12.6 8h1.5M3.7 3.7l1.1 1.1M11.2 11.2l1.1 1.1M12.3 3.7l-1.1 1.1M4.8 11.2l-1.1 1.1"/></svg></span>通用</button>
+      <button class="nav-item"><span class="nav-glyph" aria-hidden="true"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.4"/><path d="M8 2.6a5.4 5.4 0 0 0 0 10.8z" fill="currentColor" stroke="none"/></svg></span>外观</button>
+      <button class="nav-item"><span class="nav-glyph" aria-hidden="true"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.4a6.6 6.6 0 0 1 6.6 6.6M3 2.9A10.1 10.1 0 0 1 13.1 13"/><circle cx="3.5" cy="12.5" r="1.25" fill="currentColor" stroke="none"/></svg></span>订阅源</button>
+      <button class="nav-item"><span class="nav-glyph" aria-hidden="true"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 4.6h10.8M2.6 8h10.8M2.6 11.4h6.8"/></svg></span>列表</button>
+      <button class="nav-item"><span class="nav-glyph" aria-hidden="true"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.6v6.8M5 6.5 8 9.5l3-3M2.9 12.4h10.2"/></svg></span>导入与导出</button>
+      <button class="nav-item"><span class="nav-glyph" aria-hidden="true"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="2.1" y="4.6" width="11.8" height="6.8" rx="1.5"/><path d="M4.7 6.9h.01M6.9 6.9h.01M9.1 6.9h.01M11.3 6.9h.01M5.5 9.5h5"/></svg></span>快捷键</button>
+      <div class="nav-sep"></div>
+      <button class="nav-item" data-pane="profile" aria-current="page"><span class="nav-glyph" aria-hidden="true"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5.9" r="2.4"/><path d="M3.7 13c.5-2.3 2.2-3.5 4.3-3.5s3.8 1.2 4.3 3.5"/></svg></span>账号</button>
+      <button class="nav-item" data-pane="security"><span class="nav-glyph" aria-hidden="true"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.9 3.1 3.9v3.7c0 2.9 2 5.2 4.9 6.5 2.9-1.3 4.9-3.6 4.9-6.5V3.9z"/><path d="M5.9 7.9 7.4 9.4l2.8-2.9"/></svg></span>安全</button>
+      <button class="nav-item only-admin" data-pane="members"><span class="nav-glyph" aria-hidden="true"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.1" cy="6.1" r="2.1"/><path d="M2.8 12.6c.4-1.9 1.7-2.9 3.3-2.9s2.9 1 3.3 2.9"/><path d="M10.4 4.4a2 2 0 0 1 0 3.9M11.3 9.9c1 .3 1.7 1.1 1.9 2.7"/></svg></span>账号管理</button>
+      <button class="nav-item"><span class="nav-glyph" aria-hidden="true"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.3v3.8M8 5.2h.01"/></svg></span>关于</button>
+    </nav>
+
+    <main class="settings-main">
+
+      <!-- ============================================ 个人资料 -->
+      <section class="pane pane-view" id="pane-profile">
+        <h2 class="pane-title">账号</h2>
+        <p class="pane-desc">这是你在这个实例上的身份。名称与用户名对其他账号可见，邮箱只有管理员能看到。</p>
+
+        <div class="card">
+          <div class="row">
+            <span class="avatar" aria-hidden="true">L</span>
+            <div class="grow">
+              <div class="row-title">Lin</div>
+              <div class="row-sub">lin@example.com</div>
+            </div>
+            <span class="tag only-admin">管理员</span>
+            <span class="tag tag-soft only-member">普通</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="grow">
+              <div class="card-title">资料</div>
+              <div class="card-sub">用户名用于在账号列表里区分同名账号，只能用小写字母、数字与连字符。</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="field">
+              <label for="p-name">显示名称</label>
+              <input class="input" id="p-name" value="Lin" />
+            </div>
+            <div class="field">
+              <label for="p-handle">用户名</label>
+              <input class="input" id="p-handle" value="lin" />
+            </div>
+            <div class="field">
+              <label for="p-email">邮箱</label>
+              <input class="input" id="p-email" value="lin@example.com" />
+              <span class="hint">实例没有配置邮件服务，改完立即生效；改邮箱与改密码都要求先输入当前密码。</span>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-quiet">取消</button>
+              <button class="btn btn-primary">保存</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card danger-zone" style="border:0;background:none">
+          <div class="row" style="padding:0">
+            <div class="grow">
+              <div class="row-title">退出登录</div>
+              <div class="row-sub">退出后回到登录页。你的订阅与阅读状态留在服务端，下次登录还在。</div>
+            </div>
+            <button class="btn btn-quiet">退出登录</button>
+          </div>
+          <div class="row only-admin" style="padding:var(--s-4) 0 0">
+            <div class="grow">
+              <div class="row-title">移交管理员</div>
+              <div class="row-sub">在「账号管理」里把另一个账号设为管理员，再让自己降级。实例至少要留一个管理员。</div>
+            </div>
+            <button class="btn btn-quiet">前往账号管理</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================ 安全 -->
+      <section class="pane pane-view" id="pane-security">
+        <h2 class="pane-title">安全</h2>
+        <p class="pane-desc">改密码会让其他设备上的登录同时失效。下面列出当前有效的登录，可以逐个撤销。</p>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="grow">
+              <div class="card-title">修改密码</div>
+              <div class="card-sub">改完会用新密码重新登录一次，其他设备上的登录同时失效。</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="field">
+              <label for="s-current">当前密码</label>
+              <input class="input" id="s-current" type="password" autocomplete="current-password" />
+            </div>
+            <div class="field">
+              <label for="s-new">新密码</label>
+              <input class="input" id="s-new" type="password" autocomplete="new-password" placeholder="至少 8 个字符" />
+            </div>
+            <div class="field">
+              <label for="s-confirm">确认新密码</label>
+              <input class="input" id="s-confirm" type="password" autocomplete="new-password" />
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-primary" disabled>修改密码</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="grow">
+              <div class="card-title">登录设备</div>
+              <div class="card-sub">一个浏览器一条登录。撤销后该设备下次请求即回到登录页。</div>
+            </div>
+            <button class="btn btn-sm btn-quiet">撤销其他设备</button>
+          </div>
+          <div class="row">
+            <span class="avatar avatar-quiet" aria-hidden="true">◱</span>
+            <div class="grow">
+              <div class="row-title">Edge · Windows <span class="tag tag-you" style="margin-left:6px">当前设备</span></div>
+              <div class="row-sub">192.0.2.24 · 今天 21:48 登录</div>
+            </div>
+          </div>
+          <div class="row">
+            <span class="avatar avatar-quiet" aria-hidden="true">◲</span>
+            <div class="grow">
+              <div class="row-title">Safari · iPhone</div>
+              <div class="row-sub">192.0.2.31 · 3 天前登录 · 28 天后过期</div>
+            </div>
+            <button class="btn btn-sm btn-quiet">撤销</button>
+          </div>
+          <div class="row">
+            <span class="avatar avatar-quiet" aria-hidden="true">◳</span>
+            <div class="grow">
+              <div class="row-title">Chrome · macOS</div>
+              <div class="row-sub">198.51.100.7 · 12 天前登录 · 已过期</div>
+            </div>
+            <button class="btn btn-sm btn-quiet" disabled>撤销</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <div class="grow">
+              <div class="row-title">邮箱验证</div>
+              <div class="row-sub">实例没有配置邮件服务，邮箱地址只作为登录名使用，不发送任何邮件。</div>
+            </div>
+            <span class="tag tag-soft">未启用</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================ 账号管理（仅管理员） -->
+      <section class="pane pane-view" id="pane-members">
+        <h2 class="pane-title">账号管理</h2>
+        <p class="pane-desc">这个实例上的全部账号。每个账号有自己独立的订阅与阅读状态，共享的是同一份抓取结果：同一个源只抓一次，所有订阅它的人都读这一份。</p>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="grow">
+              <div class="card-title">3 个账号</div>
+              <div class="card-sub">1 个管理员 · 2 个普通账号</div>
+            </div>
+          </div>
+
+          <div class="row">
+            <span class="avatar" aria-hidden="true">L</span>
+            <div class="grow">
+              <div class="row-title">Lin <span class="tag tag-you" style="margin-left:6px">你</span></div>
+              <div class="row-sub">lin@example.com · 1 个登录中</div>
+            </div>
+            <span class="tag">管理员</span>
+            <button class="btn btn-sm btn-quiet">更多</button>
+          </div>
+
+          <div class="row">
+            <span class="avatar avatar-quiet" aria-hidden="true">W</span>
+            <div class="grow">
+              <div class="row-title">Wang</div>
+              <div class="row-sub">wang@example.com · 3 天前登录</div>
+            </div>
+            <span class="tag tag-soft">普通</span>
+            <button class="btn btn-sm btn-quiet">更多</button>
+          </div>
+
+          <div class="row">
+            <span class="avatar avatar-quiet" aria-hidden="true">Z</span>
+            <div class="grow">
+              <div class="row-title">Zhang</div>
+              <div class="row-sub">zhang@example.com · 已停用</div>
+            </div>
+            <span class="tag tag-soft">普通</span>
+            <span class="tag tag-soft">已停用</span>
+            <button class="btn btn-sm btn-quiet">更多</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="grow">
+              <div class="card-title">新建账号</div>
+              <div class="card-sub">这个实例不开放注册。新账号建好即可登录，不需要再做别的步骤。</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="field">
+              <label for="m-email">邮箱</label>
+              <input class="input" id="m-email" placeholder="reader@example.com" />
+            </div>
+            <div class="field">
+              <label for="m-name">显示名称</label>
+              <input class="input" id="m-name" placeholder="可留空，回落到邮箱前缀" />
+            </div>
+            <div class="field">
+              <label for="m-password">初始密码</label>
+              <input class="input" id="m-password" type="password" placeholder="至少 8 个字符" />
+              <span class="hint">建好之后可以随时在这里重设，不需要对方配合。</span>
+            </div>
+            <div class="field">
+              <label>角色</label>
+              <div class="seg" role="radiogroup" aria-label="角色" style="align-self:flex-start">
+                <button role="radio" aria-checked="true">普通账号</button>
+                <button role="radio" aria-checked="false">管理员</button>
+              </div>
+              <span class="hint">管理员可以管理账号、查看所有源的健康状态；普通账号只能操作自己的订阅。</span>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-primary">创建账号</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <div class="grow">
+              <div class="row-title">抓取与账号数无关</div>
+              <div class="row-sub">同一个源只抓一次，所有订阅它的人读这一份。多一个账号不会多一份抓取。当前 128 个源 / 3 个账号。</div>
+            </div>
+            <span class="tag tag-soft">无上限</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script>
+const root = document.documentElement
+const params = new URLSearchParams(location.search)
+
+function apply(key, value) {
+  if (!value) return
+  root.dataset[key] = value
+  document.querySelectorAll('[data-set-' + key + ']').forEach((b) => {
+    b.setAttribute('aria-checked', String(b.dataset['set' + key[0].toUpperCase() + key.slice(1)] === value))
+  })
+}
+
+for (const key of ['role', 'pane', 'theme']) apply(key, params.get(key))
+
+document.querySelectorAll('[data-set-role]').forEach((b) =>
+  b.addEventListener('click', () => apply('role', b.dataset.setRole)))
+document.querySelectorAll('[data-set-pane]').forEach((b) =>
+  b.addEventListener('click', () => apply('pane', b.dataset.setPane)))
+document.querySelectorAll('[data-set-theme]').forEach((b) =>
+  b.addEventListener('click', () => apply('theme', b.dataset.setTheme)))
+
+// 「更多」与 nav 在预览里不导航，只保证焦点可见。
+// 分区只有一份状态：预览切换器与左侧导航都写它，导航的 aria-current 由它派生。
+function setPane(pane) {
+  apply('pane', pane)
+  document.querySelectorAll('.nav-item[data-pane]').forEach((n) => {
+    if (n.dataset.pane === pane) n.setAttribute('aria-current', 'page')
+    else n.removeAttribute('aria-current')
+  })
+}
+document.querySelectorAll('.nav-item[data-pane]').forEach((b) =>
+  b.addEventListener('click', () => setPane(b.dataset.pane)))
+setPane(root.dataset.pane)
+</script>
+</body>
+</html>

@@ -3355,13 +3355,22 @@ textarea.input {
   }
 
   .settings-nav .scroll-view {
-    display: flex;
     overflow-x: auto;
     overflow-y: hidden;
   }
 
-  .settings-nav .nav-row {
+  .settings-nav nav {
+    display: flex;
+    gap: var(--hs-space-1);
+    padding: 0 var(--hs-space-2) var(--hs-space-2);
+  }
+
+  .settings-nav-item {
     flex: 0 0 auto;
+    width: auto;
+    height: 30px;
+    padding: 0 var(--hs-space-3);
+    white-space: nowrap;
   }
 
   /* A subscription row's action strip is wider than the row at this width: eight controls at 28px
@@ -3482,4 +3491,96 @@ textarea.input {
 .import-unreadable li {
   gap: var(--hs-space-2);
   padding: var(--hs-space-3);
+}
+
+/* ---------------------------------------------------------------- account panes
+ *
+ * Three panes share these rules: the profile form, the login list and the member list. What they
+ * have in common is a row whose left column carries a name and one line of context, and a right
+ * edge that holds at most one control. The tag and the avatar already exist for the rail; the
+ * pieces added here are the ones the settings window did not have before.
+ */
+
+/* A role or state badge. Ink and a hairline, never a colour plate: a role is a property, not an
+ * alert, and a member list painted in three colours stops being scannable for the one account that
+ * is actually wrong. The two coloured variants are reserved for "this row is you" and "this login is
+ * the one you are using", which answer a question about the reader rather than about the account. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid var(--hs-line-2);
+  border-radius: var(--hs-radius-sm);
+  font-size: var(--hs-text-11);
+  font-weight: 550;
+  color: var(--hs-ink-3);
+  white-space: nowrap;
+}
+
+.tag-soft {
+  border-color: transparent;
+  background-color: var(--hs-surface-3);
+}
+
+.tag-you {
+  border-color: transparent;
+  background-color: var(--hs-brand-container);
+  color: var(--hs-on-brand-container);
+}
+
+/* A name followed by a badge. The badge must not push the name into an ellipsis, so the name keeps
+ * its own shrinkable box and the tag never shrinks. */
+.member-name {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+  overflow: hidden;
+}
+
+/* The invitation token. Dashed rather than solid: it is a value to be carried away, not a field,
+ * and the dashed edge is the same signal the import report uses for "this is a result". */
+.token-block {
+  display: grid;
+  gap: var(--hs-space-2);
+  padding-top: var(--hs-space-1);
+}
+
+.token {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+  padding: var(--hs-space-2) var(--hs-space-3);
+  border: 1px dashed var(--hs-line-2);
+  border-radius: var(--hs-radius-sm);
+  background-color: var(--hs-surface-2);
+}
+
+.token code {
+  flex: 1;
+  min-width: 0;
+  font: 500 var(--hs-text-12) / 1.6 var(--hs-font-mono);
+  color: var(--hs-ink-1);
+  overflow-wrap: anywhere;
+}
+
+.token-note {
+  margin: 0;
+  font-size: var(--hs-text-11);
+  line-height: var(--hs-leading-snug);
+  color: var(--hs-ink-3);
+}
+
+.token-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Narrow viewports drop the avatar before anything else: the initial is decoration, the name is
+ * right beside it. The role tag, the state tag and the row's control stay, because those are what
+ * the list is for. */
+@media (max-width: 520px) {
+  .row-between > .avatar {
+    display: none;
+  }
 }

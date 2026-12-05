@@ -43,8 +43,13 @@ type User struct {
 	Handle          string     `gorm:"size:60;uniqueIndex"`
 	Role            Role       `gorm:"size:16;not null;default:user;index"`
 	Disabled        bool       `gorm:"not null;default:false;index"`
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	// LastLoginAt is when a password sign-in last succeeded. Nil means "never signed in", which is
+	// what an invited account looks like until the holder redeems the token. The member list needs
+	// this to tell an invitation nobody accepted from an account in daily use; deriving it from
+	// sessions would go blank as soon as those rows expire.
+	LastLoginAt *time.Time `gorm:"index"`
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // AuthToken is a single-use credential: the first-run setup token, an email-verification link and
@@ -63,8 +68,16 @@ type AuthToken struct {
 }
 
 // Session is a login cookie.
+//
+// TokenHash stays the primary key: it is what every request looks up, and a row without a cookie
+// is meaningless. ID is the handle for everything else — revoking one login from the security pane
+// needs a name for the row that is not derived from the credential, because that name travels
+// through a URL, the frontend state and (if anything ever logs it) the log.
 type Session struct {
-	TokenHash string    `gorm:"primaryKey;size:64"`
+	TokenHash string `gorm:"primaryKey;size:64"`
+	// ID is empty on rows written before this column existed; such a row can still authenticate
+	// and still be revoked by "sign out everywhere", it just has no per-row handle.
+	ID        string    `gorm:"size:32;uniqueIndex"`
 	UserID    string    `gorm:"size:32;not null;index"`
 	UserAgent string    `gorm:"size:255"`
 	IP        string    `gorm:"size:64"`

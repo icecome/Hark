@@ -148,7 +148,30 @@ healthcheck:
 | 前置条件 | 建议先停服务 |
 | 输出 | `backfill-source-host: rewrote N of M entries`，试运行输出 `would be rewritten` |
 
-## 8. stats
+## 8. prune-feeds
+
+```bash
+./hark prune-feeds [--dry-run]
+```
+
+| 参数 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `--dry-run` | 布尔 | false | 只报告会删多少，不写库 |
+
+作用：删除没有任何订阅者的订阅源，连同它的全部文章。
+
+订阅源是共享行。退订与删除账号都只动自己的行，因为另一个成员可能还订着同一个源；剩下的那一行连同历史文章没有任何请求能到达，调度器也已经跳过它（`DueFeeds` 按订阅者过滤），这个命令回收的是磁盘。
+
+不放进删除账号的请求里，是因为 SQLite 只有一个写者：在一个请求里级联删除几万行文章会挂住整个实例的写入。与 `backfill-*` 系列同一形状——显式、可中断、可预演。
+
+| 项目 | 说明 |
+| --- | --- |
+| 影响范围 | 删 `feeds` 与其 `entries`；不动 `source_icons`（按站点缓存，可能被别的源共用） |
+| 前置条件 | 停服务。它删的行正是抓取在写的行 |
+| 分批 | 每 50 个源一个事务，避免长时间持有写锁 |
+| 输出 | `prune-feeds: deleted N feeds and M entries`；试运行输出 `would be deleted`；没有孤儿时输出 `no orphan feeds` |
+
+## 9. stats
 
 ```bash
 ./hark stats
@@ -168,7 +191,7 @@ healthcheck:
 
 用途：修复后的冒烟检查，以及判断是否需要清理或建索引。
 
-## 9. 在容器内执行
+## 10. 在容器内执行
 
 镜像没有 shell，子命令的调用方式是让容器直接运行二进制：
 
@@ -204,7 +227,7 @@ HARK_DATA_DIR=./data ./hark icon-reset
 
 服务本身也必须用同一个 `HARK_DATA_DIR`（或从同一个目录启动），否则改的是一个库、跑的是另一个。容器里这个变量由镜像设为 `/data`，与仓库里的 `data/` 无关。
 
-## 10. 退出码
+## 11. 退出码
 
 | 退出码 | 含义 |
 | --- | --- |
@@ -213,7 +236,7 @@ HARK_DATA_DIR=./data ./hark icon-reset
 
 失败信息以 `hark: <错误>` 形式打印到标准错误。配置校验失败的常见原因见 [docs/operations/troubleshooting.md](../operations/troubleshooting.md)。
 
-## 11. 本地调试可执行文件的构建
+## 12. 本地调试可执行文件的构建
 
 ```bash
 go build -o dist/hark.exe ./cmd/hark

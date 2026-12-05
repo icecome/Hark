@@ -112,12 +112,12 @@ var setupTemplate = template.Must(template.New("setup").Parse(`<!doctype html>
   <p class="sub">本实例还没有任何可用密码登录的账号，而首次启动打印的一次性令牌已过期或已被使用。在重新签发之前，没有任何账号能登录。</p>
   <p class="hint">首次启动令牌打印在容器日志里，默认 24 小时有效：</p>
   <p class="hint"><code class="cmd">docker compose logs hark | grep token</code></p>
-  <p class="hint">若已过期，需要管理员在 <code>/admin/users</code> 为该账号重新签发一个。</p>
+  <p class="hint">若已过期，本实例只能重装或在数据库里重置密码；一次性令牌只用于首次初始化。</p>
 {{else if .TokenRequired}}
   <h1>需要一次性令牌</h1>
   <p class="sub">这个页面用一次性令牌完成账号初始化。你目前没有令牌，这里也没有可用于登录的凭据。</p>
   <p class="hint">已有账号？<a href="/">用邮箱和密码登录</a>。</p>
-  <p class="hint">需要账号？由管理员在 <code>/admin/users</code> 创建，并把打印出的令牌交给你。</p>
+  <p class="hint">需要账号？由管理员在 <code>/admin/users</code> 或设置页的「账号管理」创建，建好就能用邮箱和密码登录。</p>
 {{else}}
   <h1>首次初始化</h1>
   <p class="sub">本实例刚刚部署。填入容器日志里的一次性令牌，然后设置这个账号此后使用的邮箱和密码。</p>
@@ -298,7 +298,7 @@ var usersTemplate = template.Must(template.New("users").Parse(`<!doctype html>
 <body>
 <div class="wrap">
   <h1>账号</h1>
-  <p class="sub">创建读者账号并把一次性令牌交给对方。本实例不开放注册。</p>
+  <p class="sub">本实例不开放注册。新建账号时直接设定密码，建好即可登录。</p>
 
   <div class="card">
     <table>
@@ -319,7 +319,7 @@ var usersTemplate = template.Must(template.New("users").Parse(`<!doctype html>
           <td>{{.CreatedAt}}</td>
           <td>
             <div class="row">
-              <button data-reset="{{.ID}}" data-email="{{.Email}}">签发令牌</button>
+              <button data-reset="{{.ID}}" data-email="{{.Email}}">重设密码</button>
               {{if ne .ID $.CurrentID}}
                 <button class="danger" data-toggle="{{.ID}}" data-disabled="{{.Disabled}}">
                   {{if .Disabled}}启用{{else}}停用{{end}}
@@ -334,9 +334,7 @@ var usersTemplate = template.Must(template.New("users").Parse(`<!doctype html>
     <div class="add">
       <input id="new-email" type="email" placeholder="reader@example.com" style="flex:1;min-width:220px">
       <input id="new-name" placeholder="显示名称" style="width:150px">
-      <!-- Optional on purpose: with a password the account is usable immediately; without one it
-           can only be entered by redeeming the token this form prints. -->
-      <input id="new-password" type="password" placeholder="初始密码（可选）" style="width:200px" autocomplete="new-password">
+      <input id="new-password" type="password" placeholder="初始密码（必填）" style="width:200px" autocomplete="new-password">
       <button class="primary" id="create">创建账号</button>
     </div>
   </div>

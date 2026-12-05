@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -232,17 +233,15 @@ type CreateUserRequest struct {
 	Password string `json:"password"`
 }
 
-// CreateUser makes an ordinary account and returns an enrolment token.
+// CreateUser makes an account that can sign in immediately.
 //
-// A password is optional. When it is omitted the account is created without one, and the returned
-// token is the only way to give it one: the holder visits /setup, enters the token, and chooses the
-// address and password the account will use. The token is not a sign-in credential — it cannot open
-// a session, and it stops working the moment the account has a password. That is what keeps "hand
-// over an account" and "hand over a login" from being the same act.
+// The password is required. An account with no password is one nobody can use, and the token that
+// would have let its holder set one belongs to an invitation flow this instance does not have: an
+// administrator who wants a second login simply types the password they want it to have.
 func (h *Admin) CreateUser(c *gin.Context) {
 	var req CreateUserRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "An email address is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "An email address and a password are required"})
 		return
 	}
 
@@ -268,13 +267,10 @@ func (h *Admin) CreateUser(c *gin.Context) {
 		return
 	}
 
-	passwordHash := ""
-	if req.Password != "" {
-		passwordHash, err = auth.HashPassword(req.Password)
-		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": err.Error()})
-			return
-		}
+	passwordHash, err := auth.HashPassword(req.Password)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": err.Error()})
+		return
 	}
 
 	handle, err := uniqueHandle(h.store, email, "")
@@ -296,21 +292,9 @@ func (h *Admin) CreateUser(c *gin.Context) {
 		return
 	}
 
-	plain, hash, err := auth.NewToken()
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not create a token"})
-		return
-	}
-	_ = h.store.InvalidateTokens(user.ID, models.PurposeSetup)
-	if err := h.store.CreateToken(user.ID, models.PurposeSetup, "", hash, 7*24*60*60*1e9); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not store the token"})
-		return
-	}
-
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{
 		"id":    user.ID,
 		"email": user.Email,
-		"token": plain,
 	}})
 }
 
@@ -339,6 +323,15 @@ func (h *Admin) SetDisabled(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "Malformed request"})
 		return
 	}
+	// The same invariant the v1 surface enforces: disabling the last administrator who can sign in
+	// leaves an instance nobody can administer, and this page is the way back in when the frontend
+	// is broken — so it must not be the way to break it either.
+	if req.Disabled && user.Role == models.RoleAdmin {
+		if err := h.requireAnotherAdmin(user.ID); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": err.Error()})
+			return
+		}
+	}
 	user.Disabled = req.Disabled
 	if err := h.store.SaveUser(user); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not save the account"})
@@ -350,13 +343,16 @@ func (h *Admin) SetDisabled(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"id": user.ID, "disabled": user.Disabled}})
 }
 
-// ResetPassword mints a fresh enrolment token for an account.
+// ResetPasswordRequest is the body of POST /api/admin/users/:id/reset-password.
+type ResetPasswordRequest struct {
+	Password string `json:"password" binding:"required"`
+}
+
+// ResetPassword sets a new password for an account.
 //
-// This is the recovery path that keeps working when no mail server is configured. For an account
-// that already has a password the token is not a login: the holder signs in with the password as
-// usual, and the token is only meaningful for an account that has none yet. Issuing one here is
-// how an administrator hands over a newly created account, and how a locked-out account is given a
-// fresh enrolment window.
+// This is the recovery path that keeps working with no mail server: the administrator types the new
+// password and tells the holder what it is. The account's sessions are dropped, so whoever was
+// signed in with the old password is signed out at the same time.
 func (h *Admin) ResetPassword(c *gin.Context) {
 	id := c.Param("id")
 	user, err := h.store.UserByID(id)
@@ -365,21 +361,44 @@ func (h *Admin) ResetPassword(c *gin.Context) {
 		return
 	}
 
-	plain, hash, err := auth.NewToken()
+	var req ResetPasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": "A new password is required"})
+		return
+	}
+	hash, err := auth.HashPassword(req.Password)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not create a token"})
+		c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": err.Error()})
 		return
 	}
-	_ = h.store.InvalidateTokens(user.ID, models.PurposeSetup)
-	if err := h.store.CreateToken(user.ID, models.PurposeSetup, "", hash, 24*60*60*1e9); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not store the token"})
+
+	user.PasswordHash = hash
+	if err := h.store.SaveUser(user); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not save the password"})
 		return
 	}
-	_ = h.store.DeleteUserSessions(user.ID)
+
+	// The administrator's own login survives, so resetting your own password from this page does
+	// not throw you back to the sign-in screen mid-session.
+	current := middleware.CurrentUser(c)
+	if user.ID != current.ID {
+		_ = h.store.DeleteUserSessions(user.ID)
+	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{
 		"email": user.Email,
-		"token": plain,
-		"note":  "Hand this to the user; it expires in 24 hours and works once.",
+		"note":  "Tell the account holder the new password; the old logins were signed out.",
 	}})
+}
+
+// requireAnotherAdmin refuses an operation that would leave nobody able to administer the instance.
+func (h *Admin) requireAnotherAdmin(excludingID string) error {
+	n, err := h.store.CountLoginableAdmins(excludingID)
+	if err != nil {
+		return errors.New("Could not check the remaining administrators")
+	}
+	if n == 0 {
+		return errors.New("This instance needs at least one administrator who can sign in")
+	}
+	return nil
 }

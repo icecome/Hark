@@ -153,6 +153,25 @@
 | GET | `/api/v1/settings` | `data.Settings` | 复用兼容接口实现 |
 | GET | `/api/v1/icon?u=<encoded>` | `IconProxy.Serve` | 图片代理，只服务防盗链 CDN 的地址；见 [feed-icons.md](../architecture/feed-icons.md#28-防盗链图床) |
 
+### 6.1 账号与会话
+
+账号管理走 `/api/v1`，与兼容前端那组 `/api/admin/*` 并存。处理器在每次请求里重复管理员判定：角色是账号行上的属性，路由表是本文件的属性，把判定放在查询旁边才不会因为某次搬动路由而放大权限。
+
+| 方法 | 路径 | 处理器 | 权限 |
+| --- | --- | --- | --- |
+| GET | `/api/v1/members` | `members.List` | 管理员 |
+| POST | `/api/v1/members` | `members.Create` | 管理员 |
+| PATCH | `/api/v1/members/:id` | `members.Update` | 管理员 |
+| POST | `/api/v1/members/:id/password` | `members.ResetPassword` | 管理员 |
+| DELETE | `/api/v1/members/:id` | `members.Delete` | 管理员 |
+| GET | `/api/v1/sessions` | `sessions.List` | 本人 |
+| DELETE | `/api/v1/sessions` | `sessions.RevokeOthers` | 本人 |
+| DELETE | `/api/v1/sessions/:id` | `sessions.Revoke` | 本人 |
+
+创建账号必须带密码，建好即可登录：本实例不提供邀请令牌，账号也不会停在「待接受」这种谁都用不了的状态。
+
+会话接口只覆盖调用者自己的登录，没有管理员的他人会话视图：管理员的职责是维护实例与账号，不是查看别人从哪里阅读。
+
 ## 7. 管理员
 
 ### 7.1 页面

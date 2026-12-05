@@ -11,6 +11,7 @@ import (
 
 	"github.com/hark/hark/internal/auth"
 	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/snowflake"
 )
 
 // ErrNotFound is returned when a lookup misses.
@@ -218,6 +219,88 @@ func (s *Store) CountPasswordAccounts() (int64, error) {
 	return n, err
 }
 
+// CountLoginableAdmins reports how many administrators could actually sign in, ignoring one id.
+//
+// The condition is the same one CountPasswordAccounts uses, plus the role. It is the guard behind
+// every operation that could take the last administrator away — demoting, disabling or deleting
+// one — and the id parameter is what lets the caller ask "would anybody be left after this?".
+// An account with no password cannot sign in, so counting it would let the instance end up with an
+// administrator row nobody can use.
+func (s *Store) CountLoginableAdmins(excludingID string) (int64, error) {
+	q := s.db.Model(&models.User{}).
+		Where("role = ? AND disabled = ? AND password_hash <> ''", models.RoleAdmin, false)
+	if excludingID != "" {
+		q = q.Where("id <> ?", excludingID)
+	}
+	var n int64
+	err := q.Count(&n).Error
+	return n, err
+}
+
+// TouchLogin records that an account signed in successfully.
+//
+// A write on the login path is acceptable: signing in already writes a session row. The error is
+// returned so the caller can log it, but it must not fail the sign-in — a stale "last seen" is not
+// worth refusing a correct password over.
+func (s *Store) TouchLogin(userID string) error {
+	now := time.Now().UTC()
+	return s.db.Model(&models.User{}).Where("id = ?", userID).
+		UpdateColumn("last_login_at", now).Error
+}
+
+// DeleteUser removes an account and everything that belongs to it, in one transaction.
+//
+// What it does not touch is the point: feeds, entries and the source-icon cache are shared, and a
+// feed this account followed may still have other subscribers. Only the rows keyed by user id go,
+// which is exactly the list of tables that carry one.
+//
+// It returns the number of subscriptions dropped, because the caller shows it and because that
+// number is the difference between "I deleted a reader" and "I deleted a reader who had 200 feeds".
+func (s *Store) DeleteUser(userID string) (int64, error) {
+	var removed int64
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		res := tx.Where("user_id = ?", userID).Delete(&models.Subscription{})
+		if res.Error != nil {
+			return fmt.Errorf("delete subscriptions: %w", res.Error)
+		}
+		removed = res.RowsAffected
+
+		// Order follows dependency: nothing here is a parent of another, but keeping the
+		// child-most tables first makes a partial failure leave the account still addressable.
+		//
+		// ListFeed is not in this list: it has no user_id, only list_id. A list's feeds go with the
+		// list, one step below.
+		for _, model := range []any{
+			&models.EntryRead{},
+			&models.Collection{},
+			&models.Setting{},
+			&models.Session{},
+			&models.AuthToken{},
+		} {
+			if err := tx.Where("user_id = ?", userID).Delete(model).Error; err != nil {
+				return fmt.Errorf("delete %T: %w", model, err)
+			}
+		}
+
+		if err := tx.Where("list_id IN (SELECT id FROM lists WHERE user_id = ?)", userID).
+			Delete(&models.ListFeed{}).Error; err != nil {
+			return fmt.Errorf("delete list feeds: %w", err)
+		}
+		if err := tx.Where("user_id = ?", userID).Delete(&models.List{}).Error; err != nil {
+			return fmt.Errorf("delete lists: %w", err)
+		}
+
+		if err := tx.Where("id = ?", userID).Delete(&models.User{}).Error; err != nil {
+			return fmt.Errorf("delete account: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return removed, nil
+}
+
 // EnrolmentPending reports whether the instance has never been initialised.
 //
 // The distinction matters. "A token is outstanding" is not the same as "this instance is not set
@@ -238,18 +321,58 @@ func (s *Store) EnrolmentPending() (bool, error) {
 
 // CreateSession stores a session row.
 //
-// Nothing names the row: the cookie hash is the only handle, and it is one-way. A second login for
-// the same account is a second row, which is what the hourly purge exists to bound.
+// The row carries two names. TokenHash is what every request looks up and is derived from the
+// cookie, so it never leaves the server. ID is a plain snowflake used by the security pane to name
+// one login: revoking a session needs an identifier that is safe to put in a URL, and a hash of the
+// credential is not.
 func (s *Store) CreateSession(userID, tokenHash, userAgent, ip string, ttl time.Duration) error {
 	now := time.Now().UTC()
 	return s.db.Create(&models.Session{
 		TokenHash: tokenHash,
+		ID:        snowflake.NextID(),
 		UserID:    userID,
 		UserAgent: truncate(userAgent, 255),
 		IP:        truncate(ip, 64),
 		ExpiresAt: now.Add(ttl),
 		CreatedAt: now,
 	}).Error
+}
+
+// ListSessions returns one account's live logins, newest first.
+//
+// Expired rows are filtered here rather than left to the hourly purge: the list is what a reader
+// acts on, and offering to revoke a login that is already dead is noise.
+func (s *Store) ListSessions(userID string) ([]models.Session, error) {
+	var rows []models.Session
+	err := s.db.
+		Where("user_id = ? AND expires_at > ?", userID, time.Now().UTC()).
+		Order("created_at DESC").
+		Find(&rows).Error
+	return rows, err
+}
+
+// DeleteSessionByID revokes one login, and only if it belongs to the caller.
+//
+// The user id is part of the WHERE clause on purpose: taking it from the URL alone would let any
+// signed-in account sign any other account out.
+func (s *Store) DeleteSessionByID(userID, sessionID string) (bool, error) {
+	res := s.db.Where("user_id = ? AND id = ?", userID, sessionID).Delete(&models.Session{})
+	if res.Error != nil {
+		return false, res.Error
+	}
+	return res.RowsAffected > 0, nil
+}
+
+// DeleteOtherSessions revokes every login of an account except the one named by tokenHash.
+//
+// The current login is kept so the reader stays where they are; everything else goes, which is the
+// action behind "sign out the other devices".
+func (s *Store) DeleteOtherSessions(userID, keepTokenHash string) (int64, error) {
+	res := s.db.Where("user_id = ? AND token_hash <> ?", userID, keepTokenHash).Delete(&models.Session{})
+	if res.Error != nil {
+		return 0, res.Error
+	}
+	return res.RowsAffected, nil
 }
 
 // SessionUser resolves a cookie token to its account, dropping the row when it has expired.

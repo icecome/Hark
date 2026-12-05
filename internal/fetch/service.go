@@ -652,11 +652,20 @@ func (s *Service) recordFailure(feedRow *models.Feed, err error, now time.Time) 
 //
 // Backoff is applied here rather than in the scheduler so a failed feed is skipped even when a
 // manual refresh sweeps everything.
+//
+// A feed nobody subscribes to is not due. Deleting a member leaves its subscriptions gone but the
+// feed row and its articles stay, because another member may still follow it — and a feed with no
+// subscriber at all has nobody to read the result. Without this filter those rows would be polled
+// forever, one request per interval, for nobody.
+//
+// EXISTS rather than JOIN: a feed followed by three members is three rows in subscriptions, and a
+// join would hand the same feed to the worker pool three times.
 func (s *Service) DueFeeds(limit int) ([]models.Feed, error) {
 	now := time.Now().UTC()
 	var rows []models.Feed
 	err := s.db.
 		Where("next_retry_at IS NULL OR next_retry_at <= ?", now).
+		Where("EXISTS (SELECT 1 FROM subscriptions WHERE subscriptions.feed_id = feeds.id)").
 		Order("COALESCE(last_fetched_at, '1970-01-01') ASC").
 		Limit(limit).
 		Find(&rows).Error

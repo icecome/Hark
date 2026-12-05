@@ -28,7 +28,7 @@
 | 表 | 结构体 | 主键 | 作用 |
 | --- | --- | --- | --- |
 | `users` | `User` | `id` | 账号、角色、停用标记 |
-| `auth_tokens` | `AuthToken` | `token_hash` | 一次性令牌（初始化、重发） |
+| `auth_tokens` | `AuthToken` | `token_hash` | 一次性令牌（只用于首次初始化） |
 | `sessions` | `Session` | `token_hash` | 登录会话，cookie 里只放原始令牌 |
 | `feeds` | `Feed` | `id` | 抓取目标，全局共享 |
 | `subscriptions` | `Subscription` | `id` | 用户与源的关联及呈现选项 |
@@ -53,6 +53,9 @@
 | `handle` | 唯一索引，`size:60` | 渲染层展示用 |
 | `role` | `size:16`，默认 `user`，索引 | `admin` 或 `user` |
 | `disabled` | 默认 `false`，索引 | 停用后不能登录 |
+| `last_login_at` | 可空，索引 | 最后一次密码登录成功的时间；空表示从未登录过 |
+
+`last_login_at` 存在的理由是账号列表要回答「这个登录有没有在被使用」。从 `sessions.created_at` 推也能得到，但会话行会过期被清掉，那时答案就变成了「从未登录」——和真的没登录过混在一起。写入在登录成功的路径上，与创建会话同一个请求；写入失败只记一行日志，不让正确的密码因为一次时间戳更新失败而报错。
 
 ### 3.2 feeds
 
@@ -119,6 +122,8 @@
 - `sessions.token_hash`：登录后写入，cookie `hark_session` 里放原文。
 - `auth_tokens.purpose`：区分令牌用途；`expires_at` 控制有效期。
 
+`sessions` 另有一列 `id`（雪花，唯一索引）。它是「撤销某一条登录」用的对外标识：主键是从凭据派生的哈希，把它放进 URL、前端状态或日志都不合适。这一列出现之前写入的行 `id` 为空，仍可正常鉴权、仍能被「撤销其他设备」清掉，只是没有单条撤销的入口。
+
 ## 4. 数据隔离与共享
 
 | 数据 | 隔离维度 | 依据 |
@@ -130,6 +135,16 @@
 | `settings` | 按 `user_id` 与 `tab` | 每个设置页一份 JSON |
 
 10 个用户订阅同一个源时，抓取压力与 1 个用户相同。
+
+共享的代价是共享行会比订阅先消失不了。退订与删除账号都只删自己的行，`feeds` 与 `entries` 留着，因为另一个成员可能还订着同一个源。一个源失去最后一个订阅者之后：
+
+| 层面 | 行为 |
+| --- | --- |
+| 抓取 | `DueFeeds` 用 `EXISTS (SELECT 1 FROM subscriptions ...)` 过滤，零订阅者的源不再被请求 |
+| 磁盘 | 行与历史文章仍在，由 `hark prune-feeds` 回收 |
+| 为什么不在请求里删 | SQLite 单写者，级联删几万行会让整个实例的写入排队 |
+
+用 `EXISTS` 而不是 `JOIN`：一个源被三个成员订阅时 `subscriptions` 里是三行，连接会让同一个源在 worker 池里排三次。
 
 ## 5. 迁移方式
 

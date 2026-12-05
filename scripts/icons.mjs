@@ -76,6 +76,8 @@ const GLYPHS = [
   { name: "MSLogout", stem: "logout", solid: false },
   { name: "MSRss", stem: "rss_feed", solid: false },
   { name: "MSPerson", stem: "person", solid: true },
+  { name: "MSGroup", stem: "group", solid: true },
+  { name: "MSShield", stem: "shield", solid: true },
   { name: "MSInfo", stem: "info", solid: true },
   { name: "MSKeyboard", stem: "keyboard", solid: true },
   { name: "MSImage", stem: "image", solid: true },

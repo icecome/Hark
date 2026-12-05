@@ -8,6 +8,7 @@ import {
   type EntryQuery,
   type EntryDetail,
   type Feed,
+  type MemberRole,
   type Preferences,
   type ReadingList,
   type SessionUser,
@@ -103,22 +104,39 @@ export default function App() {
 
 function Root() {
   const [user, setUser] = useState<SessionUser | null>(null)
+  const [role, setRole] = useState<MemberRole | "">("")
   const [booting, setBooting] = useState(true)
 
   useEffect(() => {
     // Two questions, one page load. A signed-out visitor on an instance that has never finished
     // enrolment cannot sign in at all, so the form is the wrong answer there: /setup is the only
     // page that can do anything, and sending them to it directly saves a failed submission.
-    Promise.all([getSession(), getSetupStatus().catch(() => ({ enrolRequired: false }))])
+    Promise.all([
+      getSession(),
+      getSetupStatus().catch(() => ({ enrolRequired: false, role: "" as MemberRole | "" })),
+    ])
       .then(([nextUser, setup]) => {
         if (!nextUser && setup.enrolRequired) {
           window.location.assign("/setup")
           return
         }
         setUser(nextUser)
+        // The role is not on the session payload: that object's `role` field is the renderer's
+        // subscription tier and is always "pro". /api/setup/status reports the account's actual
+        // role, and the request is already made on boot, so this costs nothing extra.
+        setRole(nextUser ? setup.role : "")
       })
       .catch(() => setUser(null))
       .finally(() => setBooting(false))
+  }, [])
+
+  // A fresh sign-in has not been through the boot request, so the role is asked for again rather
+  // than assumed: a member would otherwise see the member pane until the next reload.
+  const onSignedIn = useCallback((next: SessionUser) => {
+    setUser(next)
+    getSetupStatus()
+      .then((status) => setRole(status.role))
+      .catch(() => setRole(""))
   }, [])
 
   if (booting) {
@@ -134,14 +152,22 @@ function Root() {
     )
   }
 
-  if (!user) return <SignIn onSignedIn={setUser} />
+  if (!user) return <SignIn onSignedIn={onSignedIn} />
 
-  return <ReaderShell user={user} onSignedOut={() => setUser(null)} />
+  return <ReaderShell user={user} role={role} onSignedOut={() => setUser(null)} />
 }
 
 // ---------------------------------------------------------------- reader shell
 
-function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: () => void }) {
+function ReaderShell({
+  user,
+  role,
+  onSignedOut,
+}: {
+  user: SessionUser
+  role: MemberRole | ""
+  onSignedOut: () => void
+}) {
   const toast = useToast()
   const dialog = useDialog()
   const [appearance, setAppearance] = useAppearance()
@@ -1401,6 +1427,7 @@ function ReaderShell({ user, onSignedOut }: { user: SessionUser; onSignedOut: ()
         <SettingsPage
           section={normalizeSection(settingsSection)}
           user={user}
+          role={role}
           feeds={feeds}
           categories={categories}
           lists={lists}

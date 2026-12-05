@@ -81,7 +81,9 @@ import {
   MSMoveFile,
   MSOpenInBrowser,
   MSOpenInNew,
+  MSGroup,
   MSPerson,
+  MSShield,
   MSPlay,
   MSPlaylistAdd,
   MSRefresh,
@@ -164,6 +166,8 @@ export const IconMonitor = (p: IconProps) => (
 export const IconLogout = (p: IconProps) => <MSLogout size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconRss = (p: IconProps) => <MSRss size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconUser = (p: IconProps) => <MSPerson size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
+export const IconMembers = (p: IconProps) => <MSGroup size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
+export const IconShield = (p: IconProps) => <MSShield size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconInfo = (p: IconProps) => <MSInfo size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconWarning = (p: IconProps) => <MSWarning size={p.size ?? 14} className={p.className} outlined={p.outlined} />;
 export const IconKeyboard = (p: IconProps) => <MSKeyboard size={p.size ?? 16} className={p.className} outlined={p.outlined} />;

@@ -114,11 +114,16 @@ export interface ReadingList {
   feedIds: string[]
 }
 
+/** A role, as the member list reports it. */
+export type MemberRole = "admin" | "user"
+
 /** The signed-in account. */
 export interface SessionUser {
   id: string
   name: string
   email: string
+  /** The display handle, unique across the instance. */
+  handle: string
 }
 
 /** The one error shape /api/v1 returns. */
@@ -263,9 +268,18 @@ export async function getSession(): Promise<SessionUser | null> {
  * sign-in form is the wrong page: the shell routes the browser to /setup instead of showing a form
  * whose every submission fails.
  */
-export async function getSetupStatus(): Promise<{ enrolRequired: boolean }> {
-  const body = await request<Envelope<{ enrolRequired?: boolean }>>("/api/setup/status")
-  return { enrolRequired: Boolean(body.data?.enrolRequired) }
+export async function getSetupStatus(): Promise<{
+  enrolRequired: boolean
+  /** The signed-in account's role, or empty when nobody is signed in. */
+  role: MemberRole | ""
+}> {
+  const body = await request<
+    Envelope<{ enrolRequired?: boolean; role?: MemberRole }>
+  >("/api/setup/status")
+  return {
+    enrolRequired: Boolean(body.data?.enrolRequired),
+    role: body.data?.role ?? "",
+  }
 }
 
 /**
@@ -308,6 +322,7 @@ export async function signOut(): Promise<void> {
 export async function updateAccount(input: {
   email?: string
   name?: string
+  handle?: string
   currentPassword?: string
   newPassword?: string
 }): Promise<void> {
@@ -639,4 +654,105 @@ export async function importOPML(content: string): Promise<ImportOutcome> {
     body: JSON.stringify({ content }),
   })
   return body.data
+}
+
+// ---------------------------------------------------------------- members
+
+/** One row of the account list. */
+export interface Member {
+  id: string
+  email: string
+  name: string
+  handle: string
+  role: MemberRole
+  disabled: boolean
+  /** True for the signed-in account, so the row can say "you" and offer no destructive action. */
+  isSelf: boolean
+  createdAt: string
+  /** Empty when the account has never signed in. */
+  lastLoginAt: string
+  /** How many logins the account currently holds. */
+  sessionCount: number
+}
+
+/** Every account on this instance. Administrator only. */
+export async function listMembers(): Promise<Member[]> {
+  const body = await request<{ items: Member[] }>("/api/v1/members")
+  return body.items
+}
+
+/**
+ * Creates an account that can sign in immediately.
+ *
+ * The password is part of the request: this instance has no invitation flow, because a second
+ * account exists so that one login is the administrator and the others are not, not so that
+ * somebody outside the server can be handed access.
+ */
+export async function createMember(input: {
+  email: string
+  password: string
+  name?: string
+  role?: MemberRole
+}): Promise<Member> {
+  const body = await request<{ member: Member }>("/api/v1/members", {
+    method: "POST",
+    body: JSON.stringify(input),
+  })
+  return body.member
+}
+
+/** Changes a role, or turns an account on or off. */
+export async function updateMember(
+  id: string,
+  patch: { role?: MemberRole; disabled?: boolean },
+): Promise<Member> {
+  const body = await request<{ member: Member }>(`/api/v1/members/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  })
+  return body.member
+}
+
+/** Sets a new password for another account and signs its existing logins out. */
+export async function resetMemberPassword(id: string, password: string): Promise<Member> {
+  const body = await request<{ member: Member }>(`/api/v1/members/${id}/password`, {
+    method: "POST",
+    body: JSON.stringify({ password }),
+  })
+  return body.member
+}
+
+/** Deletes an account and reports how many subscriptions went with it. */
+export async function deleteMember(id: string): Promise<{ removedSubscriptions: number }> {
+  return request<{ removedSubscriptions: number }>(`/api/v1/members/${id}`, { method: "DELETE" })
+}
+
+// ---------------------------------------------------------------- sessions
+
+/** One live login of the signed-in account. */
+export interface SessionView {
+  /** Empty for a login created before the column existed; such a row cannot be revoked alone. */
+  id: string
+  /** True for the login making this request. */
+  current: boolean
+  userAgent: string
+  ip: string
+  createdAt: string
+  expiresAt: string
+}
+
+/** The signed-in account's own logins. */
+export async function listSessions(): Promise<SessionView[]> {
+  const body = await request<{ items: SessionView[] }>("/api/v1/sessions")
+  return body.items
+}
+
+/** Ends one of the caller's own logins. */
+export async function revokeSession(id: string): Promise<void> {
+  await request<{ code: number }>(`/api/v1/sessions/${id}`, { method: "DELETE" })
+}
+
+/** Ends every login of the caller except the one making this request. */
+export async function revokeOtherSessions(): Promise<{ removed: number }> {
+  return request<{ removed: number }>("/api/v1/sessions", { method: "DELETE" })
 }

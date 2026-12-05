@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -151,6 +152,7 @@ func (h *Auth) Login(c *gin.Context) {
 
 	// One good password clears the record of the guesses before it.
 	h.attempts.Reset(c.ClientIP())
+	h.recordLogin(user)
 	h.issueSession(c, user)
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": NewSessionPayload(user, h.sessionTTL)})
 }
@@ -224,7 +226,22 @@ func (h *Auth) UpdateProfile(c *gin.Context) {
 		user.Name = req.Name
 	}
 	if req.Handle != "" {
-		user.Handle = strings.ToLower(strings.TrimSpace(req.Handle))
+		handle := strings.ToLower(strings.TrimSpace(req.Handle))
+		if handle != user.Handle {
+			// The column is unique. Without this check a second account picking the same handle
+			// hits the constraint and the caller sees "Could not save the account" — a 500 for what
+			// is an ordinary conflict, with no way to tell what to change.
+			taken, err := h.store.HandleTaken(handle, user.ID)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not check the handle"})
+				return
+			}
+			if taken {
+				c.JSON(http.StatusConflict, gin.H{"code": 1005, "message": "That handle is already in use"})
+				return
+			}
+			user.Handle = handle
+		}
 	}
 
 	if err := h.store.SaveUser(user); err != nil {
@@ -242,6 +259,20 @@ func (h *Auth) UpdateProfile(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": NewSessionPayload(user, h.sessionTTL)})
+}
+
+// recordLogin stamps the account with the time of a successful password sign-in.
+//
+// Best effort: a failure here costs the member list one stale "last seen" and is not worth turning
+// a correct password into an error. Enrolment does not call it — that step establishes a credential
+// rather than using one, and the first real sign-in is what the column is for.
+func (h *Auth) recordLogin(user *models.User) {
+	now := time.Now().UTC()
+	if err := h.store.TouchLogin(user.ID); err != nil {
+		log.Printf("auth: could not record sign-in for %s: %v", user.ID, err)
+		return
+	}
+	user.LastLoginAt = &now
 }
 
 // issueSession mints a session row and sets the cookie.
@@ -338,6 +369,7 @@ func (h *Auth) SignInWithEmail(c *gin.Context) {
 	}
 
 	h.attempts.Reset(c.ClientIP())
+	h.recordLogin(user)
 	h.issueSession(c, user)
 	c.JSON(http.StatusOK, gin.H{
 		"code":  0,
