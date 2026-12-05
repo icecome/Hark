@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * 验证强调色 7 套色板的全部对比度门槛，并支持从任意色相推导一整套 token。
+ * 验证强调色 5 套色板的全部对比度门槛，并支持从任意色相推导一整套 token。
  *
  * 这个脚本之所以进 scripts/ 而不是留在 .testdata/：本文的数字曾有三个来源
  * （视觉侧脚本、体验侧脚本、合并时手抄），没有单一权威，导致同一个量出现过
  * 两个值，其中一个是破线的却被写成「达标但贴线」。表会过时，脚本不会。
  *
  * 用法：
- *   node scripts/verify-accent.mjs                 输出 7 套 × 8 项全表，末尾 FAILS 计数
+ *   node scripts/verify-accent.mjs                 输出 5 套 × 9 项全表，末尾 FAILS 计数
  *   node scripts/verify-accent.mjs --derive 207 1  从 hue=207 sat=1.0 推导一整套并验证
  *
  * 纸面口径：以 docs/design/design-system.md 2.2 的 A 套为准（目标视觉），
@@ -52,12 +52,10 @@ const DARK = ['#252525', '#2D2D2D', '#333333', '#1C1C1C', '#3E3E3E', '#363636']
 
 const PRESETS = [
   { name: '蓝', inkL: '#005A9E', inkD: '#57AEFF', fillL: '#0075DB', fillD: '#299BFF', swD: '#1492FF', cL: '#EBF5FF', cD: '#1F3951' },
-  { name: '青', inkL: '#006F85', inkD: '#00BBE0', fillL: '#008099', fillD: '#29DBFF', swD: '#009DBD', cL: '#EBFCFF', cD: '#1D464E' },
-  { name: '绿', inkL: '#15753D', inkD: '#22C365', fillL: '#188646', fillD: '#49DF87', swD: '#1DA556', cL: '#EEFCF4', cD: '#1B462D' },
-  { name: '琥珀', inkL: '#8A5C00', inkD: '#E69900', fillL: '#9E6900', fillD: '#FFB829', swD: '#C78500', cL: '#FFF8EB', cD: '#4A3B1C' },
-  { name: '红', inkL: '#A80000', inkD: '#FF8585', fillL: '#EB0000', fillD: '#FF2929', swD: '#FF5252', cL: '#FFEBEB', cD: '#511F1F' },
   { name: '紫', inkL: '#68198F', inkD: '#CE93EC', fillL: '#AB45DE', fillD: '#B152E0', swD: '#BE70E6', cL: '#F7EEFC', cD: '#411F51' },
-  { name: '灰', inkL: '#545454', inkD: '#ABABAB', fillL: '#757575', fillD: '#949494', swD: '#8F8F8F', cL: '#F5F5F5', cD: '#383838' },
+  { name: '红', inkL: '#912018', inkD: '#ec918a', fillL: '#b8281e', fillD: '#e15147', swD: '#e66e65', cL: '#FDECEA', cD: '#4E1F1A' },
+  { name: '绿', inkL: '#2c6d4d', inkD: '#67c194', fillL: '#36835c', fillD: '#67c194', swD: '#6ec499', cL: '#E9F6EE', cD: '#173B2A' },
+  { name: '橙', inkL: '#9e450a', inkD: '#f4904e', fillL: '#c2550c', fillD: '#f28136', swD: '#f3873f', cL: '#FFF1E6', cD: '#4A2C13' },
 ]
 
 /** 每行：[标签, 取值函数, 阈值] */
@@ -109,7 +107,7 @@ function table() {
 
   const centers = PRESETS
     .map((p) => ({ name: p.name, h: hueOf(p.inkL), chroma: chromaOf(p.inkL) }))
-    .filter((p) => p.chroma > 0.02)        // 灰（chroma≈0）不参与吸附
+    .filter((p) => p.chroma > 0.02)        // 五套预设均有可辨色相；低色度自定义色不在此表
     .sort((a, b) => a.h - b.h)
 
   const gaps = []
@@ -122,33 +120,16 @@ function table() {
   const arc = (d) => (d > 180 ? 360 - d : d)
   const narrow = gaps.reduce((m, g) => (arc(g.deg) < arc(m.deg) ? g : m))
 
-  // 浮点 ε 必需，实测依据（可逐条复跑）：
-  //
-  //   琥珀 #8A5C00 反解 h = 40.00000000000001（不是 40）
-  //   phase=2 的网格点 x=34：|34 − 40.00000000000001| = 6.000000000000007
-  //   判 <= 6 → false（漏吸）；加 EPS=1e-9 后 → true
-  //   影响：phase=2 下死区格点从 71 变 70
-  //
-  // 复跑：
-  //   node -e "const h=(hex)=>{const[r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);\
-  //   const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let x;if(mx===r)x=((g-b)/d+(g<b?6:0));\
-  //   else if(mx===g)x=(b-r)/d+2;else x=(r-g)/d+4;return x*60};console.log(Math.abs(34-h('#8A5C00')))"
-  //
-  // 注意一个**容易踩错的坑**：青 #006F85 的 189.9248… 也会算出
-  //   |183.924812030075 − 189.92481203007517| = 6.0000000000001705
-  // 看起来同样是「浮点抖动」，但青**不在 phase=2 的网格命中点上**，所以它不触发翻面。
-  // 真正的翻面点只有 x=34 / 琥珀。查这里的目的是找「哪个网格点会翻」，不是「哪个数会抖」——
-  // 两者不同，抓错目标会得出错误的归因。
+  // 浮点 ε 必需：hex 反解出的色相常带小数尾数（红 #912018 → 3.966942…，
+  // 橙 #9e450a → 23.918919…），落在本来就该命中的网格点上时不能因 1e-14 的抖动漏判。
   const EPS = 1e-9
   const inZone = (h) => centers.some(({ h: c }) => { let d = Math.abs(h - c); if (d > 180) d = 360 - d; return d <= TOL + EPS })
 
   // 死区占比：断言**解析值**，不断言采样值。
   //
-  // 陷阱：4° 网格起点为 0 时恰好得到 72/90 = 80.0%，与解析值巧合相等。
-  // 但换个起点（phase=2°）就变成 71/90 = 78.9%——**采样值依赖网格相位，不是不变量**。
-  // 若把 72 写成断言，第一个换起点的人就会红，而那并不是 bug。
-  // 真正的不变量是跨度：360 − 6 段 × 2×TOL = 288°（= 80.0%）。
-  const liveCenters = centers.length                       // 6（灰无相位不参与）
+  // 4° 网格的死区计数随相位变化，不是不变量；真正的不变量是跨度：
+  // 360 − 5 个中心 × 2×TOL = 300°（= 83.3%）。
+  const liveCenters = centers.length                       // 5（五套预设都有可辨色相）
   const deadSpan = 360 - liveCenters * 2 * TOL
   const deadRatio = deadSpan / 360
 
@@ -160,8 +141,8 @@ function table() {
 
   console.log()
   console.log('吸附几何（TOL=' + TOL + '°，中心取 ink 实测色相）')
-  // 显示 3 位小数：最窄间隔是 15.898°，显示成 15.9 会掩盖手写值 15.9 与反解值的 0.002 差异。
-  // 容差上限显示 floor 值（7），不用 7.95——「上限」是整数语义，写 7.95 会诱导人四舍五入成 8。
+  // 显示 3 位小数：最窄间隔是红→橙 19.952°，显示成 19.9 会掩盖与反解值的差异。
+  // 容差上限显示 floor 值（9），不用 9.97——「上限」是整数语义，避免写成 10。
   console.log(`  最窄相邻间隔  ${narrow.pair} ${arc(narrow.deg).toFixed(3)}°  → 半间隔 ${(arc(narrow.deg) / 2).toFixed(3)}°，硬上限 floor = ${Math.floor(arc(narrow.deg) / 2)}°`)
   console.log(`  死区跨度(解析) ${deadSpan}° = ${(deadRatio * 100).toFixed(1)}%   ← 断言此项`)
 
@@ -185,7 +166,7 @@ function table() {
     .sort((a, b) => PRESETS.findIndex((p) => p.name === a.name) - PRESETS.findIndex((p) => p.name === b.name))
     .map((c) => `${c.name}:${c.h.toPrecision(17)}`)
     .join(',')
-  // 灰的 chroma 不参与吸附，会被 filter 掉，所以两边都要按同一集合比对
+  // 低色度的项会被 chroma 过滤掉，所以两边都要按同一集合比对
   const expectedForCenters = PRESETS
     .filter((p) => chromaOf(p.inkL) > 0.02)
     .map((p) => `${p.name}:${hueOf(p.inkL).toPrecision(17)}`)
@@ -193,40 +174,40 @@ function table() {
   if (ACTUAL !== expectedForCenters) {
     geoFails.push(`吸附中心色相与 PRESETS 反解值不一致——可能用了手写值而非反解值\n      期望 ${expectedForCenters}\n      实际 ${ACTUAL}`)
   }
-  const cyanC = centers.find((c) => c.name === '青')
-  console.log(`  输入来源校验  色相直接比对 PRESETS 反解值（青 = ${cyanC ? cyanC.h.toPrecision(17) : '?'}）`)
+  const redC = centers.find((c) => c.name === '红')
+  console.log(`  输入来源校验  色相直接比对 PRESETS 反解值（红 = ${redC ? redC.h.toPrecision(17) : '?'}）`)
 
   // 已知值比对：这两条曾因「排序错」「没取最短弧」而误报，靠肉眼发现。
   // 把标准答案写进断言，就不需要那个人心里有答案。
-  const KNOWN_MIN_GAP = 15.898        // 青→蓝，由 ink hex 反解（手写 189.9/205.8 得 15.9）
+  const KNOWN_MIN_GAP = 19.95          // 红→橙，由 ink hex 反解（实测 19.951977°）
   if (Math.abs(arc(narrow.deg) - KNOWN_MIN_GAP) > 0.05) {
     geoFails.push(`最窄间隔 ${arc(narrow.deg).toFixed(3)}° 与已知值 ${KNOWN_MIN_GAP}° 不符（检查排序与最短弧）`)
   }
-  if (narrow.pair !== '青→蓝') {
-    geoFails.push(`最窄间隔应是「青→蓝」，实际是「${narrow.pair}」`)
+  if (narrow.pair !== '红→橙') {
+    geoFails.push(`最窄间隔应是「红→橙」，实际是「${narrow.pair}」`)
   }
 
   // 容差上限必须向下取整：上限的含义是「不得超过」。
-  // 曾把 half = 7.949 四舍五入成 8，而 2×8 = 16 > 15.898，青蓝吸附区会重叠 0.102°。
+  // 新五色的半间隔 9.976°，2×10 = 20 > 19.952，红橙吸附区会重叠 0.048°。
   const halfGap = arc(narrow.deg) / 2
   const hardCap = Math.floor(halfGap)
   if (TOL > hardCap) {
     geoFails.push(`容差 ${TOL}° 超过硬上限 ${hardCap}°（floor(${halfGap.toFixed(3)}))；2×${TOL}=${TOL * 2}° vs 间隔 ${arc(narrow.deg).toFixed(3)}°，重叠 ${(TOL * 2 - arc(narrow.deg)).toFixed(3)}°`)
   }
   if (TOL * 2 >= arc(narrow.deg)) geoFails.push(`容差 2×${TOL}=${TOL * 2}° >= 最窄间隔 ${arc(narrow.deg).toFixed(1)}°（相邻吸附区会重叠）`)
-  // 死区跨度回归基线：只在 TOL=6 时断言 288°。
+  // 死区跨度回归基线：只在 TOL=6 时断言 300°。
   //
-  // 注意：deadSpan 是**由 TOL 算出来的**（360 − 6×2×TOL），
-  // 所以「断言 deadSpan === 288」实际只是在验证 TOL 是否仍为 6 ——
-  // 它是一条有效的**回归基线**（防止有人改了 TOL 而没更新文档），
+  // 注意：deadSpan 是**由 TOL 和中心数算出来的**（360 − 5×2×TOL），
+  // 所以「断言 deadSpan === 300」实际只是在验证 TOL 与中心数——
+  // 它是一条有效的**回归基线**（防止有人改了其中之一而没更新文档），
   // 但不是对公式本身的独立验证。
-  if (TOL === 6 && Math.abs(deadSpan - 288) > 0.001) {
-    geoFails.push(`TOL=6 时死区跨度应为 288°，实际 ${deadSpan}°`)
+  if (TOL === 6 && Math.abs(deadSpan - 300) > 0.001) {
+    geoFails.push(`TOL=6 时死区跨度应为 300°，实际 ${deadSpan}°`)
   }
-  // A2c：参与吸附的中心数必须是 6（预设 7 套，灰的 s=0 无色相）
-  // 这条防的是「7 套预设」这个太顺手的数被误用成窗口数——
-  // 7*2*6=276 与正确值 288 只差 12°，看起来像舍入，人不会去查。
-  if (liveCenters !== 6) geoFails.push(`参与吸附的中心数是 ${liveCenters}，应为 6（灰无色相，不参与）`)
+  // A2c：参与吸附的中心数必须是 5（五套预设都有可辨色相）
+  // 这条防的是「旧 7 套预设」这个太顺手的数被误用成窗口数——
+  // 7*2*6=84 与正确值 60 只差 24°，看起来像舍入，人不会去查。
+  if (liveCenters !== 5) geoFails.push(`参与吸附的中心数是 ${liveCenters}，应为 5`)
   // 每套预设的吸附区内至少有一个 4° 落点（键盘可达）
   for (const c of centers) {
     let n = 0
@@ -269,9 +250,9 @@ function scan(h, s, pred, dir, steps = 1000, hi = 0.98) {
 /**
  * 以锚点明度为起点，若判据不满足则沿最近方向微调。
  *
- * 为什么不是「求极值」：预设的 6 套色都不是极值，而是「锚点 + 必要调整」——
- * 琥珀 ink `#8A5C00` 是 L33，不是「满足 4.5 的最亮 L」（那个是 `#9d5600`，余量仅 0.01）。
- * 若推导用极值，用户从色谱取到琥珀色相会得到与预设**不同**的颜色，
+ * 为什么不是「求极值」：预设的 5 套色都不是极值，而是「锚点 + 必要调整」——
+ * 红 ink `#912018` 是定稿值，不是「满足 4.5 的最亮 L」。
+ * 若推导用极值，用户从色盘取到红色相会得到与预设**不同**的颜色，
  * 而这会被当成 bug 报上来。推导必须与预设同构。
  */
 function anchor(h, s, at, predicate) {
@@ -340,12 +321,11 @@ if (argv[0] === '--derive') {
   // 但 mtime 不会告诉你改了什么。把常量打进表头 = 输出自带参数指纹。
   const selfSrc = readFileSync(fileURLToPath(import.meta.url))
   const fingerprint = createHash('sha256').update(selfSrc).digest('hex').slice(0, 12)
-  console.log(`# verify-accent.mjs  sha256:${fingerprint}  MARGIN=${MARGIN} THIN=${THIN}  7 套 × 9 项`)
+  console.log(`# verify-accent.mjs  sha256:${fingerprint}  MARGIN=${MARGIN} THIN=${THIN}  5 套 × 9 项`)
   console.log(`# --derive hue=${h} sat=${s}`)
   console.log()
 
-  // 吸附中心必须用 ink 实测色相，不是登记参数——蓝是唯一手钉 hex 的，
-  // 参数 h208 与实际 h205.8 差 2.2°，直接决定容差上限（8° 而非 9°）。
+  // 吸附中心用 ink 实测色相，不是登记参数——例如蓝的 h208 与实际反解 205.8° 并不相等。
   console.log('# 吸附中心色相（从 ink hex 反解，勿用设计参数）')
   console.log('# ' + PRESETS.map((p) => `${p.name} ${hueOf(p.inkL).toFixed(1)}`).join(' · '))
   console.log()
@@ -382,8 +362,8 @@ if (argv[0] === '--derive') {
   console.log()
   console.log('→ 本表是「算法基线」，不是预设表的复现。')
   console.log('  给定色相，按统一规则能到哪，就是这里的结果。')
-  console.log('  7 套预设是「算法基线 + 逐套人工取舍」的成品——例如 inkD 的锚点统一取 0.58，')
-  console.log('  而预设实际落在 0.44（青/绿/琥珀，色相天花板所限）到 0.76（红/紫，压暗会发闷）之间。')
+  console.log('  5 套预设是「算法基线 + 逐套人工取舍」的成品——例如 inkD 的锚点统一取 0.58，')
+  console.log('  而预设会按色相天花板与观感逐套调整（红/橙/绿按 Phase 1 定稿值显示）。')
   console.log('  所以两表在「是否合规」上一致（推导值全部达标），在「取舍」上不必一致。')
   console.log('  预设表以无参数运行本脚本为准：node scripts/verify-accent.mjs')
   console.log('  若你需要与某个预设完全一致的色值，直接用预设表（设置面板上点那个色点），不要用本表推导。')

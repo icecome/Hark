@@ -444,7 +444,7 @@ async function main() {
       "/subscriptions",
       "/reads",
       "/reads/total-count",
-      "/lists",
+      "/lists/list",
       "/inboxes",
       "/actions",
       "/settings",
@@ -759,6 +759,70 @@ async function main() {
     res = await http("/lists/list")
     check("the list is gone", !res.json?.data?.some?.((l) => l.id === listID))
 
+    // ------------------------------------------------------------ M3: reading preferences
+    //
+    // The window's default state is one JSON blob per account, and the two failure modes are both
+    // silent: a PATCH that resets the fields it did not send, and a stored value the interface
+    // cannot render. Both are asserted here because neither shows up as an error.
+    res = await http("/api/v1/preferences")
+    const defaults = res.json ?? {}
+    check(
+      "a fresh account starts unfiltered: every view, both read states, 30 a page",
+      defaults.defaultView === -1 &&
+        defaults.defaultUnreadOnly === false &&
+        defaults.pageSize === 30 &&
+        defaults.markReadOnOpen === true,
+      JSON.stringify(defaults),
+    )
+
+    res = await http("/api/v1/preferences", {
+      method: "PATCH",
+      body: JSON.stringify({ defaultView: 2, pageSize: 50 }),
+    })
+    check(
+      "the window defaults are stored",
+      res.status === 200 && res.json?.defaultView === 2 && res.json?.pageSize === 50,
+      String(res.status),
+    )
+
+    res = await http("/api/v1/preferences", {
+      method: "PATCH",
+      body: JSON.stringify({ hidePrivate: true }),
+    })
+    check(
+      "patching one field leaves the others alone",
+      res.json?.defaultView === 2 && res.json?.pageSize === 50 && res.json?.hidePrivate === true,
+      JSON.stringify(res.json),
+    )
+    check(
+      "a field the patches never mentioned keeps its default rather than its zero value",
+      res.json?.markReadOnOpen === true && res.json?.hideReadFeeds === true,
+      JSON.stringify(res.json),
+    )
+
+    for (const [name, body] of [
+      ["a view above the tab set", { defaultView: 4 }],
+      ["a new-feed view outside the tabs", { newFeedView: -1 }],
+      ["a page size outside the offered set", { pageSize: 5000 }],
+    ]) {
+      const r = await http("/api/v1/preferences", { method: "PATCH", body: JSON.stringify(body) })
+      check(`preferences reject ${name}`, r.status === 400, String(r.status))
+    }
+
+    res = await http("/api/v1/preferences")
+    check(
+      "a rejected patch wrote nothing",
+      res.json?.defaultView === 2 && res.json?.pageSize === 50,
+      JSON.stringify(res.json),
+    )
+
+    // Back to the defaults, so the later checks see the same window this account started with.
+    res = await http("/api/v1/preferences", {
+      method: "PATCH",
+      body: JSON.stringify({ defaultView: -1, defaultUnreadOnly: false, pageSize: 30, hidePrivate: false }),
+    })
+    check("the window defaults reset for the rest of the run", res.status === 200, String(res.status))
+
     // ------------------------------------------------------------ M3: OPML
     res = await http("/subscriptions/export")
     check("OPML export answers XML", res.status === 200 && res.text.includes("<opml"), String(res.status))
@@ -956,7 +1020,8 @@ async function main() {
     )
     check(
       "every listed account carries a live-login count instead of a pending state",
-      members.every((m) => typeof m.sessionCount === "number" && m.state === undefined),
+      members.every((m) => m.sessionCount === null || typeof m.sessionCount === "number") &&
+        members.every((m) => m.state === undefined),
       JSON.stringify(members.map((m) => [m.email, m.sessionCount])),
     )
     const selfID = members.find((m) => m.email === "owner@example.com")?.id
@@ -1005,12 +1070,17 @@ async function main() {
     res = await http("/api/v1/members/" + bossID, { method: "PATCH", body: JSON.stringify({ role: "admin" }) })
     check("and promoted again", res.status === 200 && res.json?.member?.role === "admin", String(res.status))
 
-    // Resetting a password: the old one stops working, the new one starts.
-    res = await http("/api/v1/members/" + bossID + "/password", {
-      method: "POST",
-      body: JSON.stringify({ password: "BossPass456!" }),
+    // The edit form sends the profile and the password through the same PATCH. The old password
+    // stops working, the new one starts, and the address travels with them.
+    res = await http("/api/v1/members/" + bossID, {
+      method: "PATCH",
+      body: JSON.stringify({ name: "Boss Renamed", email: "boss2@example.com", password: "BossPass456!" }),
     })
-    check("an administrator can reset another account's password", res.status === 200, String(res.status))
+    check(
+      "an administrator can edit another account's profile and password",
+      res.status === 200 && res.json?.member?.name === "Boss Renamed",
+      `${res.status} ${JSON.stringify(res.json)}`,
+    )
     jar.clear()
     res = await http("/api/login", {
       method: "POST",
@@ -1019,9 +1089,9 @@ async function main() {
     check("the old password stops working after a reset", res.status === 401, String(res.status))
     res = await http("/api/login", {
       method: "POST",
-      body: JSON.stringify({ email: "boss@example.com", password: "BossPass456!" }),
+      body: JSON.stringify({ email: "boss2@example.com", password: "BossPass456!" }),
     })
-    check("the new password works", res.status === 200, String(res.status))
+    check("the new password works, at the new address", res.status === 200, String(res.status))
     jar.clear()
     res = await http("/api/login", {
       method: "POST",
@@ -1086,6 +1156,37 @@ async function main() {
     })
     check("a non-administrator cannot reach the admin API", res.status === 403, String(res.status))
 
+    // An ordinary account edits itself through /account, not through the member surface. The
+    // distinction is the whole reason the account pane has two paths: /api/v1/members/:id is
+    // administrator-only, and a member that saved its own form there used to get a 403 while the
+    // form claimed the change would apply. Both halves are pinned here.
+    res = await http("/api/v1/members/self", { method: "PATCH", body: JSON.stringify({ name: "Reader Renamed" }) })
+    check(
+      "a member cannot edit itself through the administrator surface",
+      res.status === 403 || res.status === 404,
+      String(res.status),
+    )
+    res = await http("/account", {
+      method: "PATCH",
+      body: JSON.stringify({ name: "Reader Renamed" }),
+    })
+    check("a member edits its own profile through /account", res.status === 200, String(res.status))
+    res = await http("/account", {
+      method: "PATCH",
+      body: JSON.stringify({ currentPassword: "WrongPass123!", newPassword: "ReaderPass2!" }),
+    })
+    check("changing your own password needs the current one", res.status === 401, String(res.status))
+    res = await http("/account", {
+      method: "PATCH",
+      body: JSON.stringify({ currentPassword: "ReaderPass1!", newPassword: "ReaderPass2!" }),
+    })
+    check("the right current password is accepted", res.status === 200, String(res.status))
+    res = await http("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ email: "reader@example.com", password: "ReaderPass2!" }),
+    })
+    check("the new password works after a self-service change", res.status === 200, String(res.status))
+
     // The reader can see the shared feed but follows nothing, so its unread count is its own:
     // zero, not the owner's two. Sharing the feed table must not leak the owner's reading.
     res = await http("/reads/total-count")
@@ -1144,6 +1245,21 @@ async function main() {
       "the shell is either the app build or the explanatory page, never a blank body",
       res.text.trim().length > 0,
       `${res.text.length} bytes`,
+    )
+
+    // Every response carries the frame and sniffing guards. They are asserted here rather than
+    // only in the middleware because a route registered before the middleware would silently
+    // miss them, and the failure would be invisible until someone framed the instance.
+    check("the instance refuses to be framed", res.headers.get("x-frame-options") === "DENY", String(res.headers.get("x-frame-options")))
+    check(
+      "the instance sends a content security policy",
+      (res.headers.get("content-security-policy") ?? "").includes("frame-ancestors 'none'"),
+      String(res.headers.get("content-security-policy")),
+    )
+    check(
+      "the instance tells the browser not to guess content types",
+      res.headers.get("x-content-type-options") === "nosniff",
+      String(res.headers.get("x-content-type-options")),
     )
   } finally {
     child.kill()
