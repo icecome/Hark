@@ -196,7 +196,7 @@ func (h *APIServer) Feeds(c *gin.Context) {
 			Title:            feed.Title,
 			URL:              feed.URL,
 			SiteURL:          feed.SiteURL,
-			Image:            feed.Image,
+			Image:            proxyImageURL(feed.Image),
 			Unread:           int(unread),
 			Category:         sub.Category,
 			View:             sub.View,

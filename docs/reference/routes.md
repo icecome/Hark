@@ -151,6 +151,7 @@
 | GET | `/api/v1/categories` | `org.Categories` | 复用兼容接口实现 |
 | GET | `/api/v1/subscriptions/export` | `org.ExportOPML` | 复用兼容接口实现 |
 | GET | `/api/v1/settings` | `data.Settings` | 复用兼容接口实现 |
+| GET | `/api/v1/icon?u=<encoded>` | `IconProxy.Serve` | 图片代理，只服务防盗链 CDN 的地址；见 [feed-icons.md](../architecture/feed-icons.md#28-防盗链图床) |
 
 ## 7. 管理员
 

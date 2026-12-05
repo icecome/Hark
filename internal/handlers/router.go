@@ -10,6 +10,7 @@ import (
 
 	"github.com/hark/hark/internal/config"
 	"github.com/hark/hark/internal/fetch"
+	"github.com/hark/hark/internal/icon"
 	"github.com/hark/hark/internal/middleware"
 	"github.com/hark/hark/internal/store"
 )
@@ -25,7 +26,10 @@ const (
 //
 // The layout is: API routes under the paths the client expects, the onboarding and admin pages in plain HTML,
 // and everything else falling through to the React shell.
-func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, admin *Admin, data *Data, status *Status, sub *Subscription, org *Organise, article *Article, scheduler *fetch.Scheduler) *gin.Engine {
+//
+// icons may be nil, which turns icon probing and the icon proxy off — the same state
+// HARK_ICON_FETCH_ENABLED=false produces.
+func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, admin *Admin, data *Data, status *Status, sub *Subscription, org *Organise, article *Article, scheduler *fetch.Scheduler, icons *icon.Resolver) *gin.Engine {
 	if !cfg.Debug {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -162,6 +166,14 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 	v1.Use(middleware.RequireUser(), middleware.SetupGate())
 	{
 		api := NewAPIServer(st.DB(), scheduler)
+
+		// Hotlink-protected CDNs (Weibo, Douban, Bilibili) answer 403 to the reader's own origin,
+		// so those icons are served through this instance instead of from the browser. The route
+		// sits behind the same gate as the rest of v1: an <img> on a page of this app is a
+		// same-origin request and carries the session cookie, and requiring one keeps the endpoint
+		// from becoming an anonymous image proxy.
+		v1Icon := NewIconProxy(icons)
+		v1.GET("/icon", v1Icon.Serve)
 
 		v1.GET("/feeds", api.Feeds)
 		v1.GET("/entries", api.Entries)

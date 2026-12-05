@@ -105,10 +105,13 @@ func run() error {
 	fetcher := fetch.NewGuardedFetcher(cfg.FetchTimeout, cfg.RSSHubInstance, guard)
 	fetchService := fetch.NewService(db, fetcher, cfg.FetchInterval)
 	// Icon probing is optional: it costs one request per feed that has no declared icon, so it can
-	// be switched off where outbound requests are restricted.
+	// be switched off where outbound requests are restricted. The resolver is kept in a variable
+	// because the icon proxy serves the same hotlink-protected hosts it probes.
+	var iconResolver *icon.Resolver
 	if cfg.IconFetchEnabled {
+		iconResolver = icon.NewGuardedResolver(cfg.FetchTimeout, guard)
 		fetchService.SetIcons(fetch.IconOptions{
-			Resolver: icon.NewGuardedResolver(cfg.FetchTimeout, guard),
+			Resolver: iconResolver,
 			RSSHub:   cfg.RSSHubInstance,
 			Retry:    time.Duration(cfg.IconRetryDays) * 24 * time.Hour,
 		})
@@ -129,7 +132,7 @@ func run() error {
 	extractor := readability.NewGuardedExtractor(cfg.FetchTimeout, guard)
 	article := handlers.NewArticle(st, extractor)
 
-	router := handlers.Router(cfg, st, auther, setup, admin, data, status, sub, org, article, scheduler)
+	router := handlers.Router(cfg, st, auther, setup, admin, data, status, sub, org, article, scheduler, iconResolver)
 
 	srv := &http.Server{
 		Addr:    cfg.Addr,

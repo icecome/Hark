@@ -232,7 +232,7 @@ func NewFeedDTO(f *models.Feed) FeedDTO {
 		ID:           f.ID,
 		Title:        f.Title,
 		Description:  f.Description,
-		Image:        f.Image,
+		Image:        proxyImageURL(f.Image),
 		Type:         "feed",
 		URL:          f.URL,
 		SiteURL:      siteURLOf(f),

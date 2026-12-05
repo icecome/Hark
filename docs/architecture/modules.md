@@ -44,7 +44,7 @@ main()
 | `internal/feed/` | RSS / Atom / JSON Feed 解析 | 标准库 `encoding/xml`、`encoding/json` | 数据库访问 |
 | `internal/feedtext/` | HTML 转纯文本，供列表摘要使用 | 标准库 | 网络访问 |
 | `internal/readability/` | 全文提取 | go-readability | 数据库访问 |
-| `internal/icon/` | 从站点 HTML 解析图标地址 | `golang.org/x/net/html` | 数据库访问、调度 |
+| `internal/icon/` | 从站点 HTML 解析图标地址；为防盗链图床取图 | `golang.org/x/net/html` | 数据库访问、调度 |
 | `internal/snowflake/` | 时间有序 ID 生成 | 标准库 | 业务判断 |
 | `internal/netguard/` | 出站目标地址校验：拒绝回环、私网与链路本地地址 | 解析与拨号校验 | 业务判断 |
 | `internal/ratelimit/` | 登录失败计数的固定窗口限速 | 计数与窗口 | 业务分支 |
@@ -58,6 +58,7 @@ cmd/hark
    │      │                        │
    │      ├─► fetch ──► feed       │
    │      │       └──► icon        │
+   │      ├─► icon (图片代理)      │
    │      ├─► readability          │
    │      └─► snowflake            │
    └───────────────────────────────┘
