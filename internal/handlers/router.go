@@ -44,6 +44,22 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 		_ = r.SetTrustedProxies(nil)
 	}
 
+	// Security headers.
+	//
+	// The policy is deliberately narrow in scope: it forbids framing and plugin content, and it
+	// says nothing about where scripts and styles may come from. A full resource policy would have
+	// to allow the inline `<script>` blocks in the admin pages and the inline style attributes the
+	// interface writes at runtime, and a policy that is 90% 'unsafe-inline' buys little beyond the
+	// two directives below — while a mistake in it white-screens the app, which is the failure mode
+	// this project has already paid for once.
+	r.Use(func(c *gin.Context) {
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("X-Frame-Options", "DENY")
+		c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
+		c.Header("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
+		c.Next()
+	})
+
 	// API answers are never cacheable.
 	//
 	// The renderer registers a service worker that precaches the app shell, and its route matcher
@@ -132,6 +148,9 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 		api.POST("/reads", data.MarkRead)
 		api.GET("/collections", data.Collections)
 		api.POST("/collections", data.ToggleCollection)
+		// Both names answer the same handler on purpose: the renderer calls /lists/list, and the
+		// bare /lists is the path it used before. The external build is not in this repository, so
+		// the old name stays until a release note says it is gone.
 		api.GET("/lists", data.Lists)
 		api.GET("/lists/list", data.Lists)
 		api.POST("/lists", org.CreateList)
@@ -198,9 +217,12 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 		v1.PATCH("/preferences", api.UpdatePreferences)
 
 		// Reused as-is: their answers are already frontend-neutral.
+		//
+		// /api/v1/settings is deliberately absent: the Folo-shaped settings payload is all empty
+		// tabs, no client calls it, and a route that answers nothing is a route that keeps an
+		// interface alive for nobody. The renderer reaches /settings, which the shell route owns.
 		v1.GET("/categories", org.Categories)
 		v1.GET("/subscriptions/export", org.ExportOPML)
-		v1.GET("/settings", data.Settings)
 
 		// Account management. The group sits behind RequireUser like the rest of v1 and every
 		// handler repeats the administrator check, because a role lives on the account row while a
@@ -211,7 +233,6 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 		v1.POST("/members", members.Create)
 		v1.PATCH("/members/:id", members.Update)
 		v1.DELETE("/members/:id", members.Delete)
-		v1.POST("/members/:id/password", members.ResetPassword)
 
 		// Self-service logins. One account only: there is no administrator view of other people's
 		// sessions, which is the same boundary that keeps an administrator out of their reading.
@@ -330,46 +351,23 @@ func mountShell(r *gin.Engine, cfg *config.Config) {
 	// to reason about than a list of subdirectories (the renderer emits /assets, /vendor and
 	// /locales today, and hard-coding that list is what produced a blank page once already).
 
+	fileDir := ""
+	if hasWeb {
+		fileDir = cfg.WebDir
+	}
 	r.NoRoute(func(c *gin.Context) {
-		path := c.Request.URL.Path
-
-		// An API call that reached the fallback is a route this server does not implement. Answering
-		// it with the HTML shell and a 200 is worse than useless: the client parses HTML as JSON,
-		// gets nothing, and — because the status was 200 — never reports an error. The screen then
-		// shows empty data that looks real.
-		//
-		// The check has to cover the client's root-level API paths too (/entries/..., /subscriptions,
-		// /collections/...), not only the two prefixes this server happens to mount.
-		if isAPICall(c) {
-			c.JSON(http.StatusNotFound, gin.H{
-				"code":    1404,
-				"message": "This instance does not implement that endpoint",
-			})
-			return
-		}
-
-		// A file the build produced is served from disk; a page route gets the shell below.
-		if hasWeb && serveBuildFile(c, cfg.WebDir, path) {
-			return
-		}
-
-		// A request for a static asset that missed is a 404; only page routes get the shell.
-		if ext := filepath.Ext(path); ext != "" && ext != ".html" {
-			c.Status(http.StatusNotFound)
-			return
-		}
-
-		if !hasWeb {
+		serveFallback(c, fileDir, func(c *gin.Context) {
+			if !hasWeb {
+				c.Header("Content-Type", "text/html; charset=utf-8")
+				c.String(http.StatusServiceUnavailable, missingWebPage)
+				return
+			}
+			// The theme styles are injected here rather than edited into the build, so upgrading
+			// the Folo build never loses the customisation.
 			c.Header("Content-Type", "text/html; charset=utf-8")
-			c.String(http.StatusServiceUnavailable, missingWebPage)
-			return
-		}
-
-		// The theme styles are injected here rather than edited into the build, so upgrading the
-		// Folo build never loses the customisation.
-		c.Header("Content-Type", "text/html; charset=utf-8")
-		c.Status(http.StatusOK)
-		_, _ = c.Writer.Write(renderShell(indexPath, cfg.ThemeDir != ""))
+			c.Status(http.StatusOK)
+			_, _ = c.Writer.Write(renderShell(indexPath, cfg.ThemeDir != ""))
+		})
 	})
 }
 
@@ -480,6 +478,43 @@ func serveBuildFile(c *gin.Context, webDir, urlPath string) bool {
 	return true
 }
 
+// serveFallback answers a request no route matched.
+//
+// Two rules, both learned from real failures:
+//
+//   - An API call that reaches the fallback is a route this server does not implement. Answering it
+//     with the HTML shell and a 200 is worse than useless: the client parses HTML as JSON, gets
+//     nothing, and — because the status was 200 — never reports an error. The screen then shows
+//     empty data that looks real.
+//   - A path with a file extension is a build artifact that is missing, so it is a 404. Only page
+//     routes get the shell.
+//
+// `dir` is the directory the build produced; empty means there is nothing to serve from disk. The
+// shell itself is the caller's: the self-built frontend is written as-is, while the Folo build gets
+// the theme injected.
+func serveFallback(c *gin.Context, dir string, writeShell func(*gin.Context)) {
+	path := c.Request.URL.Path
+
+	if isAPICall(c) {
+		c.JSON(http.StatusNotFound, gin.H{
+			"code":    1404,
+			"message": "This instance does not implement that endpoint",
+		})
+		return
+	}
+
+	if dir != "" && serveBuildFile(c, dir, path) {
+		return
+	}
+
+	if ext := filepath.Ext(path); ext != "" && ext != ".html" {
+		c.Status(http.StatusNotFound)
+		return
+	}
+
+	writeShell(c)
+}
+
 // mountApp serves the self-built frontend.
 //
 // It has no theme layer to inject: the app compiles its own design tokens and styles into the
@@ -489,31 +524,13 @@ func mountApp(r *gin.Engine, appDir string) {
 	indexPath := filepath.Join(appDir, "index.html")
 
 	r.NoRoute(func(c *gin.Context) {
-		path := c.Request.URL.Path
-
-		if isAPICall(c) {
-			c.JSON(http.StatusNotFound, gin.H{
-				"code":    1404,
-				"message": "This instance does not implement that endpoint",
-			})
-			return
-		}
-
-		if serveBuildFile(c, appDir, path) {
-			return
-		}
-
-		// A path with an extension is a file the build should have produced.
-		if ext := filepath.Ext(path); ext != "" && ext != ".html" {
-			c.Status(http.StatusNotFound)
-			return
-		}
-
-		c.Header("Content-Type", "text/html; charset=utf-8")
-		c.Status(http.StatusOK)
-		if raw, err := os.ReadFile(indexPath); err == nil {
-			_, _ = c.Writer.Write(raw)
-		}
+		serveFallback(c, appDir, func(c *gin.Context) {
+			c.Header("Content-Type", "text/html; charset=utf-8")
+			c.Status(http.StatusOK)
+			if raw, err := os.ReadFile(indexPath); err == nil {
+				_, _ = c.Writer.Write(raw)
+			}
+		})
 	})
 }
 

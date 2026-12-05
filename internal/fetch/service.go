@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -354,9 +355,9 @@ func (s *Service) SubscribeWithOptions(ctx context.Context, rawURL string, opts 
 	}
 
 	row := &models.Feed{
-		ID:            newID(),
-		URL:           storeURL,
-		Title:         result.Feed.Title,
+		ID:    newID(),
+		URL:   storeURL,
+		Title: result.Feed.Title,
 		// The site URL is not decoration: the client derives the sidebar grouping label from it
 		// (getDefaultCategory parses its host). A feed that omits <link> leaves it empty, and the
 		// subscription then renders nowhere at all. Falling back to the feed's own host keeps the
@@ -608,13 +609,13 @@ func (s *Service) storeEntriesTx(tx *gorm.DB, feedID string, items []feed.Item, 
 		}
 
 		rows = append(rows, models.Entry{
-			ID:          nextEntryID(),
-			FeedID:      feedID,
-			GUID:        key,
-			URL:         item.URL,
-			Title:       item.Title,
-			Content:     item.Content,
-			SourceHost:  sourceHost,
+			ID:         nextEntryID(),
+			FeedID:     feedID,
+			GUID:       key,
+			URL:        item.URL,
+			Title:      item.Title,
+			Content:    item.Content,
+			SourceHost: sourceHost,
 			// The list view renders `description` as Markdown, so HTML here would appear as literal
 			// tags. Reduce it to text on the way in; `content` keeps its markup, which the reading
 			// pane renders as HTML.
@@ -1228,9 +1229,17 @@ func defaultJSON(raw string) string {
 	return raw
 }
 
+// truncate cuts a message to at most n bytes without splitting a character, and marks the cut.
+//
+// The ellipsis is the difference from the store version: this one ends up in a user-facing error
+// string, where a silent cut reads as a truncated but complete sentence.
 func truncate(s string, n int) string {
 	if len(s) <= n {
 		return s
 	}
-	return s[:n] + "…"
+	cut := n
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + "…"
 }

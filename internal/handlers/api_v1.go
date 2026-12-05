@@ -14,18 +14,19 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"golang.org/x/net/html"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"github.com/hark/hark/internal/fetch"
 	"github.com/hark/hark/internal/middleware"
 	"github.com/hark/hark/internal/models"
+	"github.com/hark/hark/internal/store"
 )
 
 // ------------------------------------------------------------------ shapes
@@ -74,7 +75,7 @@ type APIEntry struct {
 	SourceImage string `json:"sourceImage"`
 	// SourceHost is the site the article comes from, for the tooltip and for the fallback mark
 	// when its icon has not been resolved yet.
-	SourceHost string `json:"sourceHost"`
+	SourceHost  string `json:"sourceHost"`
 	Title       string `json:"title"`
 	URL         string `json:"url"`
 	Summary     string `json:"summary"`
@@ -131,6 +132,10 @@ func fail(c *gin.Context, status int, code, message string) {
 // APIServer serves /api/v1.
 type APIServer struct {
 	db *gorm.DB
+	// store is the same handle wrapped for the write paths that belong to the persistence layer.
+	// Reads that need a query builder still go through db; the read-mark writer does not, because
+	// the compatible surface writes the same rows and one copy of that SQL is enough.
+	store *store.Store
 	// sched is nil in tests that build the server without a fetch pipeline; Refresh then reports
 	// zero queued rather than panicking.
 	sched *fetch.Scheduler
@@ -142,7 +147,7 @@ type APIServer struct {
 
 // NewAPIServer wires the stable API.
 func NewAPIServer(db *gorm.DB, sched *fetch.Scheduler) *APIServer {
-	return &APIServer{db: db, sched: sched}
+	return &APIServer{db: db, store: store.New(db), sched: sched}
 }
 
 // WithService attaches the fetch service, which is where the per-host icon cache lives.
@@ -193,6 +198,33 @@ func (h *APIServer) RefreshMine(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"queued": queued, "total": len(feeds)})
 }
 
+// unreadCounts reports the viewer's unread total per feed.
+//
+// One grouped query for the whole sidebar. The predicate is the same one scopeQuery uses; it lives
+// here as a literal because the join shape differs (this one aggregates instead of filtering).
+func (h *APIServer) unreadCounts(userID string) (map[string]int, error) {
+	var rows []struct {
+		FeedID string `gorm:"column:feed_id"`
+		Count  int    `gorm:"column:count"`
+	}
+	err := h.db.Raw(`
+		SELECT s.feed_id AS feed_id, COUNT(e.id) AS count
+		FROM subscriptions s
+		JOIN entries e ON e.feed_id = s.feed_id
+		WHERE s.user_id = ?
+		  AND `+store.UnreadOfSubscription+`
+		GROUP BY s.feed_id
+	`, userID).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int, len(rows))
+	for _, r := range rows {
+		out[r.FeedID] = r.Count
+	}
+	return out, nil
+}
+
 // ------------------------------------------------------------------ feeds
 
 // Feeds answers GET /api/v1/feeds with every subscription of the viewer.
@@ -209,20 +241,46 @@ func (h *APIServer) Feeds(c *gin.Context) {
 		return
 	}
 
+	if len(subs) == 0 {
+		c.JSON(http.StatusOK, gin.H{"items": []APIFeed{}})
+		return
+	}
+
+	// Two more queries for the whole list, not two per row: the feed rows and the unread counts are
+	// both fetched in batches keyed by the subscription list. The per-row form this replaced was
+	// 2N+1 round trips on a connection pool of one, so the sidebar's first paint grew linearly with
+	// the number of subscriptions.
+	feedIDs := make([]string, 0, len(subs))
+	for i := range subs {
+		feedIDs = append(feedIDs, subs[i].FeedID)
+	}
+
+	var feedRows []models.Feed
+	if err := h.db.Where("id IN ?", feedIDs).Find(&feedRows).Error; err != nil {
+		fail(c, http.StatusInternalServerError, "db_error", "Could not load the feeds")
+		return
+	}
+	feeds := make(map[string]models.Feed, len(feedRows))
+	for _, f := range feedRows {
+		feeds[f.ID] = f
+	}
+
+	unreadByFeed, err := h.unreadCounts(user.ID)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "db_error", "Could not count unread entries")
+		return
+	}
+
 	var out []APIFeed
 	for i := range subs {
 		sub := &subs[i]
 
-		var feed models.Feed
-		if err := h.db.First(&feed, "id = ?", sub.FeedID).Error; err != nil {
+		feed, ok := feeds[sub.FeedID]
+		if !ok {
+			// The subscription outlived its feed row. Skipping keeps the sidebar honest: a row with
+			// no title, no address and no count is not a subscription the reader can act on.
 			continue
 		}
-
-		var unread int64
-		h.db.Table("entries").
-			Where("feed_id = ?", feed.ID).
-			Where("NOT EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", user.ID).
-			Count(&unread)
 
 		item := APIFeed{
 			ID:               feed.ID,
@@ -230,7 +288,7 @@ func (h *APIServer) Feeds(c *gin.Context) {
 			URL:              feed.URL,
 			SiteURL:          feed.SiteURL,
 			Image:            proxyImageURL(feed.Image),
-			Unread:           int(unread),
+			Unread:           unreadByFeed[feed.ID],
 			Category:         sub.Category,
 			View:             sub.View,
 			IsPrivate:        sub.IsPrivate,
@@ -318,7 +376,11 @@ func (h *APIServer) Entries(c *gin.Context) {
 	}
 
 	withContent := c.Query("withContent") == "true"
-	items := h.assemble(user.ID, rows, withContent)
+	items, err := h.assemble(user.ID, rows, withContent)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "db_error", "Could not load the article state")
+		return
+	}
 
 	page := APIPage{Items: items}
 	if hasMore && len(rows) > 0 {
@@ -375,9 +437,9 @@ func (h *APIServer) scopeQuery(c *gin.Context, userID string) *gorm.DB {
 
 	switch c.Query("unread") {
 	case "true":
-		q = q.Where("NOT EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", userID)
+		q = q.Where(store.UnreadEntries, userID)
 	case "false":
-		q = q.Where("EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", userID)
+		q = q.Where(store.ReadEntries, userID)
 	}
 
 	if c.Query("starred") == "true" {
@@ -396,7 +458,7 @@ func (h *APIServer) Unread(c *gin.Context) {
 
 	var n int64
 	q := h.scopeQuery(c, user.ID).
-		Where("NOT EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", user.ID)
+		Where(store.UnreadEntries, user.ID)
 	if err := q.Count(&n).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "db_error", "Could not count unread entries")
 		return
@@ -425,9 +487,9 @@ func (h *APIServer) MarkScope(c *gin.Context) {
 	q := h.scopeQuery(c, user.ID)
 	if read {
 		// Only the unread rows need a mark; re-marking a read one is a no-op that costs a scan.
-		q = q.Where("NOT EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", user.ID)
+		q = q.Where(store.UnreadEntries, user.ID)
 	} else {
-		q = q.Where("EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", user.ID)
+		q = q.Where(store.ReadEntries, user.ID)
 	}
 	if err := q.Pluck("entries.id", &ids).Error; err != nil {
 		fail(c, http.StatusInternalServerError, "db_error", "Could not load entries")
@@ -447,34 +509,7 @@ func (h *APIServer) MarkScope(c *gin.Context) {
 // Writes go in chunks: SQLite caps the number of bound parameters in one statement, and a scope
 // with several thousand articles would otherwise fail with "too many SQL variables".
 func (h *APIServer) applyReadScope(userID string, ids []string, read bool) (int, error) {
-	const chunk = 400
-	total := 0
-	for start := 0; start < len(ids); start += chunk {
-		end := start + chunk
-		if end > len(ids) {
-			end = len(ids)
-		}
-		part := ids[start:end]
-		err := h.db.Transaction(func(tx *gorm.DB) error {
-			if !read {
-				res := tx.Where("user_id = ? AND entry_id IN ?", userID, part).Delete(&models.EntryRead{})
-				total += int(res.RowsAffected)
-				return res.Error
-			}
-			now := time.Now().UTC()
-			rows := make([]models.EntryRead, 0, len(part))
-			for _, id := range part {
-				rows = append(rows, models.EntryRead{UserID: userID, EntryID: id, ReadAt: now})
-			}
-			res := tx.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(rows, chunk)
-			total += len(rows)
-			return res.Error
-		})
-		if err != nil {
-			return total, err
-		}
-	}
-	return total, nil
+	return h.store.SetReadMarks(userID, ids, read)
 }
 
 // parseEntryCursor splits a `before` value into its timestamp and id parts.
@@ -507,9 +542,13 @@ func formatEntryCursor(published time.Time, id string) string {
 //
 // Three queries total, regardless of how many entries: feeds, read marks and stars are fetched in
 // batches rather than per row.
-func (h *APIServer) assemble(userID string, rows []models.Entry, withContent bool) []APIEntry {
+//
+// The error is returned rather than swallowed. Treating a failed read-mark query as "nothing is
+// read" answers 200 with every article unread, which the reader sees as their own marks being lost
+// — the kind of defect that gets blamed on a cache and never reported.
+func (h *APIServer) assemble(userID string, rows []models.Entry, withContent bool) ([]APIEntry, error) {
 	if len(rows) == 0 {
-		return []APIEntry{}
+		return []APIEntry{}, nil
 	}
 
 	feedIDs := make([]string, 0, len(rows))
@@ -521,26 +560,29 @@ func (h *APIServer) assemble(userID string, rows []models.Entry, withContent boo
 
 	feeds := map[string]models.Feed{}
 	var feedRows []models.Feed
-	if err := h.db.Where("id IN ?", feedIDs).Find(&feedRows).Error; err == nil {
-		for _, f := range feedRows {
-			feeds[f.ID] = f
-		}
+	if err := h.db.Where("id IN ?", feedIDs).Find(&feedRows).Error; err != nil {
+		return nil, err
+	}
+	for _, f := range feedRows {
+		feeds[f.ID] = f
 	}
 
 	read := map[string]bool{}
 	var reads []models.EntryRead
-	if err := h.db.Where("user_id = ? AND entry_id IN ?", userID, entryIDs).Find(&reads).Error; err == nil {
-		for _, r := range reads {
-			read[r.EntryID] = true
-		}
+	if err := h.db.Where("user_id = ? AND entry_id IN ?", userID, entryIDs).Find(&reads).Error; err != nil {
+		return nil, err
+	}
+	for _, r := range reads {
+		read[r.EntryID] = true
 	}
 
 	starred := map[string]bool{}
 	var stars []models.Collection
-	if err := h.db.Where("user_id = ? AND entry_id IN ?", userID, entryIDs).Find(&stars).Error; err == nil {
-		for _, s := range stars {
-			starred[s.EntryID] = true
-		}
+	if err := h.db.Where("user_id = ? AND entry_id IN ?", userID, entryIDs).Find(&stars).Error; err != nil {
+		return nil, err
+	}
+	for _, s := range stars {
+		starred[s.EntryID] = true
 	}
 
 	// One query for every publishing host on this page, so an aggregator list costs the same as
@@ -584,7 +626,7 @@ func (h *APIServer) assemble(userID string, rows []models.Entry, withContent boo
 		}
 		out = append(out, item)
 	}
-	return out
+	return out, nil
 }
 
 // mediaItem mirrors the JSON the fetcher stores in Entry.Media.
@@ -593,13 +635,16 @@ type mediaItem struct {
 	Type string `json:"type"`
 }
 
-var imgTagPattern = regexp.MustCompile(`(?i)<img[^>]+src=["']([^"']+)["']`)
-
 // leadImage picks one picture for a list row.
 //
 // Enclosures come first because a podcast or a photo feed states its lead image explicitly. Only
-// then does the summary get scanned, and only for the first <img>: a row shows one thumbnail, and
-// parsing every tag in every summary of a thirty-row page would cost more than the feature is worth.
+// then does the summary get scanned, and only as far as the first <img>: a row shows one thumbnail,
+// and tokenising every summary to the end would cost more than the feature is worth.
+//
+// The scan is a tokenizer rather than a regular expression. `<img[^>]+src=...` matches the "src"
+// inside "data-src" first, so a lazy-loaded image (the common case in modern feeds) resolved to the
+// placeholder instead of the picture, and an attribute value containing ">" made the pattern miss
+// the tag entirely. golang.org/x/net/html is already a dependency for feedtext and icon parsing.
 func leadImage(media, description, content string) string {
 	var items []mediaItem
 	if media != "" && json.Unmarshal([]byte(media), &items) == nil {
@@ -614,11 +659,49 @@ func leadImage(media, description, content string) string {
 	}
 
 	for _, source := range []string{description, content} {
-		if match := imgTagPattern.FindStringSubmatch(source); len(match) == 2 {
-			return match[1]
+		if src := firstImageSrc(source); src != "" {
+			return src
 		}
 	}
 	return ""
+}
+
+// firstImageSrc returns the src of the first <img> in a fragment, or "".
+//
+// The search starts at the first "<img" rather than at the beginning of the document: tokenising
+// the whole summary to find one tag is wasted work on a list of thirty rows, and the index lookup
+// is what keeps the original "only the first image" decision intact.
+func firstImageSrc(fragment string) string {
+	lower := strings.ToLower(fragment)
+	at := strings.Index(lower, "<img")
+	if at < 0 {
+		return ""
+	}
+
+	z := html.NewTokenizer(strings.NewReader(fragment[at:]))
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			return ""
+		case html.StartTagToken, html.SelfClosingTagToken:
+			name, hasAttr := z.TagName()
+			if string(name) != "img" || !hasAttr {
+				continue
+			}
+			var src string
+			for {
+				key, val, more := z.TagAttr()
+				switch string(key) {
+				case "src":
+					src = string(val)
+				}
+				if !more {
+					break
+				}
+			}
+			return strings.TrimSpace(src)
+		}
+	}
 }
 
 // Entry answers GET /api/v1/entries/:id with one article and its stored full text.
@@ -638,7 +721,11 @@ func (h *APIServer) Entry(c *gin.Context) {
 		return
 	}
 
-	items := h.assemble(user.ID, []models.Entry{entry}, true)
+	items, err := h.assemble(user.ID, []models.Entry{entry}, true)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "db_error", "Could not load the article state")
+		return
+	}
 	detail := APIEntryDetail{Content: entry.Content, FullText: entry.ReadabilityContent}
 	if len(items) > 0 {
 		detail.Entry = items[0]
@@ -715,5 +802,10 @@ func (h *APIServer) Search(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "db_error", "Could not run the search")
 		return
 	}
-	c.JSON(http.StatusOK, APIPage{Items: h.assemble(user.ID, rows, false)})
+	items, err := h.assemble(user.ID, rows, false)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "db_error", "Could not load the article state")
+		return
+	}
+	c.JSON(http.StatusOK, APIPage{Items: items})
 }

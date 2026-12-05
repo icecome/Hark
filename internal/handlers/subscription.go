@@ -473,7 +473,7 @@ func (h *Subscription) countUnread(userID, feedID string) int {
 	var n int64
 	h.store.DB().Table("entries").
 		Where("feed_id = ?", feedID).
-		Where("NOT EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", userID).
+		Where(store.UnreadEntries, userID).
 		Count(&n)
 	return int(n)
 }

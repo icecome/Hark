@@ -40,7 +40,6 @@ type Item struct {
 	Content     string
 	Description string
 	Author      string
-	AuthorURL   string
 	Published   time.Time
 	// Media and Categories are JSON arrays, kept as raw strings so the caller can store them
 	// without a second conversion.
@@ -369,10 +368,8 @@ func parseAtom(body []byte) (*Feed, error) {
 		}
 
 		author := ""
-		authorURL := ""
 		if len(e.Authors) > 0 {
 			author = strings.TrimSpace(e.Authors[0].Name)
-			authorURL = strings.TrimSpace(e.Authors[0].URI)
 		}
 
 		cats := make([]string, 0, len(e.Category))
@@ -389,7 +386,6 @@ func parseAtom(body []byte) (*Feed, error) {
 			Content:     content,
 			Description: e.Summary,
 			Author:      author,
-			AuthorURL:   authorURL,
 			Published:   parseTime(firstNonEmpty(e.Published, e.Updated)),
 			Media:       collectMedia(nil, e.Media.Contents, nil),
 			Categories:  jsonArray(cats),
@@ -475,12 +471,11 @@ func parseJSONFeed(body []byte) (*Feed, error) {
 		}
 
 		author := ""
-		authorURL := ""
 		switch {
 		case len(it.Authors) > 0:
-			author, authorURL = it.Authors[0].Name, it.Authors[0].URL
+			author = it.Authors[0].Name
 		case it.Author != nil:
-			author, authorURL = it.Author.Name, it.Author.URL
+			author = it.Author.Name
 		case len(doc.Authors) > 0:
 			author = doc.Authors[0].Name
 		case doc.Author != nil:
@@ -502,7 +497,6 @@ func parseJSONFeed(body []byte) (*Feed, error) {
 			Content:     content,
 			Description: description,
 			Author:      author,
-			AuthorURL:   authorURL,
 			Published:   parseTime(firstNonEmpty(it.DatePublished, it.DateModified)),
 			Media:       marshalMedia(media),
 			Categories:  jsonArray(it.Tags),

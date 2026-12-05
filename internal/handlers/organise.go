@@ -195,16 +195,20 @@ func (h *Organise) CreateList(c *gin.Context) {
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
-	if err := h.store.DB().Create(list).Error; err != nil {
+	// The row and its members land together or not at all: a list that exists but lost the feeds it
+	// was created with is a half-saved state the reader cannot see or repair.
+	err := h.store.DB().Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(list).Error; err != nil {
+			return err
+		}
+		if len(req.FeedIDs) == 0 {
+			return nil
+		}
+		return h.attachFeeds(tx, list.ID, req.FeedIDs)
+	})
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not create the list"})
 		return
-	}
-
-	if len(req.FeedIDs) > 0 {
-		if err := h.attachFeeds(h.store.DB(), list.ID, req.FeedIDs); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not add the feeds to the list"})
-			return
-		}
 	}
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"id": list.ID, "title": list.Name}})
 }

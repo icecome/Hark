@@ -6,8 +6,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"github.com/hark/hark/internal/middleware"
 	"github.com/hark/hark/internal/models"
@@ -123,9 +121,9 @@ func (h *Data) Entries(c *gin.Context) {
 		// `read: false` means unread only. Doing it as a NOT EXISTS keeps the shared entry table
 		// untouched and indexes entry_reads directly.
 		if *req.Read {
-			q = q.Where("EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", user.ID)
+			q = q.Where(store.ReadEntries, user.ID)
 		} else {
-			q = q.Where("NOT EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", user.ID)
+			q = q.Where(store.UnreadEntries, user.ID)
 		}
 	}
 
@@ -229,9 +227,7 @@ func (h *Data) ReadStatus(c *gin.Context) {
 		FROM subscriptions s
 		JOIN entries e ON e.feed_id = s.feed_id
 		WHERE s.user_id = ?
-		  AND NOT EXISTS (
-		    SELECT 1 FROM entry_reads r WHERE r.entry_id = e.id AND r.user_id = s.user_id
-		  )
+		  AND `+store.UnreadOfSubscription+`
 		GROUP BY s.feed_id
 	`, user.ID).Scan(&rows).Error
 	if err != nil {
@@ -256,9 +252,7 @@ func (h *Data) ReadTotal(c *gin.Context) {
 		FROM subscriptions s
 		JOIN entries e ON e.feed_id = s.feed_id
 		WHERE s.user_id = ?
-		  AND NOT EXISTS (
-		    SELECT 1 FROM entry_reads r WHERE r.entry_id = e.id AND r.user_id = s.user_id
-		  )
+		  AND `+store.UnreadOfSubscription+`
 	`, user.ID).Scan(&total).Error
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not count unread entries"})
@@ -302,7 +296,7 @@ func (h *Data) MarkRead(c *gin.Context) {
 		q := h.store.DB().Model(&models.Entry{}).Where("feed_id = ?", req.FeedID)
 		if !read {
 			// Only unread rows need touching when undoing a read.
-			q = q.Where("NOT EXISTS (SELECT 1 FROM entry_reads r WHERE r.entry_id = entries.id AND r.user_id = ?)", user.ID)
+			q = q.Where(store.UnreadEntries, user.ID)
 		}
 		var all []string
 		if err := q.Pluck("id", &all).Error; err != nil {
@@ -322,40 +316,14 @@ func (h *Data) MarkRead(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"code": 0, "data": nil})
 }
 
-// applyRead writes or removes read marks, in chunks.
+// applyRead writes or removes read marks.
 //
-// "Mark this whole feed read" can hand this function every id in a source with thousands of
-// articles, and SQLite caps the number of bound parameters in one statement: a single IN list
-// fails with "too many SQL variables". Re-reading an entry the reader already finished is routine
-// (opening a page twice, a retried request), so duplicates are dropped by the database rather than
-// by a pre-check that would race with a concurrent mark.
+// The chunking and the conflict handling live in the store: this surface and /api/v1 mark the same
+// rows, and two copies of the write path is two places for the SQLite parameter limit to be
+// forgotten.
 func (h *Data) applyRead(userID string, entryIDs []string, read bool) error {
-	const chunk = 400
-	for start := 0; start < len(entryIDs); start += chunk {
-		end := start + chunk
-		if end > len(entryIDs) {
-			end = len(entryIDs)
-		}
-		part := entryIDs[start:end]
-
-		err := h.store.DB().Transaction(func(tx *gorm.DB) error {
-			if !read {
-				return tx.Where("user_id = ? AND entry_id IN ?", userID, part).
-					Delete(&models.EntryRead{}).Error
-			}
-			now := time.Now().UTC()
-			rows := make([]models.EntryRead, 0, len(part))
-			for _, id := range part {
-				rows = append(rows, models.EntryRead{UserID: userID, EntryID: id, ReadAt: now})
-			}
-			return tx.Clauses(clause.OnConflict{DoNothing: true}).
-				CreateInBatches(rows, chunk).Error
-		})
-		if err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err := h.store.SetReadMarks(userID, entryIDs, read)
+	return err
 }
 
 // Collections answers GET /collections as the starred entries of this user, most recent first.
