@@ -1872,6 +1872,117 @@ textarea.input {
   color: var(--hs-danger);
 }
 
+/* ---------------------------------------------------------------- suggestion picker
+ *
+ * The folder field. A native `<datalist>` draws the platform's own popup — a different width from
+ * the field that owns it, its own type scale, no hairline, no elevation — and it was the only place
+ * in the app where a floating layer did not come from this file. The panel below is the same list
+ * in the app's own language: `--hs-surface` on `--hs-shadow-3`, a hairline, one radius down from a
+ * sheet, and rows the height of a menu row so a folder reads as a choice rather than a form value.
+ */
+
+.picker {
+  position: relative;
+}
+
+/* The caret is decoration: the field is still a text input, so the button must not take focus away
+ * from typing, and a click anywhere in the field opens the panel. It turns to point up while the
+ * panel is open, which is the one bit of state a native `<select>` also shows. */
+.picker-caret {
+  position: absolute;
+  top: 50%;
+  right: var(--hs-space-1);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+  border-radius: var(--hs-radius-xs);
+  color: var(--hs-ink-4);
+  transform: rotate(90deg);
+  transition: transform var(--hs-dur-2) var(--hs-ease-enter);
+}
+
+.picker-caret[data-open="true"] {
+  transform: rotate(-90deg);
+}
+
+.picker-caret:hover:not(:disabled) {
+  color: var(--hs-ink-2);
+}
+
+.picker-caret:disabled {
+  opacity: 0.4;
+}
+
+/* The input leaves room for the caret so a long folder name does not run under it. */
+.picker > .input {
+  padding-right: var(--hs-space-8);
+}
+
+/* Portalled, so it is positioned against the viewport, not the field. 80 puts it above the edit
+ * dialog (70), which is the one dialog that can open it. */
+.picker-menu {
+  position: fixed;
+  z-index: 80;
+  padding: 5px;
+  overflow-y: auto;
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius-lg);
+  background-color: var(--hs-surface);
+  box-shadow: var(--hs-shadow-3);
+  animation: ctx-in var(--hs-dur-1) var(--hs-ease-enter);
+  transform-origin: top center;
+}
+
+.picker-item {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+  width: 100%;
+  height: 32px;
+  padding: 0 var(--hs-space-2);
+  border-radius: var(--hs-radius-sm);
+  font-size: var(--hs-text-13);
+  color: var(--hs-ink-1);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.picker-item[data-active="true"] {
+  background-color: var(--hs-surface-3);
+}
+
+/* Creating a folder is an action, not a value: it takes the accent ink so it reads as "this will
+ * make something" rather than as one more existing name in the list. */
+.picker-item[data-kind="create"] {
+  color: var(--hs-brand);
+  font-weight: 550;
+}
+
+.picker-item[data-kind="clear"] {
+  color: var(--hs-ink-3);
+}
+
+.picker-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.picker-check {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--hs-ink-2);
+}
+
+.picker-sep {
+  height: 1px;
+  margin: 5px var(--hs-space-2);
+  background-color: var(--hs-line);
+}
+
 /* ---------------------------------------------------------------- context menu
  *
  * One panel per level, portalled to the body so a menu opened at the bottom of a long list is not
@@ -2056,6 +2167,31 @@ textarea.input {
   flex: 1;
   min-height: 0;
   padding: var(--hs-space-5);
+}
+
+/* The add-subscription sheet's own body: the fields scroll, the action bar does not. Same shape as
+ * the edit dialog, so the two sheets that share this layout cannot drift apart. */
+.add-feed-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.add-feed-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-4);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--hs-space-5);
+}
+
+.add-feed-actions {
+  margin-top: 0;
+  padding: var(--hs-space-3) var(--hs-space-5);
+  border-top: 1px solid var(--hs-line);
 }
 
 /* The explanatory sentence at the top of a dialog: what this form will do, in one paragraph.

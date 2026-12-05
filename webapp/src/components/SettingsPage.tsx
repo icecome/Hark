@@ -186,7 +186,10 @@ export function SettingsPage({
   }, [onClose])
 
   return (
-    <div className="settings-scrim" onClick={onClose}>
+    // No click-to-dismiss on the scrim: the settings window holds unsaved-looking state (a
+    // half-typed rename, a scrolled pane) and a stray click behind it must not drop the reader out
+    // of the section they were in. Closing is the ✕ or Escape.
+    <div className="settings-scrim">
       <div
         ref={panelRef}
         className="settings"
@@ -421,7 +424,7 @@ function GeneralPane({
       />
       <SwitchRow
         title="按网站分组订阅源"
-        desc="不按文件夹分组，订阅源列表顶层直接是网站；同一站点的多个订阅折叠在网站下。"
+        desc="把没有归入文件夹的订阅按站点折叠，同一站点的多个源收在网站下。有文件夹的订阅仍按文件夹显示。"
         checked={preferences.groupFeedsBySite}
         onChange={(groupFeedsBySite) => onPreferences({ groupFeedsBySite })}
       />

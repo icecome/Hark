@@ -26,19 +26,23 @@ type Preferences struct {
 	// subscription is still readable from its own row — this only stops it leaking into the
 	// aggregated view.
 	HidePrivate bool `json:"hidePrivate"`
-	// GroupFeedsBySite folds subscriptions that share a site into one sidebar entry. Stored for
-	// the client to apply; the server has no opinion about how a list is drawn.
+	// GroupFeedsBySite folds subscriptions that share a site into one sidebar entry. It only
+	// applies to subscriptions with no folder: a folder is structure the reader built by hand, so
+	// it stays the top level either way. Stored for the client to apply; the server has no opinion
+	// about how a list is drawn.
 	GroupFeedsBySite bool `json:"groupFeedsBySite"`
 }
 
 // DefaultPreferences is what a new account starts with. Hiding read feeds is on by default
 // because an unread-focused sidebar is the point of a reader; hiding private feeds is off because
-// silently dropping a subscription is the kind of surprise a reader blames on a bug.
+// silently dropping a subscription is the kind of surprise a reader blames on a bug. Grouping by
+// site is off because it rewrites the shape of the tree the reader just built; a preference that
+// changes how rows are nested is one the reader should turn on deliberately.
 func DefaultPreferences() Preferences {
 	return Preferences{
 		HideReadFeeds:    true,
 		HidePrivate:      false,
-		GroupFeedsBySite: true,
+		GroupFeedsBySite: false,
 	}
 }
 

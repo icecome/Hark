@@ -16,6 +16,8 @@
 | `verify.mjs` | 端到端验收，139 项检查 | 已构建的二进制 | 否 |
 | `inspect.mjs` | 用真实浏览器测量界面结构 | 检出目录中的 Playwright | 是（本机服务） |
 | `check-tokens.mjs` | 静态检查 `webapp` 与 `theme/` 两套 token 的未定义引用与死代码 | 无 | 否 |
+| `design-fixtures.mjs` | 起一个带固定订阅树的临时实例（含文件夹与同站多源），供界面截图使用 | 已构建的二进制 | 否 |
+| `cdp-shot.mjs` | 用本机 Edge 的 CDP 驱动页面并截图，可带会话 cookie、点击与脚本 | 本机 Edge | 否 |
 | `verify-accent.mjs` | 验证强调色 7 套色板的全部对比度门槛；可从任意色相推导一整套 token | 无 | 否 |
 | `icons.mjs` 等 | 图标集生成与对照预览 | 无 | 否 |
 
@@ -115,6 +117,35 @@ node scripts/inspect.mjs --sel ".some-el"     # 单个选择器的详情
 | 相关 | 规范见 [docs/design/accent-theming.md](../design/accent-theming.md) 第 14 章 |
 
 **这个脚本是强调色规范里所有对比度数字的唯一权威。** 规范里的表可能与脚本输出不同步，冲突时以脚本为准——表会过时，脚本不会。
+
+## 3c. design-fixtures.mjs 与 cdp-shot.mjs
+
+界面改动的自检回路：一个脚本造出要看的数据，另一个把它拍下来。
+
+```bash
+node scripts/design-fixtures.mjs        # 打印 BASE= 与 COOKIE=，进程保持运行
+node scripts/cdp-shot.mjs --url http://127.0.0.1:8123/ --out shot.png \
+  --cookie "hark_session=…" --w 1440 --h 900 --wait 2500 \
+  --click ".rail-head .icon-btn" --eval "(() => 'ok')()" --clip "470,480,500,160" --scale 2
+```
+
+| 参数或环境变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `HARK_ADDR` / `PORT` | `:8123` | 临时实例的监听地址 |
+| `FEED_PORT` | `8124` | 本地假源端口 |
+| `--url` | 必填 | 要截图的页面 |
+| `--cookie` | 空 | 以 `name=value` 形式在首次导航前注入会话 cookie |
+| `--init` | 空 | 在页面脚本之前执行的 JS，用于写 `localStorage`（主题） |
+| `--click` | 空 | 依次点击的选择器，可重复 |
+| `--eval` | 空 | 截图前执行的 JS，返回值打印到标准输出 |
+| `--clip` / `--scale` | 空 / 2 | 裁切区域与放大倍数，用于看 12px 级别的细节 |
+| `CHROME_PATH` | 本机 Edge | 要驱动的浏览器 |
+
+| 项目 | 说明 |
+| --- | --- |
+| 数据目录 | `.testdata/design-fixtures`，不写 `data/` |
+| 为什么用 CDP 而不是 `--screenshot` | 命令行截图在 SPA 完成自己的请求前就拍了，需要交互才出现的面板只能拍到骨架 |
+| 为什么单独造数据 | 订阅树要同时有「文件夹」与「同站多源」两种形状才看得出一处改动是否成立，而这些不能手点出来 |
 
 ## 4. 脚本清单的维护
 

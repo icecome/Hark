@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { type Category, type Feed, friendlyError, updateSubscription } from "../api"
 import { useFocusTrap } from "../hooks/useFocusTrap"
 import { VIEWS } from "../lib/views"
+import { CategoryPicker } from "./CategoryPicker"
 import { FeedAvatar } from "./FeedAvatar"
 import { SwitchRow } from "./SwitchRow"
 import { ViewIcon } from "./ViewIcons"
@@ -44,6 +45,14 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
   const [hideFromTimeline, setHideFromTimeline] = useState(feed.hideFromTimeline)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+
+  // The suggestion list is the folder names themselves: a category is keyed by name *and* view, but
+  // two folders with one name are one suggestion to type, and a repeated name in the list would
+  // look like a bug.
+  const categoryOptions = useMemo(
+    () => Array.from(new Set(categories.map((item) => item.name))),
+    [categories],
+  )
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -148,7 +157,9 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
   const changingAddress = url.trim() !== feed.url
 
   return (
-    <div className="overlay overlay-center overlay-top" onClick={() => !busy && onClose()}>
+    // No click-to-dismiss on the scrim: this dialog holds unsaved edits, and a stray click on the
+    // dimmed area behind it would discard them with no undo. Closing is the ✕, 取消 or Escape.
+    <div className="overlay overlay-center overlay-top">
       <div
         ref={panelRef}
         className="sheet sheet-card edit-feed"
@@ -156,7 +167,6 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
         aria-modal="true"
         aria-label="编辑订阅"
         tabIndex={-1}
-        onClick={(event) => event.stopPropagation()}
       >
         <div className="sheet-head">
           <h2>编辑订阅</h2>
@@ -228,19 +238,14 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
             <div className="field">
               <label htmlFor="edit-feed-category">分类</label>
               <p className="hint">留空表示不归入文件夹。可以填一个新名字，也可以从已有的里选。</p>
-              <input
+              <CategoryPicker
                 id="edit-feed-category"
-                className="input"
                 value={category}
-                onChange={(event) => setCategory(event.target.value)}
+                options={categoryOptions}
                 placeholder="例如：技术、设计"
-                list="edit-feed-category-options"
+                disabled={busy}
+                onChange={setCategory}
               />
-              <datalist id="edit-feed-category-options">
-                {categories.map((item) => (
-                  <option key={`${item.name}\u0000${item.view}`} value={item.name} />
-                ))}
-              </datalist>
             </div>
 
             <div className="card edit-flags">

@@ -40,7 +40,12 @@ export interface Preferences {
   hideReadFeeds: boolean
   /** Keep private subscriptions out of the all-feeds timeline. */
   hidePrivate: boolean
-  /** Fold subscriptions that share a site into one sidebar entry. */
+  /**
+   * Fold subscriptions that share a site into one sidebar entry.
+   *
+   * Applies to the unfiled half of the tree only: a folder is structure the reader built by hand,
+   * and it stays the top level whether this is on or off.
+   */
   groupFeedsBySite: boolean
 }
 
@@ -384,7 +389,7 @@ export async function updateSubscription(input: {
 export const DEFAULT_PREFERENCES: Preferences = {
   hideReadFeeds: true,
   hidePrivate: false,
-  groupFeedsBySite: true,
+  groupFeedsBySite: false,
 }
 
 /** Reads the reader's preferences. A never-configured account gets the defaults. */

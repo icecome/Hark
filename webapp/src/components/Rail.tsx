@@ -65,8 +65,8 @@ function categoryKey(name: string, view: number): string {
  *
  * A site row exists because the same publisher often ships several feeds — a main feed, a tag feed,
  * a comments feed — and listing all of them flat makes the sidebar unreadable. Folding them behind
- * one host is what the "group by site" preference turns on, and with it on the site row is the top
- * level of the tree: the folders are not drawn at all.
+ * one host is what the "group by site" preference turns on, and it applies to the feeds that have no
+ * folder: folders stay the top level of the tree, because they are structure the reader built.
  */
 type TreeRow =
   | { kind: "feed"; feed: Feed }
@@ -216,18 +216,21 @@ export const Rail = memo(function Rail({
     [],
   )
 
-  // "Group by site" is a different top level, not a second level. Folo's version of this preference
-  // drops the folders entirely: the first thing in the tree is the site, and the feeds sit under it.
-  // Folding sites *inside* each folder produced "folder > site > feed" - a third level nobody asked
-  // for, and the folder names it kept were the ones the preference was meant to replace.
-  const siteRows = useMemo(() => {
+  // "Group by site" folds the subscriptions that are *not* in a folder. It is not a replacement for
+  // folders: a reader who organised part of their tree wants that structure kept, and the sources
+  // they never filed are the ones with nothing to group by. So the top level stays the folder list,
+  // and only the loose feeds below it fold into site rows.
+  //
+  // Folding sites *inside* each folder as well would produce "folder > site > feed" — a third level
+  // nobody asked for, on the rows the reader had already organised by hand.
+  const looseRows = useMemo(() => {
     if (!groupFeedsBySite) return null
-    return sortRows(buildRows(visibleFeeds), sort, (row) =>
+    return sortRows(buildRows(loose), sort, (row) =>
       row.kind === "feed"
         ? { unread: row.feed.unread, name: row.feed.title }
         : { unread: row.feeds.reduce((sum, feed) => sum + feed.unread, 0), name: row.host },
     )
-  }, [visibleFeeds, groupFeedsBySite, sort])
+  }, [loose, groupFeedsBySite, sort])
 
   return (
     <>
@@ -375,12 +378,75 @@ export const Rail = memo(function Rail({
          * smaller than reconciling it. The add button that lived on it moves to the group's first
          * row as a hover affordance, which is where every other add action in this app lives. */}
         <div className="nav-group nav-group-feeds">
-          {/* Two shapes for the same tree, chosen by the preference rather than nested: with site
-           * grouping on, the site is the top level and folders are not drawn at all; with it off,
-           * folders are the top level and sites are not folded. */}
-          {siteRows !== null ? (
+          {/* Folders are always the top level, whether or not site grouping is on. A folder is a
+           * structure the reader built by hand; the preference is about the sources they never
+           * filed, which otherwise sit in one flat list of unrelated hosts. So the tree keeps its
+           * folders and only the loose feeds below them fold into site rows. */}
+          {folderRows.map((folder) => {
+            const children = grouped.get(folder.key) ?? []
+            const open = collapsed[folder.key] !== true
+            const active =
+              selection.kind === "category" &&
+              selection.name === folder.name &&
+              selection.view === folder.view
+            return (
+              <div key={folder.key}>
+                {/* Two controls, not one nested inside the other: the caret folds the folder and
+                 * the label selects it, and a button cannot legally contain a button. */}
+                <div className="nav-row" aria-current={active ? "true" : undefined}>
+                  <button
+                    className="nav-caret-btn"
+                    data-open={open ? "true" : "false"}
+                    onClick={() => setCollapsed((current) => ({ ...current, [folder.key]: open }))}
+                    aria-label={open ? `折叠 ${folder.name}` : `展开 ${folder.name}`}
+                  >
+                    <IconChevronRight size={12} />
+                  </button>
+                  <button
+                    className="nav-row-label"
+                    onClick={() =>
+                      onSelect({ kind: "category", name: folder.name, view: folder.view })
+                    }
+                    onContextMenu={(event) => onCategoryMenu(event, folder.name, folder.view)}
+                    title={folder.name}
+                  >
+                    <span className="nav-text">{folder.name}</span>
+                    {unreadByCategory(folder.key) > 0 && (
+                      <span className="nav-count">{unreadByCategory(folder.key)}</span>
+                    )}
+                  </button>
+                  <button
+                    className="row-more"
+                    aria-label={`${folder.name} 的更多操作`}
+                    onClick={(event) => onCategoryMenu(event, folder.name, folder.view)}
+                  >
+                    <IconMore size={14} />
+                  </button>
+                </div>
+                {open && (
+                  <FeedRows
+                    rows={sortFeeds(children, sort).map((feed) => ({
+                      kind: "feed" as const,
+                      feed,
+                    }))}
+                    selection={selection}
+                    collapsedSites={collapsedSites}
+                    onToggleSite={toggleSite}
+                    onSelect={onSelect}
+                    onFeedMenu={onFeedMenu}
+                    sort={sort}
+                    child
+                  />
+                )}
+              </div>
+            )
+          })}
+
+          {/* The unfiled half of the tree. With the preference on, sources that share a site fold
+           * behind one host row; with it off they stay flat. */}
+          {looseRows !== null ? (
             <FeedRows
-              rows={siteRows}
+              rows={looseRows}
               selection={selection}
               collapsedSites={collapsedSites}
               onToggleSite={toggleSite}
@@ -389,79 +455,15 @@ export const Rail = memo(function Rail({
               sort={sort}
             />
           ) : (
-            <>
-              {folderRows.map((folder) => {
-                const children = grouped.get(folder.key) ?? []
-                const open = collapsed[folder.key] !== true
-                const active =
-                  selection.kind === "category" &&
-                  selection.name === folder.name &&
-                  selection.view === folder.view
-                return (
-                  <div key={folder.key}>
-                    {/* Two controls, not one nested inside the other: the caret folds the folder and
-                     * the label selects it, and a button cannot legally contain a button. */}
-                    <div className="nav-row" aria-current={active ? "true" : undefined}>
-                      <button
-                        className="nav-caret-btn"
-                        data-open={open ? "true" : "false"}
-                        onClick={() =>
-                          setCollapsed((current) => ({ ...current, [folder.key]: open }))
-                        }
-                        aria-label={open ? `折叠 ${folder.name}` : `展开 ${folder.name}`}
-                      >
-                        <IconChevronRight size={12} />
-                      </button>
-                      <button
-                        className="nav-row-label"
-                        onClick={() =>
-                          onSelect({ kind: "category", name: folder.name, view: folder.view })
-                        }
-                        onContextMenu={(event) => onCategoryMenu(event, folder.name, folder.view)}
-                        title={folder.name}
-                      >
-                        <span className="nav-text">{folder.name}</span>
-                        {unreadByCategory(folder.key) > 0 && (
-                          <span className="nav-count">{unreadByCategory(folder.key)}</span>
-                        )}
-                      </button>
-                      <button
-                        className="row-more"
-                        aria-label={`${folder.name} 的更多操作`}
-                        onClick={(event) => onCategoryMenu(event, folder.name, folder.view)}
-                      >
-                        <IconMore size={14} />
-                      </button>
-                    </div>
-                    {open && (
-                      <FeedRows
-                        rows={sortFeeds(children, sort).map((feed) => ({
-                          kind: "feed" as const,
-                          feed,
-                        }))}
-                        selection={selection}
-                        collapsedSites={collapsedSites}
-                        onToggleSite={toggleSite}
-                        onSelect={onSelect}
-                        onFeedMenu={onFeedMenu}
-                        sort={sort}
-                        child
-                      />
-                    )}
-                  </div>
-                )
-              })}
-
-              <FeedRows
-                rows={sortFeeds(loose, sort).map((feed) => ({ kind: "feed" as const, feed }))}
-                selection={selection}
-                collapsedSites={collapsedSites}
-                onToggleSite={toggleSite}
-                onSelect={onSelect}
-                onFeedMenu={onFeedMenu}
-                sort={sort}
-              />
-            </>
+            <FeedRows
+              rows={sortFeeds(loose, sort).map((feed) => ({ kind: "feed" as const, feed }))}
+              selection={selection}
+              collapsedSites={collapsedSites}
+              onToggleSite={toggleSite}
+              onSelect={onSelect}
+              onFeedMenu={onFeedMenu}
+              sort={sort}
+            />
           )}
 
           {!loading && feeds.length === 0 && (

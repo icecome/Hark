@@ -82,7 +82,10 @@ export function PromptDialog({
   }
 
   return (
-    <div className="overlay overlay-center overlay-top" onClick={dismiss}>
+    // No click-to-dismiss on the scrim. A confirmation that a stray click can answer is a
+    // confirmation the reader can dismiss by accident — and this dialog is also the one that
+    // carries destructive actions. Closing is the ✕, 取消 or Escape.
+    <div className="overlay overlay-center overlay-top">
       <div
         ref={panelRef}
         className="sheet sheet-card"
@@ -90,7 +93,6 @@ export function PromptDialog({
         aria-modal="true"
         aria-label={state.title}
         tabIndex={-1}
-        onClick={(event) => event.stopPropagation()}
       >
         <div className="sheet-head">
           <h2>{state.title}</h2>

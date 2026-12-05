@@ -663,7 +663,28 @@ html[data-theme="dark"] {
 - **颜色不进路径**。`webapp/public/hark.svg` 是图标瓦片（品牌色底、白描边），用于 favicon 与应用图标；侧栏由 `BrandMark` 内联同一份几何，描边走 `currentColor` 跟随 `--hs-on-brand`，暗色主题下品牌填充更亮，需要深色描边而不是白色。
 - **不新增描边宽度档位**。58/512 是唯一一档，任何尺寸都按比例缩放，不按尺寸换粗细——换了就不是同一个标记了。
 
-### 5.8 动效
+### 5.8 候选面板（combobox）
+
+文件夹字段的候选列表，是浮层语言里唯一一个「跟着输入框走」的成员。
+
+| 项 | 规格 |
+| --- | --- |
+| 触发 | 点输入框、点尾部 caret、输入任意字符 |
+| 位置 | 默认贴在字段下方 4px，宽度与字段一致；下方空间不足且比上方小则翻到上方 |
+| 表面 | `--hs-surface` + 1px `--hs-line` + `--hs-shadow-3`，圆角 `--hs-radius-lg`，内边距 5 |
+| 行 | 高 32，水平内边距 8，字号 `--hs-text-13`；与右键菜单同一套行高，候选读起来像「选项」而不是「表单值」 |
+| 高亮 | `--hs-surface-3` 底，跟指针与方向键走；刚打开时没有高亮行（字段常为空，预点亮会被读成「当前文件夹」） |
+| 分组 | 末行「不归入文件夹」之前一条 `--hs-line` 分隔线 |
+| 新建项 | 输入的名字不在已有列表里时，首行给「新建「X」」，用 `--hs-brand` 墨色——它会产生一个新值，不是选中一个已有值 |
+| 层级 | `z-index: 80`，高于编辑对话框（70），因为它是从那个对话框里打开的 |
+| 键盘 | ↑↓ 走行、Enter 取值（**不提交表单**）、Esc 只关面板（不连带关闭背后的对话框）、Tab 关面板并正常移交焦点 |
+| 无障碍 | 输入框 `role="combobox"` + `aria-expanded` + `aria-controls` + `aria-activedescendant`；面板 `role="listbox"`，行 `role="option"` 且 `tabIndex=-1` |
+
+**为什么不用原生 `<datalist>`**：它画的是平台的候选列表，宽度与宿主输入框不一致，没有发丝线、没有投影，字号自成一套——是全应用唯一一处浮层不由本文件控制的地方。同一个候选列表，用上面这套取值画出来，才和右键菜单、Toast 读作同一层。
+
+**为什么面板不能滚动即关**：右键菜单挂在指针上，滚动后锚点已经跑掉，所以必须关；这个面板挂在字段上，字段滚动时跟着走，重算位置比关掉更符合读者意图（他正在选，不是在浏览）。
+
+### 5.9 动效
 
 | Token | 值 | 用途 |
 | --- | --- | --- |
@@ -830,7 +851,7 @@ html[data-theme="dark"] {
 | 键盘顺序 | 品牌 → 搜索 → 视图 → 列表 → 订阅树 → 账号；与视觉顺序一致 |
 | 菜单键盘 | 焦点管理（面板 `tabIndex=-1` + 方向键 + Home/End + Esc + Enter）；`Tab` 不外溢；关闭后焦点归还触发元素 |
 | 右键菜单入口 | **必须补行尾「更多」按钮**（见 9.4） |
-| `prefers-reduced-motion` | 见 5.8 |
+| `prefers-reduced-motion` | 见 5.9 |
 | 颜色不是唯一线索 | 见 5.5 的形状判据互斥表 |
 
 ### 8.1 最大的可达性缺口（已纳入本期）
@@ -896,7 +917,7 @@ html[data-theme="dark"] {
 | E8 | `app.css:2415-2418` `.signin` | `background` 整条改为 `var(--hs-ground)` 单色，删 `radial-gradient(...)`。品牌表达改由登录卡片本身承载（`--hs-brand-container` 底），不用背景光晕——光晕不可验算，形状可验算 |
 | E9 | `app.css:1396-1401` `.article-body a` | **改墨色**：`color: var(--hs-ink-1)`，`text-decoration-color: var(--hs-ink-4)`（5.66，比正文浅一档，是标记不是强调），`text-decoration-thickness: 1px`，`text-underline-offset: 2px`。品牌色预算 E1 规定品牌色只表示未读，正文出现同一颜色会稀释该语义 |
 | E10 | `app.css:88-90` `::selection` | `var(--hs-accent-soft)` → `var(--hs-brand-container)` |
-| E11 | `app.css:2513-2521` reduced-motion | 按 5.8 重写（`animation-duration: 0.001ms` 对无限 shimmer 无效） |
+| E11 | `app.css:2513-2521` reduced-motion | 按 5.9 重写（`animation-duration: 0.001ms` 对无限 shimmer 无效） |
 | E12 | `app.css:2092` `.switch` | `--hs-surface-4` → `--hs-surface-3`，并加 1px `--hs-stroke` 描边 |
 | E13 | `app.css:2300` `.choice-row button[aria-pressed]` | 深色加 1px `--hs-stroke` 描边（见 5.4） |
 | E14 | `app.css:420-421` `.rail-search-clear` | 26px 硬编码 → 与 `.rail-search input` 一并由 `--hs-control-h-md`(32) 驱动 |
