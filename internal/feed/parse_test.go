@@ -223,3 +223,114 @@ func TestParseTimeLayouts(t *testing.T) {
 		}
 	}
 }
+
+// ---------------------------------------------------------------- channel link and podcast cover
+
+// Atom's self link appears in RSS channels to advertise a subscribe target. encoding/xml matches on
+// the local name, so a plain `xml:"link"` field takes whichever element comes last — and Jekyll and
+// Halo both emit <link> first. The site URL then pointed at the feed document, and icon probing
+// followed it there and found nothing.
+func TestParseRSSKeepsTheSiteLinkWhenAtomLinkFollows(t *testing.T) {
+	body := `<?xml version="1.0"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Jekyll Blog</title>
+    <link>https://blog.example.com/</link>
+    <atom:link href="https://blog.example.com/feed.xml" rel="self" type="application/rss+xml"/>
+    <description>d</description>
+  </channel>
+</rss>`
+
+	f, err := Parse([]byte(body))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if f.SiteURL != "https://blog.example.com/" {
+		t.Fatalf("site url = %q, want the channel link", f.SiteURL)
+	}
+}
+
+// The reverse order has always worked and must keep working.
+func TestParseRSSKeepsTheSiteLinkWhenAtomLinkPrecedes(t *testing.T) {
+	body := `<?xml version="1.0"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Halo Blog</title>
+    <atom:link href="https://blog.example.com/rss.xml" rel="self" type="application/rss+xml"/>
+    <link>https://blog.example.com</link>
+    <description>d</description>
+  </channel>
+</rss>`
+
+	f, err := Parse([]byte(body))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if f.SiteURL != "https://blog.example.com" {
+		t.Fatalf("site url = %q, want the channel link", f.SiteURL)
+	}
+}
+
+// A podcast declares its cover in itunes:image and often ships no <image> at all. Without it the
+// only icon available is the platform's favicon, which is what a real Ximalaya subscription got.
+func TestParseRSSReadsPodcastCover(t *testing.T) {
+	body := `<?xml version="1.0"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"
+     xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <atom:link href="https://pod.example.com/feed.xml" rel="self"/>
+    <title>A Podcast</title>
+    <link>https://pod.example.com</link>
+    <itunes:image href="https://cdn.example.com/cover.jpg"/>
+    <description>d</description>
+  </channel>
+</rss>`
+
+	f, err := Parse([]byte(body))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if f.Image != "https://cdn.example.com/cover.jpg" {
+		t.Fatalf("image = %q, want the podcast cover", f.Image)
+	}
+}
+
+// RSS <image> wins over itunes:image when both are present: the former is the feed's own declared
+// mark and the latter is usually the same picture at a larger size.
+func TestParseRSSPrefersImageOverPodcastCover(t *testing.T) {
+	body := `<?xml version="1.0"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>Both</title>
+    <link>https://pod.example.com</link>
+    <image><url>https://cdn.example.com/small.png</url></image>
+    <itunes:image href="https://cdn.example.com/cover.jpg"/>
+    <description>d</description>
+  </channel>
+</rss>`
+
+	f, err := Parse([]byte(body))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if f.Image != "https://cdn.example.com/small.png" {
+		t.Fatalf("image = %q, want the RSS image", f.Image)
+	}
+}
+
+// A feed with neither declaration keeps its image empty, so the probe still gets a turn.
+func TestParseRSSWithoutAnyImage(t *testing.T) {
+	body := `<?xml version="1.0"?>
+<rss version="2.0"><channel><title>Plain</title><link>https://plain.example.com</link></channel></rss>`
+
+	f, err := Parse([]byte(body))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if f.Image != "" {
+		t.Fatalf("image = %q, want empty", f.Image)
+	}
+	if f.SiteURL != "https://plain.example.com" {
+		t.Fatalf("site url = %q", f.SiteURL)
+	}
+}

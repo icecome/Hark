@@ -15,13 +15,16 @@
 
 | 来源 | 位置 | 取值 |
 | --- | --- | --- |
-| RSS 2.0 `<image><url>` | `internal/feed/parse.go:114`（结构体）、`:182`（赋值） | `ch.Image.URL` |
-| Atom `<logo>` / `<icon>` | `internal/feed/parse.go:283` | `firstNonEmpty(doc.Logo, doc.Icon)` |
-| JSON Feed `icon` / `favicon` | `internal/feed/parse.go:395` | `firstNonEmpty(doc.Icon, doc.Favicon)` |
+| RSS 2.0 `<image><url>` | `internal/feed/parse.go` 的 `channelImageURL` | RSS `<image><url>` 优先 |
+| RSS 2.0 `<itunes:image href>` | 同上 | 播客封面，`<image>` 缺失时兜底 |
+| Atom `<logo>` / `<icon>` | `internal/feed/parse.go` 的 `parseAtom` | `firstNonEmpty(doc.Logo, doc.Icon)` |
+| JSON Feed `icon` / `favicon` | `internal/feed/parse.go` 的 `parseJSONFeed` | `firstNonEmpty(doc.Icon, doc.Favicon)` |
 
-三者都写进 `feed.Feed.Image`，没有第四个来源。**站点 HTML 里的 `<link rel="icon">` 从未被读取**——本项目不抓 HTML 页面，只抓 feed 文档。
+四者都写进 `feed.Feed.Image`，之后才是站点 HTML 探测。**`itunes:image` 是 2026-12 补上的**：播客源通常只声明它、不声明 `<image>`，缺了这一步只能拿到平台 favicon（实测喜马拉雅源拿到了 `www.ximalaya.com/favicon.ico`）。
 
-条目图标是另一条路径，与源图标无关：`internal/handlers/api_v1.go:553` 的 `leadImage` 依次尝试
+**`<atom:link>` 曾经吃掉站点地址**：`encoding/xml` 按元素本地名匹配、不校验命名空间，所以 `Link string \`xml:"link"\`` 会同时匹配 `<link>` 与 `<atom:link>`，后出现的覆盖先出现的。Jekyll、Halo 这类生成器把 `<link>` 写在前面，`site_url` 于是变成 feed 文档自己的地址，图标探测跟着跑到那里，什么也找不到。现在用一个 `[]channelLink` 收全部 link，按命名空间与 `rel` 挑出真正的站点地址（`channelSiteURL`）。
+
+条目图标是另一条路径，与源图标无关：`internal/handlers/api_v1.go` 的 `leadImage` 依次尝试
 
 1. `Entry.Media` 里的第一个 `image/*`（enclosure 或 media:content）
 2. 摘要里的第一个 `<img src>`

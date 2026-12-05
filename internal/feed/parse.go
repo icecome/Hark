@@ -107,16 +107,75 @@ type rssDocument struct {
 }
 
 type rssChannel struct {
-	Title       string    `xml:"title"`
-	Link        string    `xml:"link"`
-	Description string    `xml:"description"`
-	Language    string    `xml:"language"`
-	Image       rssImage  `xml:"image"`
-	Items       []rssItem `xml:"item"`
+	Title string `xml:"title"`
+	// Links collects every <link> in the channel. encoding/xml matches on the local name only, so
+	// an <atom:link rel="self"> would otherwise land in a plain string field and, when it appears
+	// later in the channel — the order Jekyll and Halo emit — replace the publisher's site URL
+	// with the feed document's own address. Keeping the whole element lets the namespace decide.
+	Links       []channelLink `xml:"link"`
+	Description string        `xml:"description"`
+	Language    string        `xml:"language"`
+	// Images collects <image> and <itunes:image>. Podcast feeds usually ship only the latter,
+	// which is where the cover art lives.
+	Images []channelImage `xml:"image"`
+	Items  []rssItem      `xml:"item"`
+}
+
+// channelLink is a channel-level <link>, with its namespace kept for the self-link check.
+type channelLink struct {
+	XMLName xml.Name
+	Href    string `xml:"href,attr"`
+	Rel     string `xml:"rel,attr"`
+	Text    string `xml:",chardata"`
+}
+
+// channelImage is a channel-level image declaration: RSS <image><url> or <itunes:image href>.
+type channelImage struct {
+	XMLName xml.Name
+	URL     string `xml:"url"`
+	Href    string `xml:"href,attr"`
 }
 
 type rssImage struct {
 	URL string `xml:"url"`
+}
+
+// channelSiteURL picks the publisher's site link out of a channel's links.
+//
+// Atom's self link points at the feed document, not the site, and it appears in RSS channels to
+// advertise feed readers' subscribe targets. Taking the first link that is not a self link keeps
+// site_url pointing at the site.
+func channelSiteURL(links []channelLink) string {
+	for _, l := range links {
+		if l.XMLName.Space == "http://www.w3.org/2005/Atom" && strings.EqualFold(l.Rel, "self") {
+			continue
+		}
+		if text := strings.TrimSpace(l.Text); text != "" {
+			return text
+		}
+		if href := strings.TrimSpace(l.Href); href != "" && l.XMLName.Space != "http://www.w3.org/2005/Atom" {
+			return href
+		}
+	}
+	return ""
+}
+
+// channelImageURL returns the channel's image: RSS <image><url> first, then <itunes:image href>.
+//
+// A podcast feed usually declares only the iTunes form, and it is the cover art rather than the
+// platform's favicon, so it is a better answer than what icon probing would find on the site.
+func channelImageURL(images []channelImage) string {
+	for _, img := range images {
+		if url := strings.TrimSpace(img.URL); url != "" {
+			return url
+		}
+	}
+	for _, img := range images {
+		if href := strings.TrimSpace(img.Href); href != "" {
+			return href
+		}
+	}
+	return ""
 }
 
 type rssItem struct {
@@ -177,10 +236,12 @@ func parseRSS(body []byte) (*Feed, error) {
 
 	out := &Feed{
 		Title:       strings.TrimSpace(ch.Title),
-		SiteURL:     strings.TrimSpace(ch.Link),
+		SiteURL:     channelSiteURL(ch.Links),
 		Description: ch.Description,
-		Image:       strings.TrimSpace(ch.Image.URL),
-		Language:    strings.TrimSpace(ch.Language),
+		// A podcast declares its cover in itunes:image; feeds that also ship <image> have one,
+		// so this is the difference between a cover and the platform's favicon.
+		Image:    channelImageURL(ch.Images),
+		Language: strings.TrimSpace(ch.Language),
 	}
 
 	for _, it := range items {
