@@ -143,7 +143,8 @@ feeds.image (DB)
 | P0 | feed 自带 `Image` | RSS `<image>` / Atom `<logo>`\|`<icon>` / JSON Feed `icon`\|`favicon` | 0（已随 poll 拿到） | 高，发布者主动声明 | 53%（34 源实测） |
 | P1 | 站点 HTML 的 `<link rel="icon">` 族 | `site_url` 可访问且返回 HTML | 1 次请求 + 解析 | 高，是站点自己的声明 | 7/8 |
 | P2 | 站点 HTML 的 `<link rel="apple-touch-icon">` | 同上，且 P1 没有 | 0（同一次 HTML 请求） | 高，尺寸更适合作方形头像 | 2/8（lug、bedtimepoem） |
-| P3 | web app manifest 的 `icons[0]` | P1、P2 都没有，且 HTML 声明了 `<link rel="manifest">` | +1 次请求（JSON） | 中，manifest 常被遗漏或 404 | 0/8（样本里没有站点声明） |
+| P2.5 | 站点 HTML 的 `<meta property="og:image">` | P1、P2 都没有 | 0（同一次 HTML 请求） | 中，常是宽幅卡片图而非方图 | 样本里 1/8（blogtalk 的 og:image 实际被注释掉，见 2.13） |
+| P3 | web app manifest 的 `icons[0]` | 以上都没有，且 HTML 声明了 `<link rel="manifest">` | +1 次请求（JSON） | 中，manifest 常被遗漏或 404 | 0/8（样本里没有站点声明） |
 | P4 | `https://<host>/favicon.ico` | 以上都没有 | 1 次请求 | 低，404 与「HTML 冒充 ico」都常见 | 1/8 |
 
 **为什么不把 P4 放前面**：`/favicon.ico` 是历史约定，很多站点保留一个 16×16 的模糊图，甚至重定向到首页 HTML。实测 `blog.icecome.com/favicon.ico` 返回 `200 text/html`，直接存进库会得到一个永远加载失败的 `<img>`。

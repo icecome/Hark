@@ -698,6 +698,10 @@ func TestIconSkipsAggregatorEndpoints(t *testing.T) {
 		{"publisher root feed", "https://blog.example.com/", "https://blog.example.com", false},
 		{"different host", "https://feeds.example.net/x", "https://blog.example.com", false},
 		{"rsshub scheme", "rsshub://weibo/user/1", "rsshub://weibo", false},
+		// The channel <link> is the feed document itself, which is what BlogsClub publishes. The
+		// path rule above lets it through because /feed.xml looks like a feed document.
+		{"site is the feed document", "https://www.blogsclub.org/feed.xml?sort=time", "https://www.blogsclub.org/feed.xml", true},
+		{"site is the feed document, bare", "https://x.example/rss.xml", "https://x.example/rss.xml", true},
 	}
 	for _, c := range cases {
 		if got := isEndpointNotSite(c.feedURL, c.siteURL); got != c.want {
@@ -718,5 +722,118 @@ func TestLooksLikeFeedDocument(t *testing.T) {
 		if looksLikeFeedDocument(p) {
 			t.Errorf("looksLikeFeedDocument(%q) = true, want false", p)
 		}
+	}
+}
+
+// A relay's own address says nothing about the publisher, and probing it returns the relay's mark
+// as if it were the publisher's. Two real subscriptions hit this: a WeChat bridge whose site URL
+// is a Sogou search page, and any route on a public RSSHub host.
+func TestIconSkipsRelayHosts(t *testing.T) {
+	cases := []struct {
+		siteURL string
+		want    bool
+	}{
+		{"http://weixin.sogou.com/weixin?type=1&s_from=input&query=x", true},
+		{"https://plink.anyfeeder.com/weixin/x", true},
+		{"https://wechat2rss.xlab.app/feed/x.xml", true},
+		{"https://rsshub.app/weibo/user/1", true},
+		{"https://sub.rsshub.app/weibo/user/1", true},
+		{"https://blog.example.com", false},
+		{"https://weixin.sogou.com.evil.example/", false},
+		{"", false},
+	}
+	for _, c := range cases {
+		if got := isRelayHost(c.siteURL); got != c.want {
+			t.Errorf("isRelayHost(%q) = %v, want %v", c.siteURL, got, c.want)
+		}
+	}
+}
+
+// A relay's own page is never the probe target: it says nothing about the publisher, and what it
+// answers with is the relay's mark or an anti-bot page. The feed's origin is used instead.
+func TestIconProbeDoesNotProbeARelayPage(t *testing.T) {
+	db := newTestDB(t)
+	svc := NewService(db, testFetcher(time.Second, ""), 2*time.Hour)
+
+	_, page := iconSite(t)
+	svc.SetIcons(IconOptions{Resolver: icon.NewGuardedResolver(5*time.Second, netguard.AllowAll()), Retry: 24 * time.Hour})
+
+	// A WeChat bridge whose channel <link> is a Sogou search page. The feed is served by the
+	// fixture, so a probe of the origin succeeds and proves the declared page was skipped.
+	row := &models.Feed{
+		ID:      "1",
+		URL:     page.URL + "/feed.xml",
+		SiteURL: "http://weixin.sogou.com/weixin?type=1&query=x",
+	}
+	outcome, err := svc.ProbeIcon(context.Background(), row)
+	if err != nil {
+		t.Fatalf("probe: %v", err)
+	}
+	if outcome.URL != page.URL+"/favicon.png" {
+		t.Fatalf("icon = %q, want the feed origin's icon %q", outcome.URL, page.URL+"/favicon.png")
+	}
+}
+
+// ---------------------------------------------------------------- per-site icons
+
+// A subscription whose declared site is not the publisher's page is probed at the feed's own
+// origin instead. Two real shapes: a channel <link> that is the feed document, and a relay's
+// landing page. Probing the declared address returns the feed bytes or an anti-bot page, so the
+// row ends up blank or wrong; the origin at least answers with the aggregator's own mark.
+func TestIconTargetFallsBackToTheFeedOrigin(t *testing.T) {
+	svc := &Service{}
+	cases := []struct{ name, feed, site, want string }{
+		{
+			"the site link is the feed document",
+			"https://www.blogsclub.org/feed.xml?sort=time",
+			"https://www.blogsclub.org/feed.xml",
+			"https://www.blogsclub.org/",
+		},
+		{
+			"the site is a relay's search page",
+			"https://plink.anyfeeder.com/weixin/dandureading",
+			"http://weixin.sogou.com/weixin?type=1&query=x",
+			"https://plink.anyfeeder.com/",
+		},
+		{
+			"an aggregator route",
+			"https://rss.example.com/coolapk/tuwen",
+			"https://rss.example.com",
+			"https://rss.example.com/",
+		},
+		{
+			"the publisher's own site is probed unchanged",
+			"https://blog.example.com/feed.xml",
+			"https://blog.example.com",
+			"https://blog.example.com",
+		},
+	}
+	for _, c := range cases {
+		if got := svc.iconTarget(c.feed, c.site); got != c.want {
+			t.Errorf("%s: iconTarget(%q, %q) = %q, want %q", c.name, c.feed, c.site, got, c.want)
+		}
+	}
+}
+
+// A feed whose declared site is not the publisher's page gets the aggregator's own mark, which is
+// at least true, instead of an empty row. This is the BlogsClub shape that used to settle as
+// "missing" because the probe fetched the feed document.
+func TestIconProbeUsesTheOriginForAnAggregatorFeed(t *testing.T) {
+	db := newTestDB(t)
+	svc := NewService(db, testFetcher(time.Second, ""), 2*time.Hour)
+
+	// The fixture is reachable; the subscription's feed URL points at it, while its site URL is
+	// the feed document itself — the same relationship BlogsClub publishes.
+	_, page := iconSite(t)
+	feedURL := page.URL + "/feed.xml"
+	svc.SetIcons(IconOptions{Resolver: icon.NewGuardedResolver(5*time.Second, netguard.AllowAll())})
+
+	row := &models.Feed{ID: "1", URL: feedURL, SiteURL: feedURL}
+	outcome, err := svc.ProbeIcon(context.Background(), row)
+	if err != nil {
+		t.Fatalf("probe: %v", err)
+	}
+	if outcome.URL != page.URL+"/favicon.png" {
+		t.Fatalf("icon = %q, want the site's icon %q", outcome.URL, page.URL+"/favicon.png")
 	}
 }

@@ -764,14 +764,15 @@ func (s *Service) ProbeIcon(ctx context.Context, feedRow *models.Feed) (IconProb
 		return IconProbeResult{Missing: true}, nil
 	}
 
-	// The same mistake has a second shape, found on a real import: a subscription pointing at a
-	// feed *endpoint* whose host is also the site host, so site_url ends up being that endpoint's
-	// origin. Every feed on a third-party aggregator then gets the aggregator's icon instead of
-	// the publisher's. The tell is the feed URL itself: same host, and a path that is not a feed
-	// document.
-	if isEndpointNotSite(feedRow.URL, siteURL) {
-		return IconProbeResult{Missing: true}, nil
-	}
+	// A subscription's icon belongs to whoever publishes the feed. When the declared site is not
+	// that publisher's page — it is the feed document itself, a relay's landing page, or an
+	// aggregator's route — the address worth probing is the feed's own origin, which is where the
+	// feed is served from and therefore the site the reader is actually following.
+	//
+	// Probing the declared address in those cases either returns the feed bytes (no icon at all)
+	// or a relay's anti-bot page, and the row ends up blank or wrong. Falling back to the feed's
+	// origin gives the aggregator's own mark, which is at least true.
+	siteURL = s.iconTarget(feedRow.URL, siteURL)
 
 	result, err := s.icons.Resolve(ctx, siteURL)
 	if err != nil {
@@ -783,12 +784,48 @@ func (s *Service) ProbeIcon(ctx context.Context, feedRow *models.Feed) (IconProb
 	return IconProbeResult{URL: result.URL, Source: result.Source}, nil
 }
 
+// iconTarget returns the address to probe for a subscription's icon.
+//
+// Three shapes have a site URL that is not the publisher's page, and all of them resolve to the
+// feed's own origin:
+//
+//	feed https://www.blogsclub.org/feed.xml?sort=time, site https://www.blogsclub.org/feed.xml
+//	     the channel <link> is the feed document; probing it returns the feed bytes
+//	feed https://plink.anyfeeder.com/weixin/x, site http://weixin.sogou.com/weixin?...
+//	     a relay's route with the upstream search page declared as the site
+//	feed https://rss.example.com/coolapk/tuwen, site https://rss.example.com
+//	     an aggregator route whose origin is the aggregator, not a publisher
+//
+// Anything else is the publisher's own page and is probed unchanged, because a site may declare
+// its icon only on the page the feed names.
+func (s *Service) iconTarget(feedURL, siteURL string) string {
+	if isEndpointNotSite(feedURL, siteURL) || isRelayHost(siteURL) {
+		if origin := originOf(feedURL); origin != "" {
+			return origin
+		}
+	}
+	return siteURL
+}
+
+// originOf returns scheme://host/ for a feed address, or "" when there is no usable host.
+func originOf(rawURL string) string {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		return ""
+	}
+	return parsed.Scheme + "://" + parsed.Host + "/"
+}
+
 // isEndpointNotSite reports whether a site URL is really the feed's own endpoint.
 //
 // A feed served from /feed.xml on the publisher's own host leaves site_url pointing at that host,
 // and probing it finds the publisher's icon — correct. A feed served from /coolapk/tuwen on an
 // aggregator leaves site_url pointing at the aggregator, and probing it finds the aggregator's
 // icon — wrong, and indistinguishable from the good case without looking at the feed URL.
+//
+// The third case is a feed whose channel <link> is the feed document itself, which is what
+// BlogsClub publishes: site_url and feed URL then agree exactly, and probing that address returns
+// the feed bytes rather than a page. Comparing the two paths catches it without guessing at hosts.
 func isEndpointNotSite(feedURL, siteURL string) bool {
 	feed, err := url.Parse(feedURL)
 	if err != nil || feed.Host == "" || (feed.Scheme != "http" && feed.Scheme != "https") {
@@ -804,7 +841,53 @@ func isEndpointNotSite(feedURL, siteURL string) bool {
 		// Different hosts: the site URL is a real second host, so it is the publisher's.
 		return false
 	}
+	if samePath(feed.Path, site.Path) {
+		// The declared site is the feed document. Whatever an icon probe found there describes
+		// the feed file, not the publisher.
+		return true
+	}
 	return !looksLikeFeedDocument(feed.Path)
+}
+
+// samePath compares two URL paths, ignoring a trailing slash and the empty path.
+func samePath(a, b string) bool {
+	a = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(a)), "/")
+	b = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(b)), "/")
+	if a == "" || b == "" {
+		return false
+	}
+	return a == b
+}
+
+// relayHosts are services that republish someone else's content behind their own address.
+//
+// A subscription through one of them has a site URL that belongs to the relay, so any icon found
+// there describes the relay. They are listed rather than inferred because the tell is a brand,
+// not a URL shape: a relay route and a real site page look identical.
+var relayHosts = []string{
+	"anyfeeder.com",
+	"wechat2rss.xlab.app",
+	"weixin.sogou.com",
+	"rssforever.com",
+	"rsshub.app",
+	"rsshub.rssforever.com",
+	"feeddd.org",
+	"werss.app",
+}
+
+// isRelayHost reports whether a site URL belongs to a content relay.
+func isRelayHost(siteURL string) bool {
+	parsed, err := url.Parse(siteURL)
+	if err != nil || parsed.Hostname() == "" {
+		return false
+	}
+	host := strings.ToLower(parsed.Hostname())
+	for _, relay := range relayHosts {
+		if host == relay || strings.HasSuffix(host, "."+relay) {
+			return true
+		}
+	}
+	return false
 }
 
 // looksLikeFeedDocument reports whether a path names a feed rather than a page.

@@ -48,6 +48,8 @@ const (
 	SourceAppleTouch Source = "apple-touch-icon"
 	// SourceManifest is icons[0] from a web app manifest.
 	SourceManifest Source = "manifest"
+	// SourceOpenGraph is the og:image or twitter:image social card.
+	SourceOpenGraph Source = "og-image"
 	// SourceFaviconICO is the /favicon.ico convention, the last resort.
 	SourceFaviconICO Source = "favicon-ico"
 )
@@ -97,9 +99,9 @@ func NewGuardedResolver(timeout time.Duration, guard netguard.Policy) *Resolver 
 // Resolve returns the best icon for a site.
 //
 // Candidates are tried in the order the design settled on: <link rel="icon">, then
-// apple-touch-icon, then the web app manifest, then the /favicon.ico convention. The first one
-// that answers with an image wins. A declared candidate that turns out not to be an image is
-// skipped rather than fatal — sites do publish broken links.
+// apple-touch-icon, then og:image, then the web app manifest, then the /favicon.ico convention.
+// The first one that answers with an image wins. A declared candidate that turns out not to be an
+// image is skipped rather than fatal — sites do publish broken links.
 func (r *Resolver) Resolve(ctx context.Context, siteURL string) (Result, error) {
 	siteURL = strings.TrimSpace(siteURL)
 	if siteURL == "" {
@@ -131,6 +133,15 @@ func (r *Resolver) Resolve(ctx context.Context, siteURL string) (Result, error) 
 		}
 		if found, ok := r.pickAndVerify(ctx, candidates, base); ok {
 			return Result{URL: found, Source: group.source}, nil
+		}
+	}
+
+	// P2.5: the social-card image. Plenty of sites ship no icon link at all but do declare
+	// og:image, and for a site with no favicon of its own that picture is the only mark it
+	// publishes. It ranks below the icon links because a card image is often a wide banner.
+	if candidates := declared["og-image"]; len(candidates) > 0 {
+		if found, ok := r.pickAndVerify(ctx, candidates, base); ok {
+			return Result{URL: found, Source: SourceOpenGraph}, nil
 		}
 	}
 
@@ -168,6 +179,11 @@ func (r *Resolver) readHTML(ctx context.Context, siteURL string) (map[string][]c
 	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+	// A page on a hotlink-protected CDN is rare, but a site behind one would otherwise answer
+	// 403 and be recorded as unreachable rather than iconless.
+	if referer := RefererFor(siteURL); referer != "" {
+		req.Header.Set("Referer", referer)
+	}
 
 	res, err := r.client.Do(req)
 	if err != nil {
@@ -224,7 +240,21 @@ func parseHead(body []byte, base *url.URL) (map[string][]candidate, string) {
 			// Nothing useful is declared after this point.
 			return out, manifest
 		}
-		if !hasAttr || string(name) != "link" {
+		if !hasAttr {
+			continue
+		}
+		if string(name) == "meta" {
+			// Social-card images live in <meta property="og:image"> rather than in a <link>.
+			attrs := readAttrs(tokenizer)
+			if content := resolveHref(attrs["content"], base); content != "" {
+				switch strings.ToLower(attrs["property"] + attrs["name"]) {
+				case "og:image", "og:image:url", "og:image:secure_url", "twitter:image":
+					out["og-image"] = append(out["og-image"], candidate{href: content})
+				}
+			}
+			continue
+		}
+		if string(name) != "link" {
 			continue
 		}
 
@@ -456,7 +486,7 @@ func (r *Resolver) isImage(ctx context.Context, rawURL string) bool {
 	if err != nil {
 		return false
 	}
-	req.Header.Set("User-Agent", userAgent)
+	r.prepare(req, rawURL)
 	req.Header.Set("Range", "bytes=0-0")
 
 	res, err := r.client.Do(req)
@@ -479,7 +509,7 @@ func (r *Resolver) headIsImage(ctx context.Context, rawURL string) (bool, bool) 
 	if err != nil {
 		return false, true
 	}
-	req.Header.Set("User-Agent", userAgent)
+	r.prepare(req, rawURL)
 
 	res, err := r.client.Do(req)
 	if err != nil {
@@ -496,6 +526,17 @@ func (r *Resolver) headIsImage(ctx context.Context, rawURL string) (bool, bool) 
 		return false, true
 	}
 	return isImageType(res.Header.Get("Content-Type")), true
+}
+
+// prepare sets the headers every outbound image request carries.
+//
+// The Referer is only added for the CDNs that demand one (see referer.go). Sending it everywhere
+// would break the sites that reject a foreign origin, which is most of them.
+func (r *Resolver) prepare(req *http.Request, rawURL string) {
+	req.Header.Set("User-Agent", userAgent)
+	if referer := RefererFor(rawURL); referer != "" {
+		req.Header.Set("Referer", referer)
+	}
 }
 
 // isImageType reports whether a Content-Type names an image.
