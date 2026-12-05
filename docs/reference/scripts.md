@@ -19,8 +19,7 @@
 | `design-fixtures.mjs` | 起一个带固定订阅树的临时实例（含文件夹与同站多源），供界面截图使用 | 已构建的二进制 | 否 |
 | `cdp-shot.mjs` | 用本机 Edge 的 CDP 驱动页面并截图，可带会话 cookie、点击与脚本 | 本机 Edge | 否 |
 | `verify-accent.mjs` | 验证强调色 5 套色板的全部对比度门槛；可从任意色相推导一整套 token | 无 | 否 |
-| `icons.mjs` 等 | 图标集生成与对照预览（`icons-preview.mjs`、`icons-shot.mjs`、`icons-verify.mjs`、`icon-gallery.mjs`、`icons-compare.mjs`）；一次性判据工具，用完即删，需要复现时从 Git 取 | 无 | 否 |
-| `cdp_shot.py` | 与 `cdp-shot.mjs` 同职责的 Python 旧实现，保留仅作对照 | Python `websocket` | 否 |
+| `icons.mjs` 等 | 图标集生成与对照预览（`icons-preview.mjs`、`icons-shot.mjs`、`icons-verify.mjs`、`icon-gallery.mjs`）；一次性判据工具，用完即删，需要复现时从 Git 取 | 无 | 否 |
 
 ## 1b. start.ps1 / start.sh
 
