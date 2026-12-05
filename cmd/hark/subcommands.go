@@ -16,6 +16,7 @@ import (
 	"github.com/hark/hark/internal/config"
 	"github.com/hark/hark/internal/database"
 	"github.com/hark/hark/internal/feedtext"
+	"github.com/hark/hark/internal/icon"
 	"github.com/hark/hark/internal/models"
 	"github.com/hark/hark/internal/snowflake"
 	"gorm.io/gorm"
@@ -31,12 +32,20 @@ func runSubcommand(name string, args []string) (handled bool, err error) {
 		return true, backfillIDs(args)
 	case "stats":
 		return true, stats(args)
+	case "icon-reset":
+		return true, iconReset(args)
+	case "backfill-source-host":
+		return true, backfillSourceHost(args)
 	default:
 		return false, nil
 	}
 }
 
 // openForMaintenance loads the config and database the same way the server does.
+//
+// The resolved path is printed on every run. The default data directory is relative to the working
+// directory, so a command run from the repository root finds the repository's own database; the
+// print makes that visible, and it is the only way to tell which file a command actually touched.
 func openForMaintenance() (*config.Config, *gorm.DB, error) {
 	cfg, err := config.Load()
 	if err != nil {
@@ -290,6 +299,147 @@ func stats(args []string) error {
 		fmt.Printf("warning: %d entries have markup in their description; run backfill-text\n", withMarkup)
 	}
 
+	return nil
+}
+
+// iconReset clears icon probe verdicts so the next poll looks again.
+//
+// Needed after the probe learns something new. A "missing" verdict is left alone for
+// HARK_ICON_RETRY_DAYS, so a site that publishes its mark somewhere the probe now reads — a
+// podcast cover in itunes:image, a social card in og:image — would otherwise stay blank for a
+// month. The same applies to a site_url that was stored wrong by an older parser.
+//
+// The etag and last_modified are cleared too, and that is the half that makes the site_url fix
+// land: a feed that answers 304 skips the metadata write, so a corrected channel <link> would not
+// be stored until the publisher happened to change something.
+//
+// Run it with the service stopped, like the other backfills.
+func iconReset(args []string) error {
+	fs := flag.NewFlagSet("icon-reset", flag.ContinueOnError)
+	dryRun := fs.Bool("dry-run", false, "report what would change without writing")
+	all := fs.Bool("all", false, "also reset feeds that already have an icon")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	_, db, err := openForMaintenance()
+	if err != nil {
+		return err
+	}
+
+	// GORM refuses an UPDATE with no WHERE as a guard against rewriting a whole table by accident.
+	// Rewriting every row is the point of --all, so the guard is satisfied with an explicit
+	// condition that states the intent rather than bypassed with AllowGlobalUpdate.
+	//
+	// The count and the update each build their own query: reusing one after Count() carries the
+	// statement it built, and the second call then emits an UPDATE with a FROM clause SQLite
+	// rejects.
+	countQuery := db.Model(&models.Feed{})
+	if !*all {
+		// A feed with a working icon has nothing to gain: the probe only runs while image is empty.
+		countQuery = countQuery.Where("image = ''")
+	}
+
+	var total int64
+	if err := countQuery.Count(&total).Error; err != nil {
+		return fmt.Errorf("count feeds: %w", err)
+	}
+
+	if *dryRun {
+		fmt.Printf("icon-reset: %d feeds would be re-probed (dry run)\n", total)
+		return nil
+	}
+
+	updates := map[string]any{
+		"icon_status":     "",
+		"icon_checked_at": nil,
+		"icon_fail_count": 0,
+		// Forces the next poll to be a full fetch, which is what re-reads the channel metadata.
+		"etag":          "",
+		"last_modified": "",
+	}
+	if *all {
+		updates["image"] = ""
+	}
+
+	updateQuery := db.Model(&models.Feed{}).Where("1 = 1")
+	if !*all {
+		updateQuery = updateQuery.Where("image = ''")
+	}
+	res := updateQuery.Updates(updates)
+	if res.Error != nil {
+		return fmt.Errorf("reset icons: %w", res.Error)
+	}
+
+	fmt.Printf("icon-reset: %d feeds will be re-probed on the next poll\n", res.RowsAffected)
+	return nil
+}
+
+// backfillSourceHost records the publishing host of existing entries.
+//
+// The column is written at ingest, so every row stored before it existed has an empty value and
+// its feed's articles all show the subscription's own mark. This fills them in one pass, which is
+// what makes a per-site icon appear without waiting for each entry to be re-fetched — and an
+// entry that has already been ingested is never fetched again.
+//
+// Run it with the service stopped: it rewrites a column that the poll also writes.
+func backfillSourceHost(args []string) error {
+	fs := flag.NewFlagSet("backfill-source-host", flag.ContinueOnError)
+	dryRun := fs.Bool("dry-run", false, "report what would change without writing")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	_, db, err := openForMaintenance()
+	if err != nil {
+		return err
+	}
+
+	// Feeds are read in one query and indexed by id; entries can number in the hundreds of
+	// thousands and one feed lookup per row would dominate the run.
+	var feeds []models.Feed
+	if err := db.Select("id", "site_url", "url").Find(&feeds).Error; err != nil {
+		return fmt.Errorf("load feeds: %w", err)
+	}
+	feedHost := make(map[string]string, len(feeds))
+	for _, f := range feeds {
+		site := f.SiteURL
+		if strings.TrimSpace(site) == "" {
+			site = f.URL
+		}
+		feedHost[f.ID] = icon.SourceHost(site)
+	}
+
+	var rows []models.Entry
+	if err := db.Select("id", "feed_id", "url", "source_host").Find(&rows).Error; err != nil {
+		return fmt.Errorf("load entries: %w", err)
+	}
+
+	changed := 0
+	for i := range rows {
+		row := &rows[i]
+		host := icon.SourceHost(row.URL)
+		if host == feedHost[row.FeedID] {
+			host = ""
+		}
+		if host == row.SourceHost {
+			continue
+		}
+		changed++
+		if *dryRun {
+			continue
+		}
+		if err := db.Model(&models.Entry{}).Where("id = ?", row.ID).
+			Update("source_host", host).Error; err != nil {
+			return fmt.Errorf("update %s: %w", row.ID, err)
+		}
+	}
+
+	if *dryRun {
+		fmt.Printf("backfill-source-host: %d of %d entries would be rewritten (dry run)\n", changed, len(rows))
+	} else {
+		fmt.Printf("backfill-source-host: rewrote %d of %d entries\n", changed, len(rows))
+	}
 	return nil
 }
 

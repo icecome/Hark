@@ -4,7 +4,7 @@
 
 ## 覆盖范围与读者
 
-- 覆盖：服务模式、`-health` 探针、三个维护子命令、退出码约定。
+- 覆盖：服务模式、`-health` 探针、五个维护子命令、退出码约定。
 - 读者：要运维或排查数据问题的维护者。
 - 定义位置：`cmd/hark/main.go`、`cmd/hark/subcommands.go`。
 
@@ -103,7 +103,52 @@ healthcheck:
 | 前置条件 | **必须停服务后执行** |
 | 输出 | 改写条数与失败原因 |
 
-## 6. stats
+## 6. icon-reset
+
+```bash
+./hark icon-reset [--dry-run] [--all]
+```
+
+| 参数 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `--dry-run` | 布尔 | false | 只统计将要重置的行数，不写库 |
+| `--all` | 布尔 | false | 连已有图标的源一起重置（会清空 `image`，下一次探测重新填） |
+
+作用：清掉图标探测结论，让下一次抓取重新判定。
+
+需要它的场景有两类：
+
+- 探测能力变了。`missing` 结论会保留 `HARK_ICON_RETRY_DAYS`（默认 30 天），站点新发布的 `og:image` 或播客封面不会被立刻发现。
+- `site_url` 存错了。旧版本把 `<atom:link rel="self">` 当成站点地址，改正解析器之后，已存的行不会自己更新。
+
+| 项目 | 说明 |
+| --- | --- |
+| 影响范围 | `feeds` 的 `icon_status`、`icon_checked_at`、`icon_fail_count`，以及 `etag`、`last_modified` |
+| 为什么清 ETag | 304 会跳过元数据写入，不清就永远拿不到修正后的 `site_url` |
+| 前置条件 | 建议先停服务；探测本身由调度器在恢复后完成 |
+| 输出 | `icon-reset: N feeds will be re-probed on the next poll` |
+
+## 7. backfill-source-host
+
+```bash
+./hark backfill-source-host [--dry-run]
+```
+
+| 参数 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `--dry-run` | 布尔 | false | 只统计将要改写的行数，不写库 |
+
+作用：为已有条目补写 `source_host`。
+
+这个字段在入库时写入，所以升级前存下的行全是空串，它们的订阅图标一律用源自己的图标。补写之后，聚合源的每条文章才能显示它真正来自哪个站点。条目一旦入库就不会再抓一次，因此不能靠重新抓取补齐。
+
+| 项目 | 说明 |
+| --- | --- |
+| 影响范围 | 只改 `entries.source_host` |
+| 前置条件 | 建议先停服务 |
+| 输出 | `backfill-source-host: rewrote N of M entries`，试运行输出 `would be rewritten` |
+
+## 8. stats
 
 ```bash
 ./hark stats

@@ -73,6 +73,8 @@ HARK_ADDR=":8099" HARK_DATA_DIR="./.testdata/a" ./dist/hark.exe
 
 # 子命令（与上面同一个默认 data/，所以不需要带变量）
 ./dist/hark.exe stats
+./dist/hark.exe icon-reset --dry-run
+./dist/hark.exe backfill-source-host --dry-run
 ./dist/hark.exe backfill-text --dry-run
 ./dist/hark.exe backfill-ids --dry-run
 ```
