@@ -323,9 +323,11 @@ body.is-resizing * {
   flex: 1;
 }
 
-/* The mark is 27px with an inset top highlight on top of the flat fill. The highlight is the whole
- * difference between "a blue square" and "a tile that catches the light": one 20% white line along
- * the top edge, which is the same cue Apple puts on every app icon raster. */
+/* The brand tile: the accent fill at 27px with the Hark mark inside it.
+ *
+ * The mark is drawn by BrandMark in `currentColor`, so this rule decides its colour. It follows
+ * --hs-on-brand rather than a literal white because the dark theme's accent is a bright blue that
+ * needs dark strokes, not light ones. */
 .brand-mark {
   display: grid;
   place-items: center;

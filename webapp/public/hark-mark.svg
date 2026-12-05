@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Hark">
+  <title>Hark</title>
+  <!--
+    The mark on its own, for a favicon slot that supplies its own background or for embedding where
+    the tile would be redundant. Same geometry as hark.svg; see that file for the construction.
+  -->
+  <g fill="none" stroke="#0075DB" stroke-width="58" stroke-linecap="round">
+    <path d="M172 112V400"/>
+    <path d="M172 244a84 84 0 0 1 168 0v156"/>
+  </g>
+</svg>

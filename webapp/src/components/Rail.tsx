@@ -6,6 +6,7 @@ import type { Selection } from "../lib/selection"
 import { type FeedSort, fieldLabel, sortDescription, sortFeeds, sortRows } from "../lib/sort"
 import { ALL_VIEWS, VIEWS, viewLabel } from "../lib/views"
 import { FeedAvatar } from "./FeedAvatar"
+import { BrandMark } from "./BrandMark"
 import { ScrollArea } from "./ScrollArea"
 import { ViewIcon } from "./ViewIcons"
 import {
@@ -15,7 +16,6 @@ import {
   IconLock,
   IconMore,
   IconPlus,
-  IconRss,
   IconSearch,
   IconSettings,
   IconStar,
@@ -234,7 +234,7 @@ export const Rail = memo(function Rail({
       <div className="rail-head">
         <div className="brand">
           <span className="brand-mark" aria-hidden>
-            <IconRss size={15} />
+            <BrandMark size={17} />
           </span>
           <span className="brand-name">Hark</span>
         </div>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Hark">
+  <title>Hark</title>
+  <!--
+    Hark's mark: a lowercase h whose shoulder is drawn as an arc.
+
+    The letter is the name; the arc is what the app does. A feed reader is where a signal arrives
+    and becomes something you read, and an arc leaving a stem is the shortest way to say
+    "incoming". One shape, not a letter plus a decoration, so it survives 16px in a tab and 512px
+    on a splash screen without changing what it is.
+
+    Geometry on a 512 grid, 58 stroke, round caps:
+      stem       x=172, y=112..400                    ascender and the whole left edge
+      shoulder   from (172,244), radius 84, to (340,244)   leaves the stem tangentially
+      right leg  x=340, y=244..400                    same weight as the stem, ends on the baseline
+
+    The arc's centre sits one radius above the baseline, so the shoulder meets the stem without a
+    seam and the counter stays open at the bottom: the shape reads as h, not as n.
+
+    This file is the tile: accent fill, white strokes, what a favicon and an app icon show. The
+    sidebar draws the same geometry inline through BrandMark, where the stroke follows the theme's
+    on-brand ink so the dark theme can use a dark stroke on its brighter accent.
+  -->
+  <rect width="512" height="512" rx="112" fill="#0075DB"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="58" stroke-linecap="round">
+    <path d="M172 112V400"/>
+    <path d="M172 244a84 84 0 0 1 168 0v156"/>
+  </g>
+</svg>

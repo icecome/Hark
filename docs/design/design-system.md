@@ -651,7 +651,19 @@ html[data-theme="dark"] {
 
 **从 vendored 源取字形的正确方式**：字形源在 `.iconwork/w400/package/rounded/*.svg`（已下载，`viewBox="0 -960 960 960"`）。静态页或原型里直接把需要的字形抽成 `<symbol>` 精灵表、用 `<use href="#i-name">` 引用，比把 `<path>` 内联到每处更省字节，也保证同一语义只有一个路径来源。千万**不要**凭记忆手抄 24 网格的旧路径——那是预览页第一版的错误做法。
 
-### 5.7 动效
+**产品标记不属于这套图标族**。图标是界面语汇，标记是产品身份：前者要在一屏里和文字抢注意力，后者只在品牌位出现。所以标记是自绘的描边几何，不套 Material 的字形规则，见 5.7。
+
+### 5.7 品牌标记
+
+产品标记是一个小写 **h**，它的肩部画成一道弧。
+
+- **字形即名字，弧即功能**。字母来自 "hark"，弧来自"信号到达"：阅读器是信号变成可读文字的地方，一道从竖笔离开的弧是这件事最短的说法。
+- **一个形状，不是字母加装饰**。所以 16px 的标签页图标和 512px 的启动图是同一个东西，只是尺寸不同。
+- **构造**（512 网格，58 描边，圆头）：竖笔 `x=172, y=112..400`；肩部从 `(172,244)` 起、半径 84 的弧到 `(340,244)`；右腿 `x=340, y=244..400`。弧心比基线高一个半径，肩部与竖笔相切接合，字怀在底部敞开——读作 h 而不是 n。
+- **颜色不进路径**。`webapp/public/hark.svg` 是图标瓦片（品牌色底、白描边），用于 favicon 与应用图标；侧栏由 `BrandMark` 内联同一份几何，描边走 `currentColor` 跟随 `--hs-on-brand`，暗色主题下品牌填充更亮，需要深色描边而不是白色。
+- **不新增描边宽度档位**。58/512 是唯一一档，任何尺寸都按比例缩放，不按尺寸换粗细——换了就不是同一个标记了。
+
+### 5.8 动效
 
 | Token | 值 | 用途 |
 | --- | --- | --- |
@@ -818,7 +830,7 @@ html[data-theme="dark"] {
 | 键盘顺序 | 品牌 → 搜索 → 视图 → 列表 → 订阅树 → 账号；与视觉顺序一致 |
 | 菜单键盘 | 焦点管理（面板 `tabIndex=-1` + 方向键 + Home/End + Esc + Enter）；`Tab` 不外溢；关闭后焦点归还触发元素 |
 | 右键菜单入口 | **必须补行尾「更多」按钮**（见 9.4） |
-| `prefers-reduced-motion` | 见 5.7 |
+| `prefers-reduced-motion` | 见 5.8 |
 | 颜色不是唯一线索 | 见 5.5 的形状判据互斥表 |
 
 ### 8.1 最大的可达性缺口（已纳入本期）
@@ -884,7 +896,7 @@ html[data-theme="dark"] {
 | E8 | `app.css:2415-2418` `.signin` | `background` 整条改为 `var(--hs-ground)` 单色，删 `radial-gradient(...)`。品牌表达改由登录卡片本身承载（`--hs-brand-container` 底），不用背景光晕——光晕不可验算，形状可验算 |
 | E9 | `app.css:1396-1401` `.article-body a` | **改墨色**：`color: var(--hs-ink-1)`，`text-decoration-color: var(--hs-ink-4)`（5.66，比正文浅一档，是标记不是强调），`text-decoration-thickness: 1px`，`text-underline-offset: 2px`。品牌色预算 E1 规定品牌色只表示未读，正文出现同一颜色会稀释该语义 |
 | E10 | `app.css:88-90` `::selection` | `var(--hs-accent-soft)` → `var(--hs-brand-container)` |
-| E11 | `app.css:2513-2521` reduced-motion | 按 5.7 重写（`animation-duration: 0.001ms` 对无限 shimmer 无效） |
+| E11 | `app.css:2513-2521` reduced-motion | 按 5.8 重写（`animation-duration: 0.001ms` 对无限 shimmer 无效） |
 | E12 | `app.css:2092` `.switch` | `--hs-surface-4` → `--hs-surface-3`，并加 1px `--hs-stroke` 描边 |
 | E13 | `app.css:2300` `.choice-row button[aria-pressed]` | 深色加 1px `--hs-stroke` 描边（见 5.4） |
 | E14 | `app.css:420-421` `.rail-search-clear` | 26px 硬编码 → 与 `.rail-search input` 一并由 `--hs-control-h-md`(32) 驱动 |
@@ -924,7 +936,7 @@ html[data-theme="dark"] {
 | --- | --- | --- |
 | 1 | `cd webapp && npm run build` | 退出码 0 |
 | 2 | `node scripts/check-tokens.mjs` | `missing 0`（提交门槛） |
-| 3 | `node scripts/verify.mjs` | `verified — 105 checks passed` |
+| 3 | `node scripts/verify.mjs` | `verified — 153 checks passed` |
 | 4 | `go vet ./...` | 无输出（证明没碰后端） |
 
 手测矩阵：3 视口（1440 / 1100 / 390）× 2 主题 × 5 流程。

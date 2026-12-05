@@ -1,7 +1,7 @@
 import { useState } from "react"
 
 import { ApiError, friendlyError, signIn, type SessionUser } from "../api"
-import { IconRss } from "../components/icons"
+import { BrandMark } from "../components/BrandMark"
 
 /**
  * The sign-in screen.
@@ -44,7 +44,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: (user: SessionUser) => void
       <div className="signin-card">
         <div className="signin-brand">
           <span className="brand-mark" aria-hidden>
-            <IconRss size={15} />
+            <BrandMark size={17} />
           </span>
           <span className="brand-name">Hark</span>
         </div>
