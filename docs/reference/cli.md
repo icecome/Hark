@@ -168,7 +168,7 @@ healthcheck:
 
 用途：修复后的冒烟检查，以及判断是否需要清理或建索引。
 
-## 7. 在容器内执行
+## 9. 在容器内执行
 
 镜像没有 shell，子命令的调用方式是让容器直接运行二进制：
 
@@ -213,7 +213,7 @@ HARK_DATA_DIR=./data ./hark icon-reset
 
 失败信息以 `hark: <错误>` 形式打印到标准错误。配置校验失败的常见原因见 [docs/operations/troubleshooting.md](../operations/troubleshooting.md)。
 
-## 9. 本地调试可执行文件的构建
+## 11. 本地调试可执行文件的构建
 
 ```bash
 go build -o dist/hark.exe ./cmd/hark
