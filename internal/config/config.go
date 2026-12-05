@@ -1,7 +1,10 @@
 // Package config loads every knob from the environment.
 //
 // The defaults are what a single-container deployment needs with no configuration at all: a
-// SQLite file under /data, a two-hour fetch interval, and the bundled renderer served from /web.
+// SQLite file under ./data, a two-hour fetch interval, and the bundled renderer served from
+// ./web. Paths are relative to the working directory, so running the binary from the repository
+// root uses the repository's own data/ directory — the same directory a maintenance command
+// finds when it is run there. The container image overrides all four with absolute paths.
 package config
 
 import (
@@ -76,11 +79,17 @@ type Config struct {
 }
 
 const (
-	defaultAddr            = ":8080"
-	defaultDataDir         = "/data"
-	defaultWebDir          = "/web"
-	defaultThemeDir        = "/theme"
-	defaultAppDir          = "/app"
+	defaultAddr = ":8080"
+	// Paths are relative to the working directory, not to the filesystem root. A binary run from
+	// the repository root then uses the repository's own data/, theme/ and webapp/dist — the same
+	// places a maintenance command run from that directory finds. An absolute default of "/data"
+	// resolved to D:\data on Windows and to /data on Linux, so a command run inside the repository
+	// silently operated on an empty database elsewhere. The container image sets all four to
+	// absolute paths, which is where the old values came from.
+	defaultDataDir         = "data"
+	defaultWebDir          = "web"
+	defaultThemeDir        = "theme"
+	defaultAppDir          = "webapp/dist"
 	defaultSessionDays     = 30
 	defaultSetupTokenHours = 24
 	defaultFetchInterval   = 2 * time.Hour

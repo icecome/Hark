@@ -46,6 +46,11 @@ func openForMaintenance() (*config.Config, *gorm.DB, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+
+	var feeds int64
+	if err := db.Table("feeds").Count(&feeds).Error; err == nil {
+		fmt.Printf("database: %s (%d feeds)\n", cfg.DBPath(), feeds)
+	}
 	return cfg, db, nil
 }
 
@@ -223,13 +228,12 @@ func stats(args []string) error {
 		return err
 	}
 
-	cfg, db, err := openForMaintenance()
+	_, db, err := openForMaintenance()
 	if err != nil {
 		return err
 	}
 
 	tables := []string{"users", "feeds", "entries", "subscriptions", "entry_reads", "collections", "lists"}
-	fmt.Printf("database: %s\n", cfg.DBPath())
 	for _, table := range tables {
 		var n int64
 		if err := db.Table(table).Count(&n).Error; err != nil {

@@ -66,12 +66,12 @@ node scripts/verify.mjs                   # verified — 139 checks passed
 # 自建前端
 cd webapp && npm install && npm run build # tsc -b 后 vite build，产物 webapp/dist
 
-# 本地起实例
-HARK_ADDR=":8099" HARK_DATA_DIR="./.testdata/a" \
-HARK_APP_DIR="./webapp/dist" HARK_THEME_DIR="./theme" \
-./dist/hark.exe
+# 本地起实例（路径默认相对当前工作目录，在仓库根不需要任何变量）
+HARK_ADDR=":8099" ./dist/hark.exe
+# 换数据目录时显式覆盖
+HARK_ADDR=":8099" HARK_DATA_DIR="./.testdata/a" ./dist/hark.exe
 
-# 子命令
+# 子命令（与上面同一个默认 data/，所以不需要带变量）
 ./dist/hark.exe stats
 ./dist/hark.exe backfill-text --dry-run
 ./dist/hark.exe backfill-ids --dry-run

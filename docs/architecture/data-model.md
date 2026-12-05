@@ -129,7 +129,7 @@
 `stats` 子命令输出各表的行数，用于判断是否需要清理或引入索引：
 
 ```
-docker compose exec hark /hark stats --data-dir /data
+docker compose exec hark /hark stats
 ```
 
 参数说明见 [docs/reference/cli.md](../reference/cli.md)。

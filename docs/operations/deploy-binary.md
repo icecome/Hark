@@ -34,23 +34,27 @@ go build -o dist/hark.exe ./cmd/hark
 
 ## 3. 运行
 
-最小可运行命令：
+在仓库根执行，全部路径都有相对当前工作目录的默认值，不需要任何变量：
 
 ```bash
-HARK_ADDR=":8099" \
-HARK_DATA_DIR="./.testdata/a" \
-HARK_APP_DIR="./webapp/dist" \
-HARK_THEME_DIR="./theme" \
 ./dist/hark.exe
 ```
 
-| 变量 | 作用 |
-| --- | --- |
-| `HARK_ADDR` | 监听端口，避免与已有服务冲突 |
-| `HARK_DATA_DIR` | 数据目录；指向工作区内便于删除重建 |
-| `HARK_APP_DIR` | 自建前端产物；不存在时自动回退 |
-| `HARK_WEB_DIR` | 兼容前端产物；只在本仓库之外准备好该目录时才需要设置 |
-| `HARK_THEME_DIR` | 主题包 |
+默认读 `data/`、`theme/`、`webapp/dist`。要换端口或换数据目录时再显式覆盖：
+
+```bash
+HARK_ADDR=":8099" HARK_DATA_DIR="./.testdata/a" ./dist/hark.exe
+```
+
+| 变量 | 默认 | 作用 |
+| --- | --- | --- |
+| `HARK_ADDR` | `:8080` | 监听端口 |
+| `HARK_DATA_DIR` | `data` | 数据目录；指向别处便于删除重建 |
+| `HARK_APP_DIR` | `webapp/dist` | 自建前端产物；不存在时自动回退到 `HARK_WEB_DIR` |
+| `HARK_WEB_DIR` | `web` | 兼容前端产物；只在本仓库之外准备好该目录时才需要设置 |
+| `HARK_THEME_DIR` | `theme` | 主题包 |
+
+路径默认相对当前工作目录，所以服务与维护子命令必须从同一个目录启动，否则会打开两个不同的数据库。子命令每次都会打印它实际打开的路径，见 [docs/reference/cli.md](../reference/cli.md)。
 
 首次启动会打印初始化令牌，浏览器打开 `http://127.0.0.1:8099/setup` 完成初始化。
 

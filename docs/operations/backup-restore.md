@@ -12,7 +12,7 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| 目录 | `HARK_DATA_DIR`，容器内为 `/data` |
+| 目录 | `HARK_DATA_DIR`；默认 `data`（相对工作目录），容器内为 `/data` |
 | 主文件 | `hark.db` |
 | 附属文件 | `hark.db-wal`、`hark.db-shm` |
 | 为什么不只拷主文件 | WAL 模式下未提交到主文件的写入在 `hark.db-wal` 里，只拷 `hark.db` 会丢最近数据 |

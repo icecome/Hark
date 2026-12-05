@@ -14,10 +14,10 @@
 | 变量 | 默认 | 类型 | 说明 |
 | --- | --- | --- | --- |
 | `HARK_ADDR` | `:8080` | string | 监听地址 |
-| `HARK_DATA_DIR` | `/data` | 路径 | SQLite 所在目录，备份单位 |
-| `HARK_WEB_DIR` | `/web` | 路径 | 兼容前端构建产物 |
-| `HARK_APP_DIR` | `/app` | 路径 | 自建前端构建产物；留空则回退到 `HARK_WEB_DIR` |
-| `HARK_THEME_DIR` | `/theme` | 路径 | 主题包目录 |
+| `HARK_DATA_DIR` | `data` | 路径 | SQLite 所在目录，备份单位；相对当前工作目录 |
+| `HARK_WEB_DIR` | `web` | 路径 | 兼容前端构建产物；相对当前工作目录 |
+| `HARK_APP_DIR` | `webapp/dist` | 路径 | 自建前端构建产物；留空则回退到 `HARK_WEB_DIR`；相对当前工作目录 |
+| `HARK_THEME_DIR` | `theme` | 路径 | 主题包目录；相对当前工作目录 |
 | `HARK_SESSION_DAYS` | `30` | 整数，最小 1 | 登录有效期（天） |
 | `HARK_SETUP_TOKEN_HOURS` | `24` | 整数 | 一次性令牌有效期（小时） |
 | `HARK_FETCH_INTERVAL_MINUTES` | `120` | 整数，最小 1 | 订阅源默认抓取间隔（分钟） |
@@ -46,9 +46,19 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| 默认 | `/data`，镜像内已声明 `VOLUME` |
+| 默认 | `data`，相对当前工作目录；镜像里覆盖为 `/data`，并声明了 `VOLUME` |
 | 内容 | `hark.db` 与 WAL 文件 |
 | 备份方式 | 备份整个目录，不能只拷 `hark.db` |
+
+默认值是相对路径而不是绝对路径，这是刻意的：在仓库根执行 `./hark stats` 与服务在同一个目录时，两者打开同一个文件。若默认写成 `/data`，Windows 上会解析成 `D:\data`、Linux 上解析成 `/data`，命令看起来执行成功却动的是另一个空库。
+
+相对路径的代价是从别的目录执行会得到另一个库，所以每条维护命令启动时都会打印它实际打开的路径：
+
+```
+database: data/hark.db (19 feeds)
+```
+
+容器里 `HARK_DATA_DIR=/data` 由 Dockerfile 显式设置，不受这条默认值影响。
 
 ### HARK_APP_DIR 与 HARK_WEB_DIR
 
