@@ -31,7 +31,39 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  # 发布前先跑一遍与 ci.yml 相同的门禁。
+  #
+  # 单独写而不是复用 ci.yml 的 workflow_call：这个仓库的 CI 是四个并行 job，其中验收那一步
+  # 需要先构建二进制再起本地实例；在这里重复三条命令比把 ci.yml 改造成可复用工作流更小，
+  # 而它挡住的是一类明确的事故——镜像推出去了，仓库却编译不过或验收不过。
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: go build ./cmd/hark
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Frontend type check and build
+        working-directory: webapp
+        run: |
+          npm ci
+          npx tsc -b
+          npx vite build
+      - name: Acceptance
+        run: |
+          go build -o dist/hark ./cmd/hark
+          node scripts/verify.mjs
+          node scripts/check-tokens.mjs
+          node scripts/verify-accent.mjs
+
   build-and-push:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

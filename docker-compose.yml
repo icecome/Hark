@@ -4,7 +4,12 @@ services:
     # 拉取运行：docker compose pull && docker compose up -d
     # 本地构建：docker compose up -d --build（image 只作本地标签），或把 image 换成 build: .
     image: ghcr.io/icecome/hark:${IMAGE_TAG:-latest}
-    user: "0:0"
+    # 镜像以 nonroot（uid 65532）运行，这里不覆盖 user：以 root 运行等于放弃镜像里
+    # 那条最小权限设计，而容器内并没有任何需要 root 的步骤。
+    #
+    # 代价是宿主机上的 ./data 必须由同一 uid 可写。首次部署前执行：
+    #   mkdir -p data && sudo chown -R 65532:65532 data
+    # 用命名卷（把 ./data 换成 data:/data）则不需要这一步。
     container_name: hark
     ports:
       - "18082:8080"
