@@ -51,6 +51,16 @@ export interface Entry {
   feedTitle: string
   /** The subscription's icon, shown beside the row so a mixed timeline still says where it is from. */
   feedImage: string
+  /**
+   * The icon of the site the article comes from, resolved per host on the server and cached.
+   *
+   * Empty when the article is on the subscription's own site, which is the common case; the row
+   * then uses `feedImage`. On an aggregator every row carries one, which is what keeps a list of a
+   * hundred different sites from being a column of the same logo.
+   */
+  sourceImage: string
+  /** The site the article comes from, for the tooltip. Empty on a single-site feed. */
+  sourceHost: string
   title: string
   url: string
   summary: string

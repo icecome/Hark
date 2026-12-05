@@ -174,6 +174,17 @@ const EntryRow = memo(function EntryRow({
 }) {
   const summary = plainText(entry.summary)
 
+  // The mark is the publisher's, not always the subscription's. An aggregator carries articles
+  // from a hundred sites; showing its own logo down every row would say nothing about any of them.
+  // The server resolves one icon per publishing host and caches it, so this is a field lookup
+  // rather than a request.
+  //
+  // The fallback order is: the article's own site icon, then the subscription's icon, then the
+  // initial. The title follows whichever icon is actually shown, so the letter that appears when
+  // both are missing belongs to the same site the row is about.
+  const mark = entry.sourceImage || entry.feedImage
+  const markTitle = entry.sourceImage ? entry.sourceHost : entry.feedTitle
+
   return (
     <div
       className="entry"
@@ -193,8 +204,8 @@ const EntryRow = memo(function EntryRow({
         <span className="entry-dot" aria-hidden />
 
         <FeedAvatar
-          src={entry.feedImage}
-          title={entry.feedTitle}
+          src={mark}
+          title={markTitle}
           className="entry-mark"
           textClassName="entry-mark-text"
         />
