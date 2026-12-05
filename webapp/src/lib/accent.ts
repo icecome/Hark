@@ -1,5 +1,5 @@
 /**
- * Accent theming: seven hand-tuned palettes plus a derivation path for an arbitrary hue.
+ * Accent theming: five hand-tuned palettes plus a derivation path for an arbitrary hex.
  *
  * The numbers here are the ones `scripts/verify-accent.mjs` checks; the script is the authority,
  * this module is the runtime copy. A preset is a whole set of roles, never a single hex — swapping
@@ -11,7 +11,7 @@
 
 export type AccentChoice =
   | { kind: "preset"; index: number }
-  | { kind: "custom"; hue: number }
+  | { kind: "custom"; hex: string }
 
 export type ThemeKind = "light" | "dark"
 
@@ -34,7 +34,7 @@ export interface AccentTokens {
 
 export interface AccentPalette {
   name: string
-  /** Registration hue, used for the spectrum handle readout only. */
+  /** Registration hue, used for nearest-name matching only (not a rendered value). */
   hue: number
   light: AccentTokens
   dark: AccentTokens
@@ -103,7 +103,8 @@ function chromaOf(hex: string): number {
   return s * Math.min(l, 1 - l)
 }
 
-function hslToHex(h: number, s: number, l: number): string {
+/** HSL → #RRGGBB. Exported so the picker's two controls share one colour conversion. */
+export function hslToHex(h: number, s: number, l: number): string {
   const k = (n: number) => (n + h / 30) % 12
   const a = s * Math.min(l, 1 - l)
   const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))
@@ -111,7 +112,8 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${to(f(0))}${to(f(8))}${to(f(4))}`
 }
 
-function hexToHsl(hex: string): { h: number; s: number; l: number } {
+/** #RRGGBB → HSL. Exported so the picker reads hue/saturation/lightness from the single draft hex. */
+export function hexToHsl(hex: string): { h: number; s: number; l: number } {
   const [r, g, b] = unitRgb(hex)
   const mx = Math.max(r, g, b)
   const mn = Math.min(r, g, b)
@@ -120,6 +122,14 @@ function hexToHsl(hex: string): { h: number; s: number; l: number } {
   if (d === 0) return { h: 0, s: 0, l }
   const s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn)
   return { h: hueOf(hex), s, l }
+}
+
+/** Accepts #RGB / #RRGGBB, with or without the leading #; rejects alpha and colour names. */
+export function normalizeHex(input: string): string | null {
+  const body = input.trim().replace(/^#/, "")
+  if (!/^(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(body)) return null
+  const full = body.length === 3 ? body.split("").map((c) => c + c).join("") : body
+  return `#${full.toUpperCase()}`
 }
 
 /** Fixed step in HSL lightness, as the spec requires (not a perceptual "darken a bit"). */
@@ -179,12 +189,10 @@ interface PresetRow {
 
 const ROWS: PresetRow[] = [
   { name: "蓝", hue: 208, inkL: "#005A9E", inkD: "#57AEFF", fillL: "#0075DB", fillD: "#299BFF", swD: "#1492FF", cL: "#EBF5FF", cD: "#1F3951" },
-  { name: "青", hue: 190, inkL: "#006F85", inkD: "#00BBE0", fillL: "#008099", fillD: "#29DBFF", swD: "#009DBD", cL: "#EBFCFF", cD: "#1D464E" },
-  { name: "绿", hue: 145, inkL: "#15753D", inkD: "#22C365", fillL: "#188646", fillD: "#49DF87", swD: "#1DA556", cL: "#EEFCF4", cD: "#1B462D" },
-  { name: "琥珀", hue: 40, inkL: "#8A5C00", inkD: "#E69900", fillL: "#9E6900", fillD: "#FFB829", swD: "#C78500", cL: "#FFF8EB", cD: "#4A3B1C" },
-  { name: "红", hue: 0, inkL: "#A80000", inkD: "#FF8585", fillL: "#EB0000", fillD: "#FF2929", swD: "#FF5252", cL: "#FFEBEB", cD: "#511F1F" },
   { name: "紫", hue: 280, inkL: "#68198F", inkD: "#CE93EC", fillL: "#AB45DE", fillD: "#B152E0", swD: "#BE70E6", cL: "#F7EEFC", cD: "#411F51" },
-  { name: "灰", hue: 0, inkL: "#545454", inkD: "#ABABAB", fillL: "#757575", fillD: "#949494", swD: "#8F8F8F", cL: "#F5F5F5", cD: "#383838" },
+  { name: "红", hue: 4, inkL: "#912018", inkD: "#ec918a", fillL: "#b8281e", fillD: "#e15147", swD: "#e66e65", cL: "#FDECEA", cD: "#4E1F1A" },
+  { name: "绿", hue: 150, inkL: "#2c6d4d", inkD: "#67c194", fillL: "#36835c", fillD: "#67c194", swD: "#6ec499", cL: "#E9F6EE", cD: "#173B2A" },
+  { name: "橙", hue: 24, inkL: "#9e450a", inkD: "#f4904e", fillL: "#c2550c", fillD: "#f28136", swD: "#f3873f", cL: "#FFF1E6", cD: "#4A2C13" },
 ]
 
 function tokens(ink: string, fill: string, container: string, swatch: string, dark: boolean): AccentTokens {
@@ -204,7 +212,7 @@ function tokens(ink: string, fill: string, container: string, swatch: string, da
   }
 }
 
-/** The seven presets, in the only order they may appear in the picker. */
+/** The five presets, in the only order they may appear in the picker. */
 export const PRESETS: AccentPalette[] = ROWS.map((row) => ({
   name: row.name,
   hue: row.hue,
@@ -212,32 +220,34 @@ export const PRESETS: AccentPalette[] = ROWS.map((row) => ({
   dark: tokens(row.inkD, row.fillD, row.cD, row.swD, true),
 }))
 
-/** Snap centres come from the *ink* hex, not from the registration hue. Grey has no hue. */
-const SNAP_CENTRES = PRESETS.filter((p) => chromaOf(p.light.accent) > 0.02).map((p) => ({
-  index: PRESETS.indexOf(p),
-  h: hueOf(p.light.accent),
-}))
-
-const SNAP_TOLERANCE = 6
-
-/** Pointer commits snap within ±6°; keyboard moves deliberately do not. */
-export function snapIndex(hue: number): number | null {
-  const h = ((hue % 360) + 360) % 360
-  for (const center of SNAP_CENTRES) {
-    const d = Math.abs(h - center.h)
-    if (Math.min(d, 360 - d) <= SNAP_TOLERANCE + 1e-9) return center.index
-  }
-  return null
+/** Colour name for a hex. Grey has no hue: without this guard #757575 would be called 红. */
+export function nameForHex(hex: string): string {
+  if (chromaOf(hex) < 0.02) return "自定义"
+  const h = hexToHsl(hex).h
+  const nearest = PRESETS.reduce<{ index: number; distance: number }>((best, preset, index) => {
+    const d = Math.abs(h - preset.hue)
+    const distance = Math.min(d, 360 - d)
+    return distance < best.distance ? { index, distance } : best
+  }, { index: 0, distance: 361 })
+  return nearest.distance <= 30 ? PRESETS[nearest.index]!.name : "自定义"
 }
 
-/** Palette for one choice. Custom hues derive a full set; snapped pointers store a preset instead. */
+/** Palette for one choice. A custom hex derives a whole set from its own hue and saturation. */
+// Derived palettes are cached per hex. `anchor` and `scan` sample up to a thousand lightness
+// steps each and the picker asks for a palette on every pointer move while the spectrum is being
+// dragged, so the same hex was recomputed dozens of times per second. The cache is unbounded in
+// principle and bounded in practice: it only grows with distinct hexes the reader has painted.
+const derivedCache = new Map<string, AccentPalette>()
+
 export function paletteFor(choice: AccentChoice): AccentPalette {
   if (choice.kind === "preset") {
     return PRESETS[choice.index] ?? PRESETS[0]!
   }
 
-  const h = ((choice.hue % 360) + 360) % 360
-  const s = 1
+  const cached = derivedCache.get(choice.hex)
+  if (cached) return cached
+
+  const { h, s } = hexToHsl(choice.hex)
   const inkL = anchor(h, s, 0.33, (x) => minOver(x, LIGHT_PAPERS) >= 4.5 + MARGIN)
   const inkD = anchor(h, s, 0.58, (x) => minOver(x, DARK_PAPERS) >= 4.5 + MARGIN)
   const fillL = anchor(h, s, 0.42, (x) => contrast("#FFFFFF", x) >= 4.5 + MARGIN)
@@ -246,25 +256,30 @@ export function paletteFor(choice: AccentChoice): AccentPalette {
   const cL = scan(h, s * 0.3, (x) => contrast(inkL, x) >= 4.5 + MARGIN, "max")
   const cD = scan(h, s * 0.28, (x) => contrast(inkD, x) >= 4.5 + MARGIN, "min")
 
-  const nearest = PRESETS.reduce<{ index: number; distance: number }>((best, preset, index) => {
-    const d = Math.abs(h - preset.hue)
-    const distance = Math.min(d, 360 - d)
-    return distance < best.distance ? { index, distance } : best
-  }, { index: 0, distance: 361 })
-
-  const name = nearest.distance <= 30 ? PRESETS[nearest.index]!.name : "自定义"
-  return {
-    name,
+  const palette: AccentPalette = {
+    name: nameForHex(choice.hex),
     hue: h,
     light: tokens(inkL, fillL, cL, fillL, false),
     dark: tokens(inkD, fillD, cD, swD, true),
   }
+  derivedCache.set(choice.hex, palette)
+  return palette
 }
 
-/** Human-readable name for the readout row and the slider's aria-valuetext. */
+/** Human-readable name for the readout row and the sliders' aria-valuetext. */
 export function accentName(choice: AccentChoice): string {
   const palette = paletteFor(choice)
-  return choice.kind === "custom" ? `${palette.name} ${choice.hue.toFixed(1)}°` : palette.name
+  return choice.kind === "custom" ? `${palette.name} ${choice.hex.toUpperCase()}` : palette.name
+}
+
+/**
+ * Old saves stored a hue instead of a hex. Reuse the original s=1 algorithm and keep its light
+ * fill as the migration hex, so an old custom colour keeps its identity under the new rules.
+ */
+export function legacyHueToHex(hue: number): string {
+  const h = ((hue % 360) + 360) % 360
+  const fill = anchor(h, 1, 0.42, (x) => contrast("#FFFFFF", x) >= 4.5 + MARGIN)
+  return normalizeHex(fill) ?? "#0075DB"
 }
 
 /** Writes one theme's roles as inline custom properties on :root. Inline wins over tokens.css. */

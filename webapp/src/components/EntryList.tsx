@@ -60,7 +60,7 @@ export const EntryList = memo(function EntryList({
     <>
       <div className="pane-head">
         <div className="pane-title-row">
-          <button className="icon-btn rail-toggle" onClick={onOpenRail} aria-label="打开订阅列表">
+          <button className="icon-btn rail-toggle" onClick={onOpenRail} aria-label="打开侧栏订阅列表">
             <IconMenu size={17} />
           </button>
           <h1 className="pane-title">{title}</h1>
@@ -69,8 +69,8 @@ export const EntryList = memo(function EntryList({
           <button
             className="icon-btn"
             onClick={onRefresh}
-            title="抓取所有订阅源，然后刷新列表"
-            aria-label="抓取所有订阅源，然后刷新列表"
+            title="刷新所有订阅源，然后重新加载列表"
+            aria-label="刷新所有订阅源，然后重新加载列表"
             disabled={loading}
           >
             <IconRefresh size={16} />
@@ -79,8 +79,8 @@ export const EntryList = memo(function EntryList({
             className="icon-btn"
             data-on={unreadOnly ? "true" : "false"}
             onClick={onToggleUnreadOnly}
-            title={unreadOnly ? "只看未读，点击显示全部" : "显示全部，点击只看未读"}
-            aria-label={unreadOnly ? "只看未读，点击显示全部" : "显示全部，点击只看未读"}
+            title={unreadOnly ? "当前只显示未读，点击显示全部文章" : "当前显示全部文章，点击只看未读"}
+            aria-label={unreadOnly ? "当前只显示未读，点击显示全部文章" : "当前显示全部文章，点击只看未读"}
             aria-pressed={unreadOnly}
           >
             {/* Both arms are the same 16px box so the button does not resize when toggled, and
@@ -92,8 +92,8 @@ export const EntryList = memo(function EntryList({
           <button
             className="icon-btn"
             onClick={onMarkAllRead}
-            title="把当前列表标为已读"
-            aria-label="把当前列表标为已读"
+            title="将当前列表全部标记为已读"
+            aria-label="将当前列表全部标记为已读"
           >
             <IconCheck size={16} />
           </button>
@@ -103,7 +103,7 @@ export const EntryList = memo(function EntryList({
       <ScrollArea className="entry-list" onContextMenu={onAreaMenu}>
         {error && (
           <div className="center-state" style={{ height: "auto", paddingTop: 48 }} role="alert">
-            <span className="state-title">列表没能加载</span>
+            <span className="state-title">列表加载失败</span>
             <span className="state-body">{error}</span>
             <button className="btn btn-sm" onClick={onRetry} style={{ marginTop: 12 }}>
               重试
@@ -118,9 +118,9 @@ export const EntryList = memo(function EntryList({
             <span className="state-mark">
               <IconRss size={20} />
             </span>
-            <span className="state-title">这里还没有文章</span>
+            <span className="state-title">暂无文章</span>
             <span className="state-body">
-              {unreadOnly ? "当前筛选下没有未读文章。" : "订阅一个源之后，它的文章会出现在这里。"}
+              {unreadOnly ? "当前筛选条件下没有未读文章。" : "添加订阅源后，其文章会显示在这里。"}
             </span>
           </div>
         )}
@@ -228,7 +228,7 @@ const EntryRow = memo(function EntryRow({
         )}
       </button>
       {onMore && (
-        <button className="row-more" aria-label="文章更多操作" onClick={(event) => onMore(event, entry)}>
+        <button className="row-more" aria-label={`${entry.title} 的更多操作`} onClick={(event) => onMore(event, entry)}>
           <IconMore size={14} />
         </button>
       )}

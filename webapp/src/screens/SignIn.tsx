@@ -49,7 +49,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: (user: SessionUser) => void
           <span className="brand-name">Hark</span>
         </div>
         <h1 className="signin-title">登录</h1>
-        <p className="signin-desc">用一个账号读全部订阅。本实例不开放注册，账号由管理员开通。</p>
+        <p className="signin-desc">用一个账号阅读全部订阅。本实例不开放注册，账号由管理员创建。</p>
 
         <form onSubmit={submit}>
           <div className="field">

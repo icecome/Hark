@@ -51,7 +51,7 @@ export const Reader = memo(function Reader({
   return (
     <article className="reader" data-type={font} data-size={size}>
       <div className="reader-head">
-        <button className="icon-btn reader-back" onClick={onBack} aria-label="返回列表">
+        <button className="icon-btn reader-back" onClick={onBack} aria-label="返回文章列表">
           <IconArrowLeft size={17} />
         </button>
         <span className="head-title">{entry?.feedTitle ?? "阅读"}</span>
@@ -71,8 +71,8 @@ export const Reader = memo(function Reader({
               href={entry.url}
               target="_blank"
               rel="noreferrer noopener"
-              title="在原文中打开"
-              aria-label="在原文中打开"
+              title="在原文页面打开"
+              aria-label="在原文页面打开"
             >
               <IconExternal size={16} />
             </a>
@@ -90,7 +90,7 @@ export const Reader = memo(function Reader({
             <span className="state-mark">
               <IconRss size={20} />
             </span>
-            <span className="state-title">这篇文章没能打开</span>
+            <span className="state-title">文章打开失败</span>
             <span className="state-body">{loadError}</span>
             <button className="btn btn-sm" onClick={onRetry} style={{ marginTop: 12 }}>
               重试
@@ -103,9 +103,9 @@ export const Reader = memo(function Reader({
             <span className="state-mark">
               <IconRss size={20} />
             </span>
-            <span className="state-title">选一篇文章开始阅读</span>
+            <span className="state-title">选择一篇文章开始阅读</span>
             <span className="state-body">
-              左侧列表里的未读文章带一个蓝点。读过的文章会保留，随时可以回来。
+              左侧列表中的未读文章带一个圆点标记。已读文章会保留，可随时重新打开。
             </span>
           </div>
         )}
@@ -140,10 +140,10 @@ export const Reader = memo(function Reader({
                     className="btn btn-sm btn-quiet"
                     onClick={onExtract}
                     disabled={extracting}
-                    title="抓取原文正文，去掉导航与广告"
+                    title="提取原文正文，去除导航与广告"
                   >
                     <IconText size={13} />
-                    {extracting ? "抓取中…" : "抓取全文"}
+                    {extracting ? "提取中…" : "提取全文"}
                   </button>
                 )}
               </span>
@@ -159,7 +159,7 @@ export const Reader = memo(function Reader({
               <div className="article-body" dangerouslySetInnerHTML={{ __html: html }} />
             ) : (
               <p className="article-body" style={{ color: "var(--hs-ink-3)" }}>
-                这篇文章没有附正文。可以试试「抓取全文」，或者直接阅读原文。
+                这篇文章没有正文内容。可以尝试「提取全文」，或直接阅读原文。
               </p>
             )}
 

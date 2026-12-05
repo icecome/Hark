@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 
-import { type Category, type Feed, friendlyError, updateSubscription } from "../api"
+import { type Category, type Feed, feedErrorText, friendlyError, updateSubscription } from "../api"
 import { useFocusTrap } from "../hooks/useFocusTrap"
 import { VIEWS } from "../lib/views"
 import { CategoryPicker } from "./CategoryPicker"
@@ -140,11 +140,11 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
       if (result.errorMessage) {
         // The address was kept but still cannot be read. The sheet stays open with the reason, so
         // the next correction starts from the field the reader is already looking at.
-        setError(`地址已保存，但暂时读不到：${result.errorMessage}`)
+        setError(`地址已保存，但暂时无法读取：${feedErrorText(result.errorMessage)}`)
         onSaved(result.feedId)
         return
       }
-      toast.notify(patch.url !== undefined ? "已更新订阅地址" : "已更新订阅")
+      toast.notify(patch.url !== undefined ? "已更新订阅地址" : "订阅已更新")
       onSaved(result.feedId)
       onClose()
     } catch (err) {
@@ -189,13 +189,13 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
               <div className="row-main">
                 <div className="row-title">{title.trim() || feed.title}</div>
                 <div className="row-sub">{feed.url}</div>
-                {feed.error && <div className="error-text">{feed.error}</div>}
+                {feed.error && <div className="error-text">{feedErrorText(feed.error)}</div>}
               </div>
             </div>
 
             <div className="field">
               <label htmlFor="edit-feed-title">标题</label>
-              <p className="hint">此订阅的自定义标题，留空则使用源本身的标题。</p>
+              <p className="hint">该订阅源的自定义标题。留空则使用订阅源自带的标题。</p>
               <div className="field-row">
                 <input
                   id="edit-feed-title"
@@ -211,7 +211,7 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
                   type="button"
                   onClick={() => setTitle("")}
                   disabled={busy || title === ""}
-                  title="清空自定义标题，改用源本身的标题"
+                  title="清空自定义标题，改用订阅源自带的标题"
                 >
                   恢复默认
                 </button>
@@ -222,8 +222,8 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
               <label htmlFor="edit-feed-url">订阅地址</label>
               <p className="hint">
                 {changingAddress
-                  ? "换地址会把这条订阅指向新的源；原源下已下载的文章不会跟过来。"
-                  : "支持 rsshub:// 开头的路径。改动会先由服务端抓取确认，再保存。"}
+                  ? "更换地址会把该订阅源指向新的地址；原订阅源下已下载的文章不会随之迁移。"
+                  : "支持以 rsshub:// 开头的路径。修改后服务端会先抓取验证，再保存。"}
               </p>
               <input
                 id="edit-feed-url"
@@ -236,8 +236,8 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
             </div>
 
             <div className="field">
-              <label htmlFor="edit-feed-category">分类</label>
-              <p className="hint">留空表示不归入文件夹。可以填一个新名字，也可以从已有的里选。</p>
+              <label htmlFor="edit-feed-category">文件夹</label>
+              <p className="hint">留空表示不归入文件夹。可以输入新名称，也可以从已有文件夹中选择。</p>
               <CategoryPicker
                 id="edit-feed-category"
                 value={category}
@@ -250,15 +250,15 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
 
             <div className="card edit-flags">
               <SwitchRow
-                title="私密订阅"
-                desc="开启后，这条订阅不参与公开的分享与统计。"
+                title="私密订阅源"
+                desc="开启后，配合「隐藏私密订阅源」设置可将其从汇总时间线中排除；订阅源本身仍可单独打开。"
                 checked={isPrivate}
                 onChange={setIsPrivate}
                 disabled={busy}
               />
               <SwitchRow
-                title="在时间线上隐藏"
-                desc="开启后，这条订阅的文章不出现在汇总时间线里，单独打开仍可阅读。"
+                title="从时间线隐藏"
+                desc="开启后，该订阅源的文章不会出现在任何汇总时间线中，单独打开仍可阅读。"
                 checked={hideFromTimeline}
                 onChange={setHideFromTimeline}
                 disabled={busy}
@@ -285,12 +285,18 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
             </div>
           </div>
 
+          {error && (
+            <p className="error-text" role="alert">
+              {error}
+            </p>
+          )}
+
           <div className="dialog-actions edit-feed-actions">
             <button className="btn btn-quiet" type="button" onClick={onClose} disabled={busy}>
               取消
             </button>
             <button className="btn btn-primary" type="submit" disabled={busy}>
-              {busy ? (changingAddress ? "正在抓取新地址…" : "保存中…") : "更新"}
+              {busy ? (changingAddress ? "正在验证新地址…" : "保存中…") : "保存"}
             </button>
           </div>
         </form>

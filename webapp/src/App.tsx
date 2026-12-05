@@ -89,9 +89,6 @@ import {
 import { ALL_VIEWS, VIEWS } from "./lib/views"
 import { SignIn } from "./screens/SignIn"
 
-/** How many articles one page holds. The server caps it at 100. */
-const PAGE_SIZE = 30
-
 export default function App() {
   return (
     <ToastProvider>
@@ -190,6 +187,10 @@ function ReaderShell({
   const [searchResults, setSearchResults] = useState<Entry[] | null>(null)
   const [searching, setSearching] = useState(false)
 
+  // The window's opening state comes from the account's preferences, but only once: `started`
+  // records that the first load has been applied, so a preference saved later in the settings
+  // window does not yank the reader back to the default view mid-session.
+  const started = useRef(false)
   const [unreadOnly, setUnreadOnly] = useState(false)
   /** The view tab for the aggregate timelines; -1 shows every view. */
   const [activeView, setActiveView] = useState(ALL_VIEWS)
@@ -262,9 +263,20 @@ function ReaderShell({
 
   // Preferences live on the server so they follow the account; a failure here is not worth a
   // banner, because every field has a working default.
+  //
+  // The first answer also seeds the window: which view tab is showing and whether the list starts
+  // filtered. Only the first — a reader who saves a new default in the settings window is not
+  // asking to be teleported out of the list they are reading, so later answers update the stored
+  // values without touching the live state.
   useEffect(() => {
     getPreferences()
-      .then(setPreferences)
+      .then((next) => {
+        setPreferences(next)
+        if (started.current) return
+        started.current = true
+        setActiveView(next.defaultView)
+        setUnreadOnly(next.defaultUnreadOnly)
+      })
       .catch(() => setPreferences(DEFAULT_PREFERENCES))
   }, [])
 
@@ -335,7 +347,12 @@ function ReaderShell({
 
   const key = selectionKey(selection)
   const selectionRef = useRef(key)
-  selectionRef.current = key
+  // Written in an effect rather than during render: React 19 may render a component more than
+  // once for one commit, and a ref assigned mid-render keeps the last attempt rather than the
+  // committed result.
+  useEffect(() => {
+    selectionRef.current = key
+  }, [key])
 
   /** Re-reads the header count without touching the list. Used after a read-state change. */
   const refreshScopeUnread = useCallback(async () => {
@@ -367,7 +384,7 @@ function ReaderShell({
       try {
         const page = await listEntries({
           ...scoped,
-          limit: PAGE_SIZE,
+          limit: preferences.pageSize,
           before,
         })
         // A slow answer for a selection the reader already left must not overwrite the new one.
@@ -395,7 +412,7 @@ function ReaderShell({
         // A count is decoration next to the list; a failure here must not replace the list's error.
       }
     },
-    [baseQuery, emptySelection, key, unreadOnly],
+    [baseQuery, emptySelection, key, preferences.pageSize, unreadOnly],
   )
 
   // Switching what the column shows resets everything tied to the old selection: the open article,
@@ -461,7 +478,7 @@ function ReaderShell({
         setDetailLoading(false)
       }
 
-      if (!entry.read) {
+      if (!entry.read && preferences.markReadOnOpen) {
         // Fire and forget: the reading pane should not wait on a read mark, and a failure is
         // repaired by the next load.
         void setRead(entry.id, true)
@@ -477,7 +494,7 @@ function ReaderShell({
           .catch(() => undefined)
       }
     },
-    [refreshSidebar],
+    [preferences.markReadOnOpen, refreshSidebar],
   )
 
   const retryOpenEntry = useCallback(() => {
@@ -538,7 +555,7 @@ function ReaderShell({
     try {
       const content = await fetchFullText(detail.entry.id)
       setDetail((current) => (current ? { ...current, fullText: content } : current))
-      toast.notify("已抓取全文")
+      toast.notify("已提取全文")
     } catch (err) {
       setExtractError(friendlyError(err))
     } finally {
@@ -584,7 +601,7 @@ function ReaderShell({
         setSearchResults((current) => (current ? patch(current) : null))
         void refreshSidebar()
         void refreshScopeUnread()
-        toast.notify("该订阅已全部标为已读")
+        toast.notify("该订阅源的文章已全部标记为已读")
       } catch (err) {
         toast.fail(friendlyError(err))
       }
@@ -657,7 +674,7 @@ function ReaderShell({
         await navigator.clipboard.writeText(text)
         toast.notify(`已复制${what}`)
       } catch {
-        toast.fail("复制失败，浏览器拒绝了剪贴板访问")
+        toast.fail("复制失败：浏览器未授予剪贴板权限")
       }
     },
     [toast],
@@ -719,7 +736,7 @@ function ReaderShell({
         {
           kind: "item",
           id: "above",
-          label: "将以上标记为已读",
+          label: "将上方文章标记为已读",
           icon: <IconDoneAll size={16} />,
           disabled: above.every((item) => item.read),
           onSelect: () => void patchRead(above, true),
@@ -727,7 +744,7 @@ function ReaderShell({
         {
           kind: "item",
           id: "below",
-          label: "将以下标记为已读",
+          label: "将下方文章标记为已读",
           icon: <IconDoneAll size={16} />,
           disabled: below.every((item) => item.read),
           onSelect: () => void patchRead(below, true),
@@ -738,14 +755,14 @@ function ReaderShell({
           id: "copy-link",
           label: "复制文章链接",
           icon: <IconLink size={16} />,
-          onSelect: () => void copyToClipboard(entry.url, "链接"),
+          onSelect: () => void copyToClipboard(entry.url, "文章链接"),
         },
         {
           kind: "item",
           id: "copy-id",
-          label: "复制条目 ID",
+          label: "复制文章 ID",
           icon: <IconCopy size={16} />,
-          onSelect: () => void copyToClipboard(entry.id, "条目 ID"),
+          onSelect: () => void copyToClipboard(entry.id, "文章 ID"),
         },
       ]
     },
@@ -767,29 +784,29 @@ function ReaderShell({
         id: `folder-${name}`,
         label: name,
         checked: feed.category === name,
-        onSelect: () => void changeFeed({ feedId: feed.id, category: name }, `已归档到「${name}」`),
+        onSelect: () => void changeFeed({ feedId: feed.id, category: name }, `已移到文件夹「${name}」`),
       })),
       { kind: "separator" as const },
       {
         kind: "item",
         id: "folder-new",
-        label: "新建分类…",
+        label: "新建文件夹…",
         icon: <IconFolder size={16} />,
         onSelect: () =>
           void dialog.open({
-            title: "新建分类",
-            description: `把「${feed.title}」放进一个新分类。`,
-            label: "分类名称",
+            title: "新建文件夹",
+            description: `把「${feed.title}」放进一个新文件夹。`,
+            label: "文件夹名称",
             placeholder: "例如：设计、技术、稍后读",
             confirmLabel: "创建",
             onSubmit: async (value) => {
               // A folder is name plus view, so a label that exists under another view tab is a
               // different folder and does not block this one.
               if (categories.some((item) => item.name === value && item.view === feed.view)) {
-                return "这个分类已经存在"
+                return "该文件夹已存在"
               }
               await updateSubscription({ feedId: feed.id, category: value })
-              toast.notify(`已归档到「${value}」`)
+              toast.notify(`已移到文件夹「${value}」`)
               void refreshSidebar()
             },
           }),
@@ -806,7 +823,7 @@ function ReaderShell({
         id: `view-${item.value}`,
         label: item.label,
         checked: feed.view === item.value,
-        onSelect: () => void changeFeed({ feedId: feed.id, view: item.value }, `已改为「${item.label}」视图`),
+        onSelect: () => void changeFeed({ feedId: feed.id, view: item.value }, `已移到「${item.label}」视图`),
       })),
     [changeFeed],
   )
@@ -827,7 +844,7 @@ function ReaderShell({
               : [...list.feedIds, feed.id]
             void updateList({ id: list.id, feedIds })
               .then(() => {
-                toast.notify(member ? `已从「${list.title}」移除` : `已加入「${list.title}」`)
+                toast.notify(member ? `已从列表「${list.title}」中移除` : `已加入列表「${list.title}」`)
                 void refreshSidebar()
               })
               .catch((err) => toast.fail(friendlyError(err)))
@@ -858,7 +875,7 @@ function ReaderShell({
               confirmLabel: "创建",
               onSubmit: async (value) => {
                 await createList({ name: value, feedIds: [feed.id] })
-                toast.notify(`已创建「${value}」`)
+                toast.notify(`已创建列表「${value}」`)
                 void refreshSidebar()
               },
             }),
@@ -873,7 +890,7 @@ function ReaderShell({
       {
         kind: "item",
         id: "mark-read",
-        label: "标记为已读",
+        label: "全部标记为已读",
         icon: <IconMarkRead size={16} />,
         onSelect: () => {
           void markFeedRead(feed.id, true)
@@ -883,7 +900,7 @@ function ReaderShell({
               setEntries(patch)
               setSearchResults((current) => (current ? patch(current) : null))
               void refreshSidebar()
-              toast.notify("该订阅已全部标为已读")
+              toast.notify("该订阅源的文章已全部标记为已读")
             })
             .catch((err) => toast.fail(friendlyError(err)))
         },
@@ -891,12 +908,12 @@ function ReaderShell({
       {
         kind: "item",
         id: "refresh",
-        label: "刷新订阅",
+        label: "立即刷新",
         icon: <IconRefresh size={16} />,
         onSelect: () => {
           void refreshFeed(feed.id)
             .then((added) => {
-              toast.notify(added > 0 ? `已抓取，新增 ${added} 篇` : "已抓取，没有新文章")
+              toast.notify(added > 0 ? `已刷新，新增 ${added} 篇` : "已刷新，没有新文章")
               void refreshSidebar()
               void loadPage()
             })
@@ -906,18 +923,18 @@ function ReaderShell({
       {
         kind: "item",
         id: "rename",
-        label: "重命名订阅",
+        label: "重命名订阅源",
         icon: <IconPen size={16} />,
         onSelect: () =>
           void dialog.open({
-            title: "重命名订阅",
+            title: "重命名订阅源",
             label: "显示名称",
             initial: feed.title,
             confirmLabel: "保存",
             onSubmit: async (value) => {
               if (value === feed.title) return
               await updateSubscription({ feedId: feed.id, title: value })
-              toast.notify("已重命名")
+              toast.notify("已重命名订阅源")
               void refreshSidebar()
             },
           }),
@@ -935,21 +952,21 @@ function ReaderShell({
       {
         kind: "item",
         id: "to-list",
-        label: "添加订阅源到列表",
+        label: "加入列表",
         icon: <IconPlaylistAdd size={16} />,
         submenu: listSubmenu(feed),
       },
       {
         kind: "item",
         id: "to-folder",
-        label: "移动至分类",
+        label: "移到文件夹",
         icon: <IconMoveFile size={16} />,
         submenu: folderSubmenu(feed),
       },
       {
         kind: "item",
         id: "to-view",
-        label: "更改为其他视图",
+        label: "更改视图",
         icon: <IconLayers size={16} />,
         submenu: viewSubmenu(feed),
       },
@@ -986,7 +1003,7 @@ function ReaderShell({
         onSelect: () =>
           void dialog.open({
             title: "取消订阅",
-            description: `取消订阅「${feed.title}」？已经下载的文章会保留，重新订阅后仍然可见。`,
+            description: `确定取消订阅「${feed.title}」？已下载的文章会保留，重新订阅后仍然可见。`,
             confirmLabel: "取消订阅",
             danger: true,
             onSubmit: async () => {
@@ -1007,7 +1024,7 @@ function ReaderShell({
         {
           kind: "item",
           id: "mark-read",
-          label: "标记为已读",
+          label: "全部标记为已读",
           icon: <IconMarkRead size={16} />,
           onSelect: () => {
             const ids = members.map((feed) => feed.id)
@@ -1018,7 +1035,7 @@ function ReaderShell({
                 setEntries(patch)
                 setSearchResults((current) => (current ? patch(current) : null))
                 void refreshSidebar()
-                toast.notify("该分类已全部标为已读")
+                toast.notify("该文件夹内的订阅源已全部标记为已读")
               })
               .catch((err) => toast.fail(friendlyError(err)))
           },
@@ -1027,18 +1044,18 @@ function ReaderShell({
         {
           kind: "item",
           id: "rename",
-          label: "重命名分类",
+          label: "重命名文件夹",
           icon: <IconPen size={16} />,
           onSelect: () =>
             void dialog.open({
-              title: "重命名分类",
-              label: "分类名称",
+              title: "重命名文件夹",
+              label: "文件夹名称",
               initial: name,
               confirmLabel: "保存",
               onSubmit: async (value) => {
                 if (value === name) return
                 await renameCategory(name, value, view)
-                toast.notify("分类已重命名")
+                toast.notify("文件夹已重命名")
                 void refreshSidebar()
               },
             }),
@@ -1046,17 +1063,17 @@ function ReaderShell({
         {
           kind: "item",
           id: "ungroup",
-          label: "取消分类分组",
+          label: "取消文件夹分组",
           icon: <IconFolderOff size={16} />,
           onSelect: () =>
             void dialog.open({
-              title: "取消分类分组",
-              description: `删除分类「${name}」？里面的 ${members.length} 个订阅不会被取消，只是不再归入该分类。`,
-              confirmLabel: "取消分组",
+              title: "取消文件夹分组",
+              description: `删除文件夹「${name}」？其中的 ${members.length} 个订阅源不会被取消订阅，只是不再归入该文件夹。`,
+              confirmLabel: "删除文件夹",
               danger: true,
               onSubmit: async () => {
                 await deleteCategory(name, view)
-                toast.notify("分类已删除")
+                toast.notify("文件夹已删除")
                 void refreshSidebar()
               },
             }),
@@ -1070,7 +1087,7 @@ function ReaderShell({
       {
         kind: "item",
         id: "mark-read",
-        label: "标记为已读",
+        label: "全部标记为已读",
         icon: <IconMarkRead size={16} />,
         onSelect: () => {
           const ids = list.feedIds
@@ -1081,7 +1098,7 @@ function ReaderShell({
               setEntries(patch)
               setSearchResults((current) => (current ? patch(current) : null))
               void refreshSidebar()
-              toast.notify("该列表已全部标为已读")
+              toast.notify("该列表内的订阅源已全部标记为已读")
             })
             .catch((err) => toast.fail(friendlyError(err)))
         },
@@ -1115,7 +1132,7 @@ function ReaderShell({
         onSelect: () =>
           void dialog.open({
             title: "删除列表",
-            description: `删除列表「${list.title}」？里面的订阅不会被取消。`,
+            description: `删除列表「${list.title}」？其中的订阅源不会被取消订阅。`,
             confirmLabel: "删除",
             danger: true,
             onSubmit: async () => {
@@ -1141,14 +1158,14 @@ function ReaderShell({
       {
         kind: "item",
         id: "refresh",
-        label: "抓取所有订阅源",
+        label: "刷新所有订阅源",
         icon: <IconRefresh size={16} />,
         onSelect: () => void refreshList(),
       },
       {
         kind: "item",
         id: "mark-all",
-        label: "把当前列表标为已读",
+        label: "将当前列表全部标记为已读",
         icon: <IconDoneAll size={16} />,
         onSelect: () => void markAllRead(),
       },
@@ -1187,9 +1204,9 @@ function ReaderShell({
   // The header count describes the whole scope, not the loaded page: a timeline with 900 unread
   // used to print "30 未读" and looked like a cache that never refreshed.
   const subtitle = searchResults
-    ? `${searchResults.length} 条`
+    ? `${searchResults.length} 篇`
     : entries.length > 0
-      ? `${scopeUnread} 未读`
+      ? `${scopeUnread} 篇未读`
       : ""
 
   const openEntryItem = detail?.entry ?? shown.find((entry) => entry.id === openId) ?? null
@@ -1281,7 +1298,7 @@ function ReaderShell({
         toast.notify("还没有订阅源")
         return
       }
-      toast.notify(`正在抓取 ${outcome.queued} 个订阅…`)
+      toast.notify(`正在刷新 ${outcome.queued} 个订阅源…`)
       // The fetches run in the background; give the fast ones a head start before re-reading, so
       // the list usually already has the new rows when it repaints.
       await new Promise((resolve) => window.setTimeout(resolve, 2500))
@@ -1366,7 +1383,7 @@ function ReaderShell({
       </aside>
 
       <ColumnDivider
-        label="调整侧边栏宽度"
+        label="调整侧栏宽度"
         column="sidebar"
         onDrag={columns.startDrag}
         onNudge={columns.nudge}
@@ -1402,7 +1419,7 @@ function ReaderShell({
       </section>
 
       <ColumnDivider
-        label="调整文章列表宽度"
+        label="调整列表宽度"
         column="list"
         onDrag={columns.startDrag}
         onNudge={columns.nudge}
@@ -1446,6 +1463,7 @@ function ReaderShell({
       {showAddFeed && (
         <AddFeedSheet
           categories={categoryNames}
+          defaultView={preferences.newFeedView}
           onClose={closeAddFeed}
           onAdded={refreshSidebarLater}
         />

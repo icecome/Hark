@@ -22,7 +22,7 @@ export interface Feed {
   unread: number
   /** The folder this subscription was filed under; empty when unfiled. */
   category: string
-  /** The tab grouping, 0..4. */
+  /** The tab grouping, 0..3: articles, social, pictures, videos. */
   view: number
   /** Kept out of the aggregated timeline when the reader asks for that. */
   isPrivate: boolean
@@ -47,6 +47,20 @@ export interface Preferences {
    * and it stays the top level whether this is on or off.
    */
   groupFeedsBySite: boolean
+  /**
+   * The view tab the reader lands on: one of the four, or `ALL_VIEWS` for no filter.
+   *
+   * A default, not a lock — the sidebar's view row still switches it for the session.
+   */
+  defaultView: number
+  /** Opens the list filtered to unread. The header's dot button still toggles it. */
+  defaultUnreadOnly: boolean
+  /** How many articles one page holds. The server accepts 30, 50 or 100. */
+  pageSize: number
+  /** The view tab a new subscription is filed under before the reader changes it. */
+  newFeedView: number
+  /** Marks an article read when it is opened. Off leaves read state to explicit actions. */
+  markReadOnOpen: boolean
 }
 
 /** One article in a list. */
@@ -161,7 +175,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (res.status === 204) return undefined as T
 
   if (!res.ok) {
-    let message = `请求失败（${res.status}）`
+    let message = `请求失败（错误码 ${res.status}）`
     let code = "http_error"
     try {
       const body = (await res.json()) as APIErrorBody
@@ -180,7 +194,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 /** Reads a plain-text answer, used by the OPML export. */
 async function requestText(path: string): Promise<string> {
   const res = await fetch(path, { cache: "no-store", credentials: "same-origin" })
-  if (!res.ok) throw new ApiError(res.status, "http_error", `请求失败（${res.status}）`)
+  if (!res.ok) throw new ApiError(res.status, "http_error", `请求失败（错误码 ${res.status}）`)
   return res.text()
 }
 
@@ -192,54 +206,206 @@ interface Envelope<T> {
 }
 
 /**
- * Turns the server's English message into something a Chinese reader can act on.
+ * Turns a failed request into something a Chinese reader can act on.
  *
- * The mapping covers the messages a reader can actually trigger from this UI. Anything unmapped is
- * shown as-is, because inventing a translation for an unknown failure hides the real cause.
+ * Three layers. The exact table covers the messages a reader can trigger from this UI. The pattern
+ * layer covers the fetch layer's own wording, which is assembled at runtime with a status code or a
+ * URL inside it and therefore cannot be a fixed key. Anything left over is decided by language:
+ * Chinese is the server's own wording for this UI and passes through, English is an internal cause
+ * the reader cannot act on, so the status code is reported and the detail stays in the server log.
  */
 export function friendlyError(err: unknown): string {
-  if (!(err instanceof ApiError)) return "网络异常，请稍后重试"
+  if (!(err instanceof ApiError)) return "网络连接失败，请稍后重试"
 
   const known: Record<string, string> = {
     "Email or password is incorrect": "邮箱或密码不正确",
     "This account has not been set up yet. Use the one-time token at /setup to choose its email and password.":
-      "这个账号还没有设置密码，无法用密码登录。请让管理员在 /admin/users 为它设置初始密码，或用它的一次性令牌在 /setup 完成初始化",
-    "This account is disabled": "该账号已被停用",
+      "该账号还没有设置密码，暂时不能通过密码登录。请管理员在 /admin/users 为它设置初始密码，或用它的一次性令牌在 /setup 完成初始化",
+    "This account is disabled": "该账号已停用",
     "This token is invalid, used or expired. An administrator can issue a new one at /admin/users.":
-      "令牌无效、已被使用或已过期。请让管理员在 /admin/users 重新签发一个",
-    "Choose an address other than the placeholder one": "请换一个邮箱地址，不能继续用占位地址",
+      "令牌无效、已使用或已过期。请管理员在 /admin/users 重新签发",
+    "Choose an address other than the placeholder one": "请更换邮箱地址，占位地址不能继续使用",
     "A token, an email address and a password are required": "请填写令牌、邮箱和密码",
-    "Authentication required": "登录已失效，请重新登录",
+    "Authentication required": "登录状态已失效，请重新登录",
     "Finish setting up the administrator account first": "请先在设置页完成账号初始化",
     "That email is already in use": "该邮箱已被占用",
     "Current password is incorrect": "当前密码不正确",
     "Enter a valid email address": "请输入有效的邮箱地址",
-    "You are not subscribed to that feed": "你没有订阅该源",
-    "You already follow that feed": "你已经订阅了这个源，换地址会与它重复",
-    "Could not change the feed address": "改不了订阅地址，请稍后重试",
+    "You are not subscribed to that feed": "尚未订阅该订阅源",
+    "You already follow that feed": "已订阅该订阅源，更换地址后会与之重复",
+    "Could not change the feed address": "修改订阅地址失败，请稍后重试",
     "No such feed": "找不到该订阅源",
     "No such entry": "找不到这篇文章",
-    "A feed URL is required": "请填写订阅源地址",
-    "This entry has no article URL": "这篇文章没有可抓取的原文地址",
+    "A feed URL is required": "请填写订阅地址",
+    "This entry has no article URL": "这篇文章没有可提取的原文地址",
     "That page has no readable article; the feed content is all there is":
-      "该页面没有可提取的正文，已展示订阅源自带的内容",
+      "该页面没有可提取的正文，已显示订阅源自带的内容",
     "This instance has no public sign-up. Ask the administrator for an account, then sign in with the email and password they give you.":
-      "本实例不开放注册，请联系管理员开通账号",
+      "本实例不开放注册，请联系管理员创建账号",
     "That login has expired; sign in again": "该账号的登录已过期，请重新输入密码",
     "This account has reached the limit of saved logins":
-      "这个账号保存的登录数已达上限，请先移除一个",
+      "该账号同时登录的设备数已达上限，请先在「登录设备」中撤销一台",
+    "Administrator only": "该操作仅限管理员",
+    "You cannot change your own role": "不支持修改自己的角色",
+    "You cannot delete your own account": "不支持删除自己的账号",
+    "You cannot disable your own account": "不支持停用自己的账号",
+    "That handle is already in use": "该用户名已被占用",
+    "Could not allocate a handle": "分配用户名失败，请稍后重试",
+    "Could not create the account": "创建账号失败，请稍后重试",
+    "Could not save the account": "保存账号失败，请稍后重试",
+    "Could not delete the account": "删除账号失败，请稍后重试",
+    "Could not load accounts": "账号列表加载失败，请稍后重试",
+    "Could not load logins": "登录记录加载失败，请稍后重试",
+    "Could not load sessions": "登录记录加载失败，请稍后重试",
+    "Could not end that login": "撤销该登录失败，请稍后重试",
+    "Could not end the other logins": "撤销其他设备的登录失败，请稍后重试",
+    "Could not load entries": "文章列表加载失败，请稍后重试",
+    "Could not load subscriptions": "订阅源加载失败，请稍后重试",
+    "Could not load the feeds": "订阅源加载失败，请稍后重试",
+    "Could not run the search": "搜索失败，请稍后重试",
+    "Could not save read state": "保存阅读状态失败，请稍后重试",
+    "Could not clear the read mark": "清除已读标记失败，请稍后重试",
+    "Could not count unread entries": "统计未读文章数失败",
+    "Could not remove the star": "取消收藏失败，请稍后重试",
+    "Could not store the preferences": "保存偏好设置失败，请稍后重试",
+    "Icon fetching is turned off on this instance": "本实例已关闭图标获取",
+    "Malformed request": "请求格式不正确",
+    "No such account": "找不到该账号",
+    "No such login": "找不到该登录记录",
+    "No such list": "找不到该列表",
+    "Sign in first": "请先登录",
+    "A session id is required": "缺少登录记录标识",
+    "A category name is required": "请填写文件夹名称",
+    "A list name is required": "请填写列表名称",
+    "A list id is required": "缺少列表标识",
+    "A new password is required": "请填写新密码",
+    "An email address and a password are required": "请填写邮箱和密码",
+    "Email and password are required": "请填写邮箱和密码",
+    "The one-time token is required": "请填写一次性令牌",
+    "The OPML content is required": "请选择要导入的 OPML 文件",
+    "Role must be admin or user": "角色只能是管理员或普通账号",
+    "Provide id or url": "请提供订阅源 ID 或地址",
+    "This instance needs at least one administrator who can sign in": "本实例至少需要保留一个可登录的管理员账号",
+    "Too many sign-in attempts. Wait a few minutes and try again.": "登录尝试次数过多，请等待几分钟后重试",
+    "The address is not valid": "地址格式不正确",
+    "The image could not be loaded": "图片加载失败",
+    "The address did not answer with an image": "该地址返回的不是图片",
+    "This address does not need the proxy": "该地址无需通过代理访问",
+    "Could not check the address": "地址校验失败，请稍后重试",
+    "Could not check the handle": "用户名校验失败，请稍后重试",
+    "Could not check the subscription": "订阅状态校验失败，请稍后重试",
+    "Could not check the remaining administrators": "管理员数量校验失败，请稍后重试",
+    "Could not save the password": "保存密码失败，请稍后重试",
+    "Could not save the subscription": "保存订阅失败，请稍后重试",
+    "Could not update the subscription": "更新订阅失败，请稍后重试",
+    "Could not remove the subscription": "取消订阅失败，请稍后重试",
+    "Could not load the feed": "订阅源加载失败，请稍后重试",
+    "Could not load categories": "文件夹加载失败，请稍后重试",
+    "Could not load lists": "列表加载失败，请稍后重试",
+    "Could not load starred entries": "收藏文章加载失败，请稍后重试",
+    "Could not load users": "账号列表加载失败，请稍后重试",
+    "Could not load the list members": "列表成员加载失败，请稍后重试",
+    "Could not create the list": "创建列表失败，请稍后重试",
+    "Could not save the list": "保存列表失败，请稍后重试",
+    "Could not save the list membership": "保存列表成员失败，请稍后重试",
+    "Could not add the feeds to the list": "将订阅源加入列表失败，请稍后重试",
+    "Could not delete the list": "删除列表失败，请稍后重试",
+    "Could not rename the category": "重命名文件夹失败，请稍后重试",
+    "Could not remove the category": "删除文件夹失败，请稍后重试",
+    "Could not read the existing subscriptions": "读取现有订阅失败，请稍后重试",
+    "Could not create a session": "创建登录记录失败，请稍后重试",
+    "Could not close the enrolment path": "关闭初始化入口失败，请稍后重试",
+    "password must be at least 8 characters": "密码至少 8 位",
+    "password must be at most 200 characters": "密码最多 200 位",
+    "defaultView must be -1 or 0..3": "默认视图只能是全部或四个视图之一",
+    "newFeedView must be 0..3": "新订阅的视图只能是四个视图之一",
+    "pageSize must be one of 30, 50, 100": "每页文章数只能是 30、50 或 100",
+    "The preference body could not be read": "偏好设置格式不正确",
+    "the handle may only contain a-z, 0-9, dot, underscore and hyphen, up to 60 characters":
+      "用户名只能包含小写字母、数字、点、下划线和连字符，最长 60 个字符",
+    "the name must be at most 120 characters": "昵称最长 120 个字符",
+    "the address must be at most 255 characters": "邮箱地址最长 255 个字符",
+    "Too many enrolment attempts. Wait a few minutes and try again.": "初始化尝试次数过多，请等待几分钟后重试",
   }
 
   const mapped = known[err.message]
   if (mapped) return mapped
 
-  // Feed resolution failures arrive as "<url>: <reason>"; the reason is the useful half. The
-  // reason is the fetch layer's own wording — "the feed answered HTTP 404", "this is an HTML page,
-  // not a feed" — so the match has to cover the verbs it uses, not only the word "status".
-  if (/unsupported|not a feed|unreachable|timed out|status|answered HTTP|could not read|could not reach|larger than/i.test(err.message)) {
-    return `订阅源抓取失败：${err.message}`
+  const described = describeFeedError(err.message)
+  if (described) return described
+
+  // A message the table does not know. Chinese text is the server's own wording for this UI and is
+  // shown as it stands; English text is a server-side cause the reader cannot act on, so the status
+  // code is reported instead and the detail stays in the server log.
+  if (/[\u4e00-\u9fff]/.test(err.message)) return err.message
+  return err.status > 0 ? `操作未完成，请稍后重试（HTTP ${err.status}）` : "操作未完成，请稍后重试"
+}
+
+/**
+ * Rewrites the fetch layer's runtime messages in the reader's terms.
+ *
+ * These are assembled with a status code or a wrapped transport error inside them, so they cannot
+ * be table keys. Each pattern states what happened and what the reader can do about it; the
+ * transport detail is kept in parentheses only where it is the sole clue to the cause.
+ */
+function describeFeedError(message: string): string | null {
+  const status = /^the feed answered HTTP (\d{3})$/.exec(message)
+  if (status) {
+    const code = status[1]!
+    if (code === "404") return "订阅地址不存在（HTTP 404），请检查地址是否正确"
+    if (code === "401" || code === "403") return `订阅源拒绝访问（HTTP ${code}），可能需要登录凭据`
+    if (code.startsWith("5")) return `订阅源服务器出错（HTTP ${code}），请稍后重试`
+    return `订阅源返回异常状态（HTTP ${code}）`
   }
-  return err.message
+
+  if (/not a recognised feed format/.test(message)) {
+    if (/this is an HTML page/.test(message)) {
+      return "该地址是一个网页，不是订阅源。请填写 RSS 或 Atom 地址，而不是网站首页"
+    }
+    if (/empty body/.test(message)) return "订阅源返回了空内容"
+    return "该地址的内容不是可识别的订阅源格式（RSS、Atom 或 JSON Feed）"
+  }
+
+  if (/this address is not reachable from the server/.test(message)) {
+    return "该地址不允许从服务器访问，请换一个公开可访问的地址"
+  }
+  if (/this subscription needs an RSSHub instance, but none is configured/.test(message)) {
+    return "该地址依赖 RSSHub，本实例尚未配置 RSSHub"
+  }
+  if (/the RSSHub route is empty/.test(message)) return "rsshub:// 后面缺少路由"
+  if (/the feed URL is empty/.test(message)) return "请填写订阅地址"
+  if (/only http and https URLs can be subscribed to/.test(message)) {
+    return "只支持 http 与 https 地址"
+  }
+  if (/that is not a valid URL|the URL has no host/.test(message)) {
+    return "订阅地址格式不正确，请检查是否包含 http:// 或 https://"
+  }
+  if (/the feed is larger than (\d+) MB/.test(message)) {
+    const size = /the feed is larger than (\d+) MB/.exec(message)?.[1] ?? ""
+    return `订阅源内容超过 ${size} MB，本次刷新已跳过`
+  }
+  if (/could not reach the feed/.test(message)) {
+    return "无法连接到订阅源，请检查地址或稍后重试"
+  }
+  if (/could not read the feed/.test(message)) {
+    return "读取订阅源内容时中断，请稍后重试"
+  }
+  if (/unsupported charset/.test(message)) {
+    return "该文件使用了不支持的字符编码，请另存为 UTF-8 后重试"
+  }
+  return null
+}
+
+/**
+ * The one-line form of a stored fetch failure, for tooltips and table cells.
+ *
+ * `Feed.error` is written by the fetch layer and is English by construction. Anything unrecognised
+ * is reported as a generic refresh failure rather than shown raw: a reader cannot act on
+ * `dial tcp 10.0.0.2:443: connect: connection refused`.
+ */
+export function feedErrorText(raw: string): string {
+  if (!raw.trim()) return ""
+  return describeFeedError(raw) ?? "最近一次刷新失败，请检查订阅地址后重试"
 }
 
 // ---------------------------------------------------------------- session
@@ -255,7 +421,7 @@ export async function getSession(): Promise<SessionUser | null> {
     credentials: "same-origin",
   })
   if (res.status === 401) return null
-  if (!res.ok) throw new ApiError(res.status, "http_error", "无法读取登录状态")
+  if (!res.ok) throw new ApiError(res.status, "http_error", "读取登录状态失败")
 
   const body = (await res.json()) as { user: SessionUser | null }
   return body.user ?? null
@@ -298,7 +464,7 @@ export async function enrol(input: {
     body: JSON.stringify(input),
   })
   const user = body.data?.user
-  if (!user) throw new ApiError(500, "no_user", "初始化没有返回账号")
+  if (!user) throw new ApiError(500, "no_user", "初始化未返回账号信息")
   return user
 }
 
@@ -308,7 +474,7 @@ export async function signIn(email: string, password: string): Promise<SessionUs
     method: "POST",
     body: JSON.stringify({ email, password }),
   })
-  if (!body.user) throw new ApiError(500, "no_user", "登录没有返回账号")
+  if (!body.user) throw new ApiError(500, "no_user", "登录未返回账号信息")
   return body.user
 }
 
@@ -405,7 +571,15 @@ export const DEFAULT_PREFERENCES: Preferences = {
   hideReadFeeds: true,
   hidePrivate: false,
   groupFeedsBySite: false,
+  defaultView: -1,
+  defaultUnreadOnly: false,
+  pageSize: 30,
+  newFeedView: 0,
+  markReadOnOpen: true,
 }
+
+/** The page lengths the general pane offers. The server refuses anything else. */
+export const PAGE_SIZES = [30, 50, 100] as const
 
 /** Reads the reader's preferences. A never-configured account gets the defaults. */
 export async function getPreferences(): Promise<Preferences> {
@@ -671,8 +845,8 @@ export interface Member {
   createdAt: string
   /** Empty when the account has never signed in. */
   lastLoginAt: string
-  /** How many logins the account currently holds. */
-  sessionCount: number
+  /** How many logins the account currently holds; null when the count could not be read. */
+  sessionCount: number | null
 }
 
 /** Every account on this instance. Administrator only. */
@@ -692,6 +866,8 @@ export async function createMember(input: {
   email: string
   password: string
   name?: string
+  /** Left out, the server derives one from the address. */
+  handle?: string
   role?: MemberRole
 }): Promise<Member> {
   const body = await request<{ member: Member }>("/api/v1/members", {
@@ -701,23 +877,22 @@ export async function createMember(input: {
   return body.member
 }
 
-/** Changes a role, or turns an account on or off. */
-export async function updateMember(
-  id: string,
-  patch: { role?: MemberRole; disabled?: boolean },
-): Promise<Member> {
+/** What PATCH accepts: any subset of the profile, the role, and the on/off switch. */
+export interface MemberPatch {
+  name?: string
+  email?: string
+  handle?: string
+  /** A new password. The account's other logins are signed out when it is set. */
+  password?: string
+  role?: MemberRole
+  disabled?: boolean
+}
+
+/** Edits an account. Fields left out are left alone. */
+export async function updateMember(id: string, patch: MemberPatch): Promise<Member> {
   const body = await request<{ member: Member }>(`/api/v1/members/${id}`, {
     method: "PATCH",
     body: JSON.stringify(patch),
-  })
-  return body.member
-}
-
-/** Sets a new password for another account and signs its existing logins out. */
-export async function resetMemberPassword(id: string, password: string): Promise<Member> {
-  const body = await request<{ member: Member }>(`/api/v1/members/${id}/password`, {
-    method: "POST",
-    body: JSON.stringify({ password }),
   })
   return body.member
 }

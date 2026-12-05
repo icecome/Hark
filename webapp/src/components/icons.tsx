@@ -42,11 +42,7 @@
 import {
   MSAdd,
   MSArrowBack,
-  MSArticle,
-  MSBookmark,
-  MSBookmarkFill,
   MSCheck,
-  MSChevronLeft,
   MSChevronRight,
   MSCircle,
   MSCircleFill,
@@ -76,15 +72,11 @@ import {
   MSMarkRead,
   MSMarkUnread,
   MSMenu,
-  MSMic,
   MSMore,
   MSMoveFile,
   MSOpenInBrowser,
   MSOpenInNew,
-  MSGroup,
   MSPerson,
-  MSShield,
-  MSPlay,
   MSPlaylistAdd,
   MSRefresh,
   MSRss,
@@ -124,13 +116,6 @@ export const IconStar = ({ size, className, outlined }: StateIconProps) =>
   ) : (
     <MSStarFill size={size ?? 16} className={className} />
   );
-export const IconBookmark = ({ size, className, outlined }: StateIconProps) =>
-  outlined ? (
-    <MSBookmark size={size ?? 16} className={className} />
-  ) : (
-    <MSBookmarkFill size={size ?? 16} className={className} />
-  );
-
 export const IconInbox = (p: IconProps) => <MSInbox size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconSearch = (p: IconProps) => <MSSearch size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconPlus = (p: IconProps) => <MSAdd size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
@@ -139,7 +124,6 @@ export const IconSettings = (p: IconProps) => (
   <MSSettings size={p.size ?? 16} className={p.className} outlined={p.outlined} />
 );
 export const IconChevronRight = (p: IconProps) => <MSChevronRight size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconChevronLeft = (p: IconProps) => <MSChevronLeft size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconArrowLeft = (p: IconProps) => <MSArrowBack size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconExternal = (p: IconProps) => <MSOpenInNew size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconOpenInBrowser = (p: IconProps) => <MSOpenInBrowser size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
@@ -166,8 +150,6 @@ export const IconMonitor = (p: IconProps) => (
 export const IconLogout = (p: IconProps) => <MSLogout size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconRss = (p: IconProps) => <MSRss size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconUser = (p: IconProps) => <MSPerson size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconMembers = (p: IconProps) => <MSGroup size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconShield = (p: IconProps) => <MSShield size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconInfo = (p: IconProps) => <MSInfo size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconWarning = (p: IconProps) => <MSWarning size={p.size ?? 14} className={p.className} outlined={p.outlined} />;
 export const IconKeyboard = (p: IconProps) => <MSKeyboard size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
@@ -175,8 +157,6 @@ export const IconImage = (p: IconProps) => <MSImage size={p.size ?? 16} classNam
 export const IconVideo = (p: IconProps) => (
   <MSVideocam size={p.size ?? 16} className={p.className} outlined={p.outlined} />
 );
-export const IconPlay = (p: IconProps) => <MSPlay size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconMic = (p: IconProps) => <MSMic size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconSocial = (p: IconProps) => <MSForum size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconLock = (p: IconProps) => <MSLock size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconEyeOff = (p: IconProps) => <MSVisibilityOff size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
@@ -190,7 +170,6 @@ export const IconUnsubscribe = (p: IconProps) => <MSUnsubscribe size={p.size ?? 
 export const IconMarkRead = (p: IconProps) => <MSMarkRead size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconMarkUnread = (p: IconProps) => <MSMarkUnread size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconLink = (p: IconProps) => <MSLink size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconArticle = (p: IconProps) => <MSArticle size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconPlaylistAdd = (p: IconProps) => (
   <MSPlaylistAdd size={p.size ?? 16} className={p.className} outlined={p.outlined} />
 );

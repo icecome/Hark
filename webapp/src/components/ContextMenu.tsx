@@ -49,6 +49,14 @@ export interface MenuState {
   placement?: MenuPlacement
   /** A menu of one short choice per row: narrower panel, tighter rows. */
   compact?: boolean
+  /**
+   * A menu of a few short verbs with no icons, no shortcut chips and no checkmarks.
+   *
+   * The default panel is 224px because that is what a menu of sentences plus a right-hand chip
+   * needs; a three-row menu of two-character verbs in that box is two thirds empty. This variant
+   * sizes to its content with a floor that keeps the rows a comfortable target.
+   */
+  tight?: boolean
 }
 
 const MARGIN = 8
@@ -71,6 +79,7 @@ export function ContextMenu({
   anchor,
   placement,
   compact,
+  tight,
   onClose,
 }: MenuState & { onClose: () => void }) {
   // A right-click that lands on a new row while a menu is open closes the old one first, then opens
@@ -115,6 +124,7 @@ export function ContextMenu({
       anchor={anchor}
       placement={placement}
       compact={compact}
+      tight={tight}
       onClose={onClose}
     />,
     getPopoverRoot(),
@@ -129,6 +139,7 @@ function MenuPanel({
   anchor,
   placement = "below",
   compact,
+  tight,
   onClose,
   onBack,
 }: {
@@ -138,6 +149,7 @@ function MenuPanel({
   anchor?: MenuState["anchor"]
   placement?: MenuPlacement
   compact?: boolean
+  tight?: boolean
   onClose: () => void
   onBack?: () => void
 }) {
@@ -243,7 +255,7 @@ function MenuPanel({
     <>
       <div
         ref={ref}
-        className={`ctx-menu${compact ? " ctx-menu-compact" : ""}`}
+        className={`ctx-menu${compact ? " ctx-menu-compact" : ""}${tight ? " ctx-menu-tight" : ""}`}
         role="menu"
         tabIndex={-1}
         style={{
@@ -283,7 +295,12 @@ function MenuPanel({
                 run(entry)
               }}
             >
-              <span className="ctx-icon">{entry.icon ?? <span className="ctx-icon-gap" />}</span>
+              {/* In a tight menu the icon slot collapses unless the entry actually has one: the
+                * gap exists to keep labels aligned under a column of glyphs, and there are no glyphs
+                * here — it only indented every row by 26px. */}
+              {(entry.icon || !tight) && (
+                <span className="ctx-icon">{entry.icon ?? <span className="ctx-icon-gap" />}</span>
+              )}
               <span className="ctx-label">{entry.label}</span>
               {entry.checked && (
                 <span className="ctx-check">

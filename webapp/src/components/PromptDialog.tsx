@@ -61,7 +61,9 @@ export function PromptDialog({
     event.preventDefault()
     if (busy) return
     if (withField && !value.trim()) {
-      setError("请填写内容")
+      // Name the field the reader is looking at: "请填写内容" above a box labelled 文件夹名称 leaves
+      // them to work out which of several inputs the dialog means.
+      setError(`请填写${state.label ?? "内容"}`)
       return
     }
 

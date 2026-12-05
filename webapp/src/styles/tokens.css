@@ -45,6 +45,14 @@
   --hs-on-brand-container: var(--hs-accent);
   --hs-accent-swatch: #0075DB;
 
+  /* Draft colour of the accent picker. `AccentPicker` writes both properties inline on its portal
+   * node while a colour is being chosen, so the value below is only the pre-mount fallback — the
+   * same arrangement as `--hs-sidebar-w`, which `useColumnWidths` overwrites at runtime. They are
+   * declared here so a stylesheet reference always resolves: an undeclared name in `var()` is
+   * dropped by the browser with no build error. */
+  --draft-color: var(--hs-accent-swatch);
+  --plane-hue: 208;
+
   /* Components keep using the old brand names. Aliases mean one write changes every surface:
    * unread dots, focus rings, buttons and the switch track included. */
   --hs-brand: var(--hs-accent);

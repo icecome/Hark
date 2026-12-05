@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 
 import {
   ApiError,
@@ -8,7 +8,6 @@ import {
   revokeOtherSessions,
   revokeSession,
   signOut,
-  updateAccount,
 } from "../api"
 import { relativeTime } from "../lib/format"
 import { useDialog } from "./DialogHost"
@@ -16,116 +15,22 @@ import { useToast } from "./Toast"
 import { IconLogout } from "./icons"
 
 /**
- * The security pane: the credentials of the signed-in account, and where it is signed in.
+ * The sign-in pane: where this account is signed in, and the way out.
  *
- * It sits beside the profile pane rather than inside it because the two carry different risk. A
- * name change is an edit; a password change ends every other login, and revoking a device ends one.
- * Putting them in one card, which is what the account page used to do, made the password button and
- * the sign-out button look equally heavy.
+ * It used to carry the password form too. That moved into the account pane's edit form, which is
+ * where the same change is made for every account — the administrator's own included — so there is
+ * one place that knows how a password is set instead of two that have to agree.
+ *
+ * What is left is the one thing no other pane can show: the list of logins. An instance is usually
+ * reachable from a phone and a laptop at once, and until this existed there was no way to see that,
+ * let alone end it.
  */
-export function SecurityPane({ onSignedOut }: { onSignedOut: () => void }) {
+export function SignInPane({ onSignedOut }: { onSignedOut: () => void }) {
   return (
     <>
-      <PasswordCard />
       <DeviceCard />
       <SignOutCard onSignedOut={onSignedOut} />
     </>
-  )
-}
-
-// ---------------------------------------------------------------- password
-
-/** Changing the password, which also signs every other device out. */
-function PasswordCard() {
-  const toast = useToast()
-  const uid = useId()
-  const [currentPassword, setCurrentPassword] = useState("")
-  const [newPassword, setNewPassword] = useState("")
-  const [confirm, setConfirm] = useState("")
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-
-  const canSubmit = currentPassword.length > 0 && newPassword.length >= 8 && newPassword === confirm
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault()
-    if (busy || !canSubmit) return
-    setError("")
-    setBusy(true)
-    try {
-      await updateAccount({ currentPassword, newPassword })
-      setCurrentPassword("")
-      setNewPassword("")
-      setConfirm("")
-      toast.notify("密码已修改")
-    } catch (err) {
-      setError(err instanceof ApiError ? friendlyError(err) : "修改密码失败")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div className="card">
-      <form className="account-form" onSubmit={submit}>
-        <div className="row-main">
-          <div className="row-title">修改密码</div>
-          <div className="row-sub">改完会用新密码重新登录一次，其他设备上的登录同时失效。</div>
-        </div>
-
-        <div className="field">
-          <label htmlFor={`${uid}-current`}>当前密码</label>
-          <input
-            id={`${uid}-current`}
-            className="input"
-            type="password"
-            autoComplete="current-password"
-            value={currentPassword}
-            onChange={(event) => setCurrentPassword(event.target.value)}
-          />
-        </div>
-
-        <div className="field">
-          <label htmlFor={`${uid}-new`}>新密码</label>
-          <input
-            id={`${uid}-new`}
-            className="input"
-            type="password"
-            autoComplete="new-password"
-            value={newPassword}
-            onChange={(event) => setNewPassword(event.target.value)}
-            placeholder="至少 8 个字符"
-          />
-        </div>
-
-        <div className="field">
-          <label htmlFor={`${uid}-confirm`}>确认新密码</label>
-          <input
-            id={`${uid}-confirm`}
-            className="input"
-            type="password"
-            autoComplete="new-password"
-            value={confirm}
-            onChange={(event) => setConfirm(event.target.value)}
-          />
-        </div>
-
-        {confirm.length > 0 && newPassword !== confirm && (
-          <p className="error-text">两次输入的新密码不一致</p>
-        )}
-        {error && (
-          <p className="error-text" role="alert">
-            {error}
-          </p>
-        )}
-
-        <div className="account-form-actions">
-          <button className="btn btn-primary" type="submit" disabled={busy || !canSubmit}>
-            {busy ? "保存中…" : "修改密码"}
-          </button>
-        </div>
-      </form>
-    </div>
   )
 }
 
@@ -150,7 +55,7 @@ function DeviceCard() {
       setSessions(await listSessions())
       setError("")
     } catch (err) {
-      setError(err instanceof ApiError ? friendlyError(err) : "登录列表加载失败")
+      setError(err instanceof ApiError ? friendlyError(err) : "登录记录加载失败，请稍后重试")
     } finally {
       setLoading(false)
     }
@@ -164,16 +69,16 @@ function DeviceCard() {
     try {
       await revokeSession(session.id)
       setSessions((current) => current.filter((item) => item.id !== session.id))
-      toast.notify("该设备已登出")
+      toast.notify("该设备已退出登录")
     } catch (err) {
-      toast.fail(err instanceof ApiError ? friendlyError(err) : "无法撤销该登录")
+      toast.fail(err instanceof ApiError ? friendlyError(err) : "撤销该登录失败，请稍后重试")
     }
   }
 
   async function revokeOthers() {
     const ok = await dialog.confirm({
       title: "撤销其他设备的登录？",
-      description: "这台设备保持登录，其他设备下次请求时回到登录页。",
+      description: "当前设备保持登录，其他设备下次请求时返回登录页。",
       confirmLabel: "撤销其他设备",
       danger: true,
     })
@@ -181,10 +86,10 @@ function DeviceCard() {
     setBusy(true)
     try {
       const result = await revokeOtherSessions()
-      toast.notify(result.removed > 0 ? `已撤销 ${result.removed} 个登录` : "没有其他登录")
+      toast.notify(result.removed > 0 ? `已撤销 ${result.removed} 条登录记录` : "没有其他登录记录")
       await load()
     } catch (err) {
-      toast.fail(err instanceof ApiError ? friendlyError(err) : "撤销失败")
+      toast.fail(err instanceof ApiError ? friendlyError(err) : "撤销登录失败，请稍后重试")
     } finally {
       setBusy(false)
     }
@@ -197,7 +102,7 @@ function DeviceCard() {
       <div className="row-between">
         <div className="row-main">
           <div className="row-title">登录设备</div>
-          <div className="row-sub">一个浏览器一条登录。撤销后该设备下次请求即回到登录页。</div>
+          <div className="row-sub">每个浏览器对应一条登录记录。撤销后该设备下次请求即返回登录页。</div>
         </div>
         <button
           className="btn btn-sm btn-quiet"
@@ -239,7 +144,7 @@ function DeviceCard() {
                 {session.current && <span className="tag tag-you">当前设备</span>}
               </div>
               <div className="row-sub">
-                {session.ip || "未知地址"} · {relativeTime(session.createdAt)}登录 ·{" "}
+                {session.ip || "未知地址"} · 登录于 {relativeTime(session.createdAt)} ·{" "}
                 {expiryText(session.expiresAt)}
               </div>
             </div>
@@ -247,7 +152,7 @@ function DeviceCard() {
               className="btn btn-sm btn-quiet"
               disabled={session.current || !session.id}
               onClick={() => void revoke(session)}
-              title={session.current ? "当前设备不能在这里撤销" : undefined}
+              title={session.current ? "当前设备无法在此撤销" : undefined}
             >
               撤销
             </button>
@@ -257,7 +162,7 @@ function DeviceCard() {
       {!loading && !error && sessions.length === 0 && (
         <div className="row-between">
           <div className="row-main">
-            <div className="row-sub">没有找到有效的登录。</div>
+            <div className="row-sub">暂无有效登录。</div>
           </div>
         </div>
       )}
@@ -341,7 +246,7 @@ function SignOutCard({ onSignedOut }: { onSignedOut: () => void }) {
       <div className="row-between">
         <div className="row-main">
           <div className="row-title">退出登录</div>
-          <div className="row-sub">退出后回到登录页。你的订阅与阅读状态留在服务端，下次登录还在。</div>
+          <div className="row-sub">退出后返回登录页。订阅与阅读状态保存在服务端，下次登录后仍然可用。</div>
         </div>
         <button className="btn btn-quiet" onClick={() => void handleSignOut()} disabled={signingOut}>
           <IconLogout size={14} />

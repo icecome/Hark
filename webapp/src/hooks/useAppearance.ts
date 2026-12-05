@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 
-import { applyAccent, type AccentChoice } from "../lib/accent"
+import { PRESETS, applyAccent, legacyHueToHex, normalizeHex, type AccentChoice } from "../lib/accent"
 
 /** The appearance choices this reader offers. */
 export type ThemeMode = "system" | "light" | "dark"
@@ -17,20 +17,66 @@ export interface Appearance {
 const STORAGE_KEY = "hark.appearance"
 const DEFAULTS: Appearance = { theme: "system", font: "serif", size: "m", accent: { kind: "preset", index: 0 } }
 
+/**
+ * Bumped whenever the meaning of a stored value changes. A record written without it predates the
+ * five-preset palette, so only those go through the legacy mapping below.
+ */
+const SCHEMA_VERSION = 2
+
+/**
+ * Only this function reads the old seven-preset indices and the old numeric hue. Everything above
+ * it works with `{preset,index}` / `{custom,hex}` only; migration is a boundary, not a shared format.
+ *
+ * `version` is what makes that boundary work in both directions. Without it the mapping below also
+ * applies to values this build wrote, and since a current preset is stored in exactly the same
+ * shape as a legacy one (`{kind:"preset",index}`), choosing 紫 came back as 青 on the next load.
+ */
+function loadAccent(stored: unknown, version: number): AccentChoice {
+  if (!stored || typeof stored !== "object") return DEFAULTS.accent
+  const value = stored as { kind?: unknown; index?: unknown; hex?: unknown; hue?: unknown }
+
+  if (value.kind === "preset" && Number.isInteger(value.index)) {
+    if (version >= SCHEMA_VERSION) {
+      const index = value.index as number
+      return index >= 0 && index < PRESETS.length ? { kind: "preset", index } : DEFAULTS.accent
+    }
+    // Old 7 colours map by identity, not by ordinal: 青/琥珀/灰 become custom hexes so they do not
+    // jump to another colour, and red/green take the new Phase 1 values.
+    const legacy: Record<number, AccentChoice> = {
+      0: { kind: "preset", index: 0 }, // 蓝
+      1: { kind: "custom", hex: "#008099" }, // 青
+      2: { kind: "preset", index: 3 }, // 绿
+      3: { kind: "custom", hex: "#9E6900" }, // 琥珀
+      4: { kind: "preset", index: 2 }, // 红
+      5: { kind: "preset", index: 1 }, // 紫
+      6: { kind: "custom", hex: "#757575" }, // 灰
+    }
+    const migrated = legacy[value.index as number]
+    if (migrated) return migrated
+    const index = value.index as number
+    return index >= 0 && index < PRESETS.length ? { kind: "preset", index } : DEFAULTS.accent
+  }
+
+  if (value.kind === "custom" && typeof value.hex === "string") {
+    const hex = normalizeHex(value.hex)
+    if (hex) return { kind: "custom", hex }
+  }
+
+  if (value.kind === "custom" && typeof value.hue === "number" && Number.isFinite(value.hue)) {
+    return { kind: "custom", hex: legacyHueToHex(value.hue) }
+  }
+
+  return DEFAULTS.accent
+}
+
 function load(): Appearance {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return DEFAULTS
-    const parsed = JSON.parse(raw) as Partial<Appearance>
-    const stored = parsed.accent
-    // Old saves have no accent. Accept only shapes this app can render; a corrupt value falls
-    // back to the default instead of breaking the whole settings screen.
-    const accent: AccentChoice =
-      stored && stored.kind === "preset" && Number.isInteger(stored.index) && stored.index >= 0 && stored.index < 7
-        ? { kind: "preset", index: stored.index }
-        : stored && stored.kind === "custom" && Number.isFinite(stored.hue)
-          ? { kind: "custom", hue: ((stored.hue % 360) + 360) % 360 }
-          : DEFAULTS.accent
+    const parsed = JSON.parse(raw) as Partial<Appearance> & { v?: unknown }
+    const version = typeof parsed.v === "number" ? parsed.v : 0
+    // A corrupt value falls back to the default instead of breaking the whole settings screen.
+    const accent = loadAccent(parsed.accent, version)
     return {
       theme: parsed.theme === "light" || parsed.theme === "dark" ? parsed.theme : "system",
       font: parsed.font === "sans" ? "sans" : "serif",
@@ -74,7 +120,7 @@ export function useAppearance(): [Appearance, (next: Partial<Appearance>) => voi
     const media = window.matchMedia("(prefers-color-scheme: dark)")
     media.addEventListener("change", paint)
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(appearance))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...appearance, v: SCHEMA_VERSION }))
     } catch {
       // Private mode can refuse writes; the choice still applies for this session.
     }

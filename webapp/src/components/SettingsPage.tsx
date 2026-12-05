@@ -1,48 +1,46 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import {
-  ApiError,
   type Category,
   type Feed,
   type MemberRole,
+  PAGE_SIZES,
   type Preferences,
   type ReadingList,
   type SessionUser,
   createList,
-  deleteCategory,
   deleteList,
   exportOPML,
+  feedErrorText,
   friendlyError,
   importOPML,
   refreshFeed,
-  renameCategory,
   subscribe,
-  updateAccount,
   unsubscribe,
   updateList,
   updateSubscription,
 } from "../api"
 import type { Appearance, ReadingFont, ReadingSize, ThemeMode } from "../hooks/useAppearance"
 import { useFocusTrap } from "../hooks/useFocusTrap"
-import { displayName, hostOf, initialOf } from "../lib/format"
-import { VIEWS } from "../lib/views"
+import { useContextMenu } from "../hooks/useContextMenu"
+import { hostOf, initialOf } from "../lib/format"
+import { ALL_VIEWS, VIEWS } from "../lib/views"
 import { AccentPicker } from "./AccentPicker"
+import { ContextMenu, type MenuEntry } from "./ContextMenu"
 import { useDialog } from "./DialogHost"
 import { FeedAvatar } from "./FeedAvatar"
-import { MembersPane } from "./MembersPane"
+import { AccountsPane } from "./AccountsPane"
 import { ScrollArea } from "./ScrollArea"
-import { SecurityPane } from "./SecurityPane"
+import { SignInPane } from "./SecurityPane"
 import { SwitchRow } from "./SwitchRow"
 import { useToast } from "./Toast"
 import {
-  IconCheck,
   IconDownload,
   IconEditSquare,
   IconInfo,
   IconKeyboard,
   IconLayers,
   IconLock,
-  IconMembers,
   IconMonitor,
   IconMoon,
   IconPen,
@@ -66,8 +64,7 @@ export type SettingsSection =
   | "opml"
   | "shortcuts"
   | "account"
-  | "security"
-  | "members"
+  | "signin"
   | "about"
 
 export const SETTINGS_SECTIONS: {
@@ -82,8 +79,7 @@ export const SETTINGS_SECTIONS: {
   { id: "opml", label: "导入与导出", icon: <IconDownload size={15} /> },
   { id: "shortcuts", label: "快捷键", icon: <IconKeyboard size={15} /> },
   { id: "account", label: "账号", icon: <IconUser size={15} /> },
-  { id: "security", label: "安全", icon: <IconLock size={15} /> },
-  { id: "members", label: "账号管理", icon: <IconMembers size={15} /> },
+  { id: "signin", label: "登录", icon: <IconLock size={15} /> },
   { id: "about", label: "关于", icon: <IconInfo size={15} /> },
 ]
 
@@ -96,50 +92,46 @@ export function normalizeSection(raw: string): SettingsSection {
 const SECTION_COPY: Record<SettingsSection, { title: string; desc: string }> = {
   general: {
     title: "通用",
-    desc: "影响侧栏与时间线行为的偏好。这些设置保存在账号里，换设备登录后依然生效。",
+    desc: "侧栏订阅列表的结构，以及每次打开时的默认状态。这些设置保存在账号中，换设备登录后依然生效。",
   },
   appearance: {
     title: "外观",
-    desc: "主题、字体和字号。这些选择只保存在这台设备上，不会同步到其他设备。",
+    desc: "主题、字体与字号。这些选择只保存在当前设备，不会同步到其他设备。",
   },
   feeds: {
     title: "订阅源",
-    desc: "按文件夹分组管理订阅。可以重命名、换文件夹、调整视图，或设为私密、从时间线隐藏。",
+    desc: "全部订阅源排在一张表里，文件夹是其中一列。可以逐行重命名、更换文件夹、调整视图、设为私密；勾选多行后可以批量移动或取消订阅。",
   },
   lists: {
     title: "列表",
-    desc: "列表把几个源临时编成一组。一个源可以出现在多个列表里，这是它和文件夹的区别。",
+    desc: "列表把几个订阅源编成一组。一个订阅源可以同时属于多个列表，这是它与文件夹的区别。",
   },
   opml: {
     title: "导入与导出",
-    desc: "OPML 是各个阅读器都认的订阅清单格式，既能做备份，也能用来从别的阅读器迁移。",
+    desc: "OPML 是各类阅读器通用的订阅清单格式，可用于备份，也可用于从其他阅读器迁移。",
   },
   shortcuts: {
     title: "快捷键",
-    desc: "在阅读界面直接按这些键。输入框获得焦点时不会触发。",
+    desc: "在阅读界面直接按这些键。输入框获得焦点时不生效。",
   },
   account: {
     title: "账号",
-    desc: "这是你在这个实例上的身份。名称与用户名对其他账号可见，邮箱只有管理员能看到。",
+    desc: "本实例上的全部账号。每个账号有独立的订阅与阅读状态，抓取结果共享：同一个订阅源只抓取一次，所有订阅它的人读同一份内容。",
   },
-  security: {
-    title: "安全",
-    desc: "改密码会让其他设备上的登录同时失效。下面列出当前有效的登录，可以逐个撤销。",
-  },
-  members: {
-    title: "账号管理",
-    desc: "这个实例上的全部账号。每个账号有自己独立的订阅与阅读状态，共享的是同一份抓取结果：同一个源只抓一次，所有订阅它的人都读这一份。",
+  signin: {
+    title: "登录",
+    desc: "当前账号已在哪些设备上登录。撤销后该设备下次请求即返回登录页。",
   },
   about: {
     title: "关于",
-    desc: "这个实例的版本与运行方式。",
+    desc: "本实例的版本与运行方式。",
   },
 }
 
 interface SettingsPageProps {
   section: SettingsSection
   user: SessionUser
-  /** The signed-in account's role. Only an administrator sees the member pane. */
+  /** The signed-in account's role. An ordinary account gets its own form, not the table. */
   role: MemberRole | ""
   feeds: Feed[]
   /** Folders as the server reports them, name and view together. */
@@ -183,12 +175,13 @@ export function SettingsPage({
   onChanged,
   onEditFeed,
 }: SettingsPageProps) {
-  const copy = SECTION_COPY[section]
-  // The member pane is the one section that is not for everybody. It is filtered out of the rail
-  // rather than rendered disabled: an entry that always answers 403 is worse than no entry, and the
-  // server refuses the requests either way.
-  const visibleSections =
-    role === "admin" ? SETTINGS_SECTIONS : SETTINGS_SECTIONS.filter((item) => item.id !== "members")
+  // The account pane is two different pages depending on who is looking: an administrator gets
+  // every login on the instance, an ordinary account gets its own form. The heading has to say
+  // which one this is, or a member reads "这个实例上的全部账号" above a form holding one.
+  const copy =
+    section === "account" && role !== "admin"
+      ? { title: "账号", desc: "这是当前账号在本实例上的身份。昵称与用户名对其他账号可见，邮箱仅管理员可见。" }
+      : SECTION_COPY[section]
   const mainRef = useRef<HTMLDivElement | null>(null)
   const panelRef = useFocusTrap<HTMLDivElement>()
 
@@ -199,7 +192,7 @@ export function SettingsPage({
   }, [section])
 
   // Below 768px the section rail is one horizontal strip, and the strip starts at 通用. Opening
-  // /settings/members on a phone therefore showed a row of sections with the current one off-screen,
+  // /settings/account on a phone therefore showed a row of sections with the current one off-screen,
   // so the only visible state was "none of these are where I am". Bring it into view on arrival.
   useEffect(() => {
     const active = mainRef.current?.ownerDocument.querySelector('.settings-nav-item[aria-current="page"]')
@@ -238,8 +231,8 @@ export function SettingsPage({
 
         <div className="settings-body">
           <ScrollArea className="settings-nav">
-            <nav aria-label="设置分类">
-              {visibleSections.map((item) => (
+            <nav aria-label="设置分区">
+              {SETTINGS_SECTIONS.map((item) => (
                 <button
                   key={item.id}
                   className="settings-nav-item"
@@ -279,11 +272,8 @@ export function SettingsPage({
               )}
               {section === "opml" && <OpmlPane onChanged={onChanged} />}
               {section === "shortcuts" && <ShortcutsPane />}
-              {section === "account" && (
-                <ProfilePane user={user} role={role} onOpenMembers={() => onSection("members")} />
-              )}
-              {section === "security" && <SecurityPane onSignedOut={onSignedOut} />}
-              {section === "members" && role === "admin" && <MembersPane self={user} />}
+              {section === "account" && <AccountsPane user={user} role={role} />}
+              {section === "signin" && <SignInPane onSignedOut={onSignedOut} />}
               {section === "about" && <AboutPane />}
             </div>
           </ScrollArea>
@@ -293,169 +283,29 @@ export function SettingsPage({
   )
 }
 
-// ---------------------------------------------------------------- account
-
-/**
- * The profile pane: who is signed in, and how to change what others see.
- *
- * It holds only the parts of the old account page that are edits. The password, the login list and
- * the sign-out button moved to the security pane, because those carry risk while a name change does
- * not: putting them in one card made the password button and the sign-out button look equally heavy.
- */
-function ProfilePane({
-  user,
-  role,
-  onOpenMembers,
-}: {
-  user: SessionUser
-  role: MemberRole | ""
-  onOpenMembers: () => void
-}) {
-  const toast = useToast()
-  const uid = useId()
-  const [name, setName] = useState(user.name)
-  const [handle, setHandle] = useState(user.handle ?? "")
-  const [email, setEmail] = useState(user.email)
-  const [password, setPassword] = useState("")
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-
-  const dirty = name !== user.name || handle !== (user.handle ?? "") || email !== user.email
-  // An address change is a credential change: the server requires the current password for it, so
-  // the field cannot be submitted on its own.
-  const emailChanged = email.trim().toLowerCase() !== user.email.toLowerCase()
-  const canSubmit = dirty && (!emailChanged || password.length > 0)
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault()
-    if (busy || !canSubmit) return
-    setError("")
-    setBusy(true)
-    try {
-      await updateAccount({
-        name: name.trim() !== user.name ? name.trim() : undefined,
-        handle: handle.trim() !== (user.handle ?? "") ? handle.trim() : undefined,
-        email: emailChanged ? email.trim() : undefined,
-        currentPassword: emailChanged ? password : undefined,
-      })
-      setPassword("")
-      toast.notify("已保存")
-      // The rail reads the name from the session, so a rename only shows up after a reload.
-      window.location.reload()
-    } catch (err) {
-      setError(err instanceof ApiError ? friendlyError(err) : "保存失败")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <>
-      <div className="card">
-        <div className="row-between">
-          <span className="avatar" aria-hidden="true">
-            {initialOf(displayName(user.name, user.email))}
-          </span>
-          <div className="row-main">
-            <div className="row-title">{displayName(user.name, user.email)}</div>
-            <div className="row-sub">{user.email}</div>
-          </div>
-          <span className={role === "admin" ? "tag" : "tag tag-soft"}>
-            {role === "admin" ? "管理员" : "普通账号"}
-          </span>
-        </div>
-      </div>
-
-      <form className="card account-form" onSubmit={submit} style={{ marginTop: "var(--hs-space-3)" }}>
-        <div className="row-main">
-          <div className="row-title">资料</div>
-          <div className="row-sub">用户名用于在账号列表里区分同名账号，只能用小写字母、数字与连字符。</div>
-        </div>
-
-        <div className="field">
-          <label htmlFor={`${uid}-name`}>显示名称</label>
-          <input
-            id={`${uid}-name`}
-            className="input"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
-
-        <div className="field">
-          <label htmlFor={`${uid}-handle`}>用户名</label>
-          <input
-            id={`${uid}-handle`}
-            className="input"
-            value={handle}
-            autoComplete="username"
-            onChange={(event) => setHandle(event.target.value)}
-          />
-        </div>
-
-        <div className="field">
-          <label htmlFor={`${uid}-email`}>邮箱</label>
-          <input
-            id={`${uid}-email`}
-            className="input"
-            type="email"
-            value={email}
-            autoComplete="email"
-            onChange={(event) => setEmail(event.target.value)}
-          />
-          <span className="row-sub">
-            实例没有配置邮件服务，改完立即生效；改邮箱要求先输入当前密码。
-          </span>
-        </div>
-
-        {emailChanged && (
-          <div className="field">
-            <label htmlFor={`${uid}-password`}>当前密码</label>
-            <input
-              id={`${uid}-password`}
-              className="input"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </div>
-        )}
-
-        {error && (
-          <p className="error-text" role="alert">
-            {error}
-          </p>
-        )}
-
-        <div className="account-form-actions">
-          <button className="btn btn-primary" type="submit" disabled={busy || !canSubmit}>
-            {busy ? "保存中…" : "保存"}
-          </button>
-        </div>
-      </form>
-
-      {role === "admin" && (
-        <div className="card" style={{ marginTop: "var(--hs-space-3)" }}>
-          <div className="row-between">
-            <div className="row-main">
-              <div className="row-title">移交管理员</div>
-              <div className="row-sub">
-                在「账号管理」里把另一个账号设为管理员，再让自己降级。实例至少要留一个管理员。
-              </div>
-            </div>
-            <button className="btn btn-quiet" onClick={onOpenMembers}>
-              前往账号管理
-            </button>
-          </div>
-        </div>
-      )}
-    </>
-  )
-}
-
 // ---------------------------------------------------------------- general
 
+/** The four view tabs plus the "no filter" row, for the two view preferences. */
+const VIEW_CHOICES: { value: number; label: string }[] = [
+  { value: ALL_VIEWS, label: "全部" },
+  ...VIEWS.map((view) => ({ value: view.value, label: view.label })),
+]
+
+/** The view tabs alone. A subscription has to be filed under exactly one of them. */
+const FEED_VIEW_CHOICES: { value: number; label: string }[] = VIEWS.map((view) => ({
+  value: view.value,
+  label: view.label,
+}))
+
+/**
+ * The general pane: how the sidebar is built, then what the window opens with.
+ *
+ * Two cards, not one list of eight switches. The first group changes the shape of the tree the
+ * reader navigates; the second only decides the starting state of the next visit, and every one of
+ * them can be overridden in the header without coming back here. Mixing them made a row like
+ * "隐藏已读订阅" (a lasting structural choice) look like the same kind of thing as "默认只看未读"
+ * (a starting position), and the reader had no way to tell which of the two a toggle would change.
+ */
 function GeneralPane({
   preferences,
   onPreferences,
@@ -464,26 +314,104 @@ function GeneralPane({
   onPreferences: (next: Partial<Preferences>) => void
 }) {
   return (
-    <div className="card">
-      <SwitchRow
-        title="隐藏已读订阅"
-        desc="开启「仅未读」时，在订阅列表里隐藏没有未读文章的订阅。"
-        checked={preferences.hideReadFeeds}
-        onChange={(hideReadFeeds) => onPreferences({ hideReadFeeds })}
-      />
-      <SwitchRow
-        title="隐藏私密订阅"
-        desc="把私密订阅从汇总时间线里排除。订阅本身仍然可以从侧栏单独打开。"
-        checked={preferences.hidePrivate}
-        onChange={(hidePrivate) => onPreferences({ hidePrivate })}
-      />
-      <SwitchRow
-        title="按网站分组订阅源"
-        desc="把没有归入文件夹的订阅按站点折叠，同一站点的多个源收在网站下。有文件夹的订阅仍按文件夹显示。"
-        checked={preferences.groupFeedsBySite}
-        onChange={(groupFeedsBySite) => onPreferences({ groupFeedsBySite })}
-      />
-    </div>
+    <>
+      <section className="section">
+        <h3 className="section-title">侧栏订阅列表</h3>
+        <p className="section-desc">这三项决定侧栏显示哪些行，以及行的嵌套方式。</p>
+        <div className="card">
+          <SwitchRow
+            title="隐藏已读订阅源"
+            desc="开启「只看未读」时，在侧栏中隐藏没有未读文章的订阅源。"
+            checked={preferences.hideReadFeeds}
+            onChange={(hideReadFeeds) => onPreferences({ hideReadFeeds })}
+          />
+          <SwitchRow
+            title="隐藏私密订阅源"
+            desc="从汇总时间线中排除私密订阅源。订阅源本身仍可从侧栏单独打开。"
+            checked={preferences.hidePrivate}
+            onChange={(hidePrivate) => onPreferences({ hidePrivate })}
+          />
+          <SwitchRow
+            title="按网站分组订阅源"
+            desc="把未归入文件夹的订阅源按站点折叠，同一站点的多个订阅源收在该网站下。已归入文件夹的订阅源仍按文件夹显示。"
+            checked={preferences.groupFeedsBySite}
+            onChange={(groupFeedsBySite) => onPreferences({ groupFeedsBySite })}
+          />
+        </div>
+      </section>
+
+      <section className="section">
+        <h3 className="section-title">默认打开状态</h3>
+        <p className="section-desc">
+          决定下次打开时列表停在何处。这些只是起点：打开后仍可在列表头切换视图与未读筛选。
+        </p>
+        <div className="card">
+          <div className="row-between row-stack">
+            <div className="row-main">
+              <div className="row-title">默认视图</div>
+              <div className="row-sub">打开时按哪个视图标签筛选。「全部」表示不筛选。</div>
+            </div>
+            <div className="choice-row">
+              <Choice<number>
+                value={preferences.defaultView}
+                options={VIEW_CHOICES}
+                onChange={(defaultView) => onPreferences({ defaultView })}
+              />
+            </div>
+          </div>
+
+          <SwitchRow
+            title="默认只看未读"
+            desc="打开时列表只显示未读文章。列表头的圆点按钮仍可临时切换。"
+            checked={preferences.defaultUnreadOnly}
+            onChange={(defaultUnreadOnly) => onPreferences({ defaultUnreadOnly })}
+          />
+
+          <div className="row-between row-stack">
+            <div className="row-main">
+              <div className="row-title">每页文章数</div>
+              <div className="row-sub">
+                每次加载的文章篇数。数值越大，翻页次数越少，首次加载越慢。
+              </div>
+            </div>
+            <div className="choice-row">
+              <Choice<number>
+                value={preferences.pageSize}
+                options={PAGE_SIZES.map((size) => ({ value: size, label: String(size) }))}
+                onChange={(pageSize) => onPreferences({ pageSize })}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <h3 className="section-title">阅读与订阅</h3>
+        <p className="section-desc">这两项作用于打开文章与添加订阅这两个动作。</p>
+        <div className="card">
+          <SwitchRow
+            title="打开即标记为已读"
+            desc="打开一篇文章即标记为已读。关闭后仅在显式操作时改变已读状态。"
+            checked={preferences.markReadOnOpen}
+            onChange={(markReadOnOpen) => onPreferences({ markReadOnOpen })}
+          />
+
+          <div className="row-between row-stack">
+            <div className="row-main">
+              <div className="row-title">新订阅的默认视图</div>
+              <div className="row-sub">添加订阅时预先选中的标签。视图选错的订阅源在其他视图中不会出现。</div>
+            </div>
+            <div className="choice-row">
+              <Choice<number>
+                value={preferences.newFeedView}
+                options={FEED_VIEW_CHOICES}
+                onChange={(newFeedView) => onPreferences({ newFeedView })}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+    </>
   )
 }
 
@@ -493,7 +421,7 @@ const SHORTCUTS: { keys: string; action: string }[] = [
   { keys: "J", action: "下一篇" },
   { keys: "K", action: "上一篇" },
   { keys: "S", action: "收藏 / 取消收藏" },
-  { keys: "R", action: "标为已读 / 未读" },
+  { keys: "R", action: "标记为已读 / 未读" },
   { keys: "B", action: "在新标签页打开原文" },
 ]
 
@@ -520,19 +448,19 @@ function AboutPane() {
       <div className="row-between">
         <div className="row-main">
           <div className="row-title">Hark</div>
-          <div className="row-sub">自托管的 RSS 阅读器，前端与后端同一仓库</div>
+          <div className="row-sub">自托管的 RSS 阅读器，前端与后端位于同一仓库</div>
         </div>
       </div>
       <div className="row-between">
         <div className="row-main">
-          <div className="row-title">数据</div>
-          <div className="row-sub">SQLite 单文件，位于容器内的 /data 卷</div>
+          <div className="row-title">数据存储</div>
+          <div className="row-sub">全部数据保存在单个 SQLite 文件中，位于容器的 /data 卷</div>
         </div>
       </div>
       <div className="row-between">
         <div className="row-main">
-          <div className="row-title">抓取</div>
-          <div className="row-sub">按订阅源调度，支持 ETag 与 Last-Modified 条件请求</div>
+          <div className="row-title">订阅抓取</div>
+          <div className="row-sub">按订阅源定时抓取，内容未变化时跳过解析</div>
         </div>
       </div>
     </div>
@@ -553,7 +481,7 @@ function AppearancePane({
       <div className="row-between">
         <div className="row-main">
           <div className="row-title">主题</div>
-          <div className="row-sub">跟随系统时会随系统的深浅色自动切换</div>
+          <div className="row-sub">选择「自动」时跟随系统的深浅色切换</div>
         </div>
         <div className="choice-row">
           <Choice<ThemeMode>
@@ -571,7 +499,7 @@ function AppearancePane({
       <div className="row-between">
         <div className="row-main">
           <div className="row-title">正文字体</div>
-          <div className="row-sub">衬线体更像一本刊物，无衬线体更接近系统界面</div>
+          <div className="row-sub">衬线体接近纸质刊物，无衬线体接近系统界面</div>
         </div>
         <div className="choice-row">
           <Choice<ReadingFont>
@@ -588,7 +516,7 @@ function AppearancePane({
       <div className="row-between">
         <div className="row-main">
           <div className="row-title">正文字号</div>
-          <div className="row-sub">只影响阅读区，不影响列表</div>
+          <div className="row-sub">仅影响阅读区，不影响列表</div>
         </div>
         <div className="choice-row">
           <Choice<ReadingSize>
@@ -608,7 +536,14 @@ function AppearancePane({
   )
 }
 
-function Choice<T extends string>({
+/**
+ * A segmented control over a small fixed set.
+ *
+ * The value type is widened to `string | number` because the general pane offers numeric choices
+ * (a view tab, a page length) beside the appearance pane's string ones. `key` and `aria-pressed`
+ * both stringify, so one implementation covers the two without a wrapper type per caller.
+ */
+function Choice<T extends string | number>({
   value,
   options,
   onChange,
@@ -639,52 +574,34 @@ function Choice<T extends string>({
 
 // ---------------------------------------------------------------- feeds
 
-/** One folder's worth of subscriptions, with the folder's own rename and delete controls. */
-interface FeedGroup {
-  /** Empty for the unfiled group. */
-  name: string
-  /** The view this folder was filed under. Part of its identity, not a decoration. */
-  view: number
-  feeds: Feed[]
-}
-
-/** A folder row's identity: the label alone can exist under two view tabs. */
+/** A folder's identity: the label alone can exist under two view tabs. */
 function folderKey(name: string, view: number): string {
   // A separator that cannot occur in a folder label, so "ab" + 1 never collides with "a" + "b1".
   return `${name}\u0001${view}`
 }
 
-function groupFeeds(feeds: Feed[], categories: Category[]): FeedGroup[] {
-  const byKey = new Map<string, FeedGroup>()
-  const unfiled: Feed[] = []
-  for (const feed of feeds) {
-    if (!feed.category) {
-      unfiled.push(feed)
-      continue
-    }
-    const key = folderKey(feed.category, feed.view)
-    const bucket = byKey.get(key)
-    if (bucket) bucket.feeds.push(feed)
-    else byKey.set(key, { name: feed.category, view: feed.view, feeds: [feed] })
-  }
+/**
+ * How many batch writes are in flight at once.
+ *
+ * Serial was correct but slow enough to look broken at 85 rows; unbounded parallel hits the SQLite
+ * writer with 85 overlapping transactions, which turns the queue into lock contention. Four keeps
+ * the bar moving without making the database the bottleneck.
+ */
+const BATCH_CONCURRENCY = 4
 
-  // A folder with no feeds still exists as a category, so it is shown with a count of zero —
-  // otherwise the only way to delete it would be to refile a feed into it first.
-  for (const category of categories) {
-    const key = folderKey(category.name, category.view)
-    if (!byKey.has(key)) byKey.set(key, { name: category.name, view: category.view, feeds: [] })
-  }
-
-  const named = Array.from(byKey.values())
-  named.sort((a, b) => {
-    const byName = a.name.localeCompare(b.name, "zh-CN")
-    return byName !== 0 ? byName : a.view - b.view
-  })
-
-  if (unfiled.length > 0) named.push({ name: "", view: 0, feeds: unfiled })
-  return named
-}
-
+/**
+ * The subscription pane: every subscription in one table, with its folder as a column.
+ *
+ * Folders used to be sections, which made the pane answer "what is in folder X" before "what am I
+ * subscribed to": a reader with a dozen folders scrolled past the same folder caption and its two
+ * controls to reach a feed they could already name. A folder is a property of one subscription, so
+ * it is a column here, and the whole list is ordered by name. Folder-level operations stay on the
+ * rail's category menu, where a folder is a navigation object rather than a field of a row.
+ *
+ * The table also carries the batch operations. Re-filing eighty subscriptions one row at a time is
+ * the reason this pane exists, so a checkbox column and one bar replace the per-row menus that
+ * Folo's own subscription list offers.
+ */
 function FeedsPane({
   feeds,
   categories,
@@ -699,13 +616,36 @@ function FeedsPane({
 }) {
   const toast = useToast()
   const dialog = useDialog()
+  const menu = useContextMenu()
   const [renamingFeed, setRenamingFeed] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState("")
-  const [renamingFolder, setRenamingFolder] = useState<{ name: string; view: number } | null>(null)
-  const [draftFolder, setDraftFolder] = useState("")
   const [busy, setBusy] = useState<string | null>(null)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [batch, setBatch] = useState<{ done: number; total: number } | null>(null)
 
-  const groups = useMemo(() => groupFeeds(feeds, categories), [feeds, categories])
+  // Name order, not the server's created_at: the table is scanned by name, and the subscription
+  // order only says when the reader happened to add the feed.
+  const rows = useMemo(
+    () => [...feeds].sort((a, b) => a.title.localeCompare(b.title, "zh-CN")),
+    [feeds],
+  )
+
+  // Derived from the rows rather than stored directly: an unsubscribed or refetched feed drops out
+  // of `feeds`, and a selection that still counted it would offer actions on nothing.
+  const selectedIds = useMemo(
+    () => rows.filter((feed) => selected.has(feed.id)).map((feed) => feed.id),
+    [rows, selected],
+  )
+  const allSelected = rows.length > 0 && selectedIds.length === rows.length
+
+  function toggleRow(id: string) {
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
   async function saveTitle(feed: Feed) {
     const title = draftTitle.trim()
@@ -714,7 +654,7 @@ function FeedsPane({
     setBusy(feed.id)
     try {
       await updateSubscription({ feedId: feed.id, title })
-      toast.notify("已重命名")
+      toast.notify("已重命名订阅源")
       onChanged()
     } catch (err) {
       toast.fail(friendlyError(err))
@@ -727,7 +667,7 @@ function FeedsPane({
     setBusy(feed.id)
     try {
       await updateSubscription({ feedId: feed.id, category })
-      toast.notify(category ? `已归档到「${category}」` : "已移出文件夹")
+      toast.notify(category ? `已移到文件夹「${category}」` : "已移出文件夹")
       onChanged()
     } catch (err) {
       toast.fail(friendlyError(err))
@@ -786,7 +726,7 @@ function FeedsPane({
   async function remove(feed: Feed) {
     const confirmed = await dialog.confirm({
       title: "取消订阅",
-      description: `取消订阅「${feed.title}」？
+      description: `确定取消订阅「${feed.title}」？
 已下载的文章会保留，重新订阅后仍然可见。`,
       confirmLabel: "取消订阅",
       danger: true,
@@ -809,7 +749,7 @@ function FeedsPane({
     setBusy(feed.id)
     try {
       const added = await refreshFeed(feed.id)
-      toast.notify(added > 0 ? `已抓取，新增 ${added} 篇` : "已抓取，没有新文章")
+      toast.notify(added > 0 ? `已刷新，新增 ${added} 篇` : "已刷新，没有新文章")
       onChanged()
     } catch (err) {
       toast.fail(friendlyError(err))
@@ -818,242 +758,358 @@ function FeedsPane({
     }
   }
 
-  async function saveFolder() {
-    const from = renamingFolder
-    const to = draftFolder.trim()
-    setRenamingFolder(null)
-    if (!from || !to || to === from.name) return
-    try {
-      // The view travels with the name: two folders can share a label under different view tabs,
-      // and renaming one must not rename the other.
-      await renameCategory(from.name, to, from.view)
-      toast.notify("文件夹已重命名")
-      onChanged()
-    } catch (err) {
-      toast.fail(friendlyError(err))
-    }
+  /**
+   * Runs one write per selected subscription and reports how many failed.
+   *
+   * A failed row does not stop the queue: half a re-filing is still better than none, and the count
+   * in the toast is what tells the reader to look again. The selection is cleared by the caller once
+   * the run finishes, because the rows it named may no longer exist.
+   */
+  async function runBatch(task: (feedId: string) => Promise<void>): Promise<number> {
+    const queue = [...selectedIds]
+    const total = queue.length
+    let done = 0
+    let failed = 0
+    setBatch({ done, total })
+
+    const workers = Array.from({ length: Math.min(BATCH_CONCURRENCY, total) }, async () => {
+      for (;;) {
+        const id = queue.shift()
+        if (!id) return
+        try {
+          await task(id)
+        } catch {
+          failed += 1
+        }
+        done += 1
+        setBatch({ done, total })
+      }
+    })
+    await Promise.all(workers)
+
+    setBatch(null)
+    setSelected(new Set())
+    onChanged()
+    return failed
   }
 
-  async function removeFolder(name: string, view: number) {
+  async function moveSelectedToView(view: number) {
+    const label = VIEWS.find((item) => item.value === view)?.label ?? "所选视图"
+    const count = selectedIds.length
+    const failed = await runBatch(async (feedId) => {
+      await updateSubscription({ feedId, view })
+    })
+    if (failed > 0) toast.fail(`${failed} 个订阅源未能移到「${label}」`)
+    else toast.notify(`已将 ${count} 个订阅源移到「${label}」`)
+  }
+
+  async function moveSelectedToFolder(category: string) {
+    const count = selectedIds.length
+    const failed = await runBatch(async (feedId) => {
+      await updateSubscription({ feedId, category })
+    })
+    // One sentence per outcome, not one sentence with a slot: "移到未归入文件夹" is not Chinese.
+    if (failed > 0) {
+      toast.fail(category ? `${failed} 个订阅源未能移到文件夹「${category}」` : `${failed} 个订阅源未能移出文件夹`)
+      return
+    }
+    toast.notify(category ? `已将 ${count} 个订阅源移到文件夹「${category}」` : `已将 ${count} 个订阅源移出文件夹`)
+  }
+
+  async function removeSelected() {
+    const count = selectedIds.length
     const confirmed = await dialog.confirm({
-      title: "删除文件夹",
-      description: `删除文件夹「${name}」？
-里面的订阅不会被取消，只是不再归入该文件夹。`,
-      confirmLabel: "删除",
+      title: "取消订阅",
+      description: `确定取消订阅选中的 ${count} 个订阅源？
+已下载的文章会保留，重新订阅后仍然可见。`,
+      confirmLabel: `取消订阅（${count}）`,
       danger: true,
     })
     if (!confirmed) return
-    try {
-      await deleteCategory(name, view)
-      toast.notify("文件夹已删除")
-      onChanged()
-    } catch (err) {
-      toast.fail(friendlyError(err))
+    const failed = await runBatch(async (feedId) => {
+      await unsubscribe(feedId)
+    })
+    if (failed > 0) toast.fail(`${failed} 个订阅源未能取消订阅，请查看列表中的失败标记`)
+    else toast.notify(`已取消订阅 ${count} 个订阅源`)
+  }
+
+  /** The view tabs, as a menu hung off the bar's button. */
+  function openViewMenu(event: React.MouseEvent<HTMLButtonElement>) {
+    const entries: MenuEntry[] = VIEWS.map((view) => ({
+      kind: "item",
+      id: `view-${view.value}`,
+      label: view.label,
+      onSelect: () => void moveSelectedToView(view.value),
+    }))
+    menu.open(event, entries, { anchor: event.currentTarget, compact: true })
+  }
+
+  /**
+   * The folders, as a menu. Names are deduplicated because a folder is keyed by name *and* view,
+   * and the batch write names a folder by its label alone — the server files the subscription under
+   * the folder that label resolves to.
+   */
+  function openFolderMenu(event: React.MouseEvent<HTMLButtonElement>) {
+    const names = Array.from(new Set(categories.map((category) => category.name))).sort((a, b) =>
+      a.localeCompare(b, "zh-CN"),
+    )
+    const entries: MenuEntry[] = [
+      { kind: "item", id: "folder-none", label: "移出文件夹", onSelect: () => void moveSelectedToFolder("") },
+    ]
+    if (names.length > 0) entries.push({ kind: "separator" })
+    for (const name of names) {
+      entries.push({
+        kind: "item",
+        id: `folder-${name}`,
+        label: name,
+        onSelect: () => void moveSelectedToFolder(name),
+      })
     }
+    menu.open(event, entries, { anchor: event.currentTarget, compact: true })
   }
 
   if (feeds.length === 0) {
     return (
       <div className="card">
         <div className="feed-row">
-          <span className="hint">还没有订阅源。回到阅读界面，用右上角的加号添加。</span>
+          <span className="hint">还没有订阅源。返回阅读界面，用右上角的加号添加。</span>
         </div>
       </div>
     )
   }
 
   return (
-    <div>
-      {groups.map((group) => (
-        <section key={group.name ? folderKey(group.name, group.view) : "__unfiled"} className="feed-group">
-          <div className="feed-group-head">
-            {renamingFolder?.name === group.name && renamingFolder.view === group.view ? (
+    <>
+      <div className="card feed-table" role="table" aria-label="订阅源列表">
+        <div className="feed-table-row feed-table-head" role="row">
+          <span className="feed-cell-check" role="columnheader">
+            <input
+              type="checkbox"
+              className="feed-check"
+              aria-label="全选订阅源"
+              checked={allSelected}
+              // Indeterminate is a property, not an attribute: it cannot be written in JSX, and
+              // without it a half-ticked table shows an empty box that claims nothing is selected.
+              ref={(node) => {
+                if (node) node.indeterminate = selectedIds.length > 0 && !allSelected
+              }}
+              onChange={(event) =>
+                setSelected(
+                  event.target.checked ? new Set(rows.map((feed) => feed.id)) : new Set<string>(),
+                )
+              }
+            />
+          </span>
+          <span role="columnheader">订阅源</span>
+          <span role="columnheader">文件夹</span>
+          <span role="columnheader">视图</span>
+          <span role="columnheader">可见性</span>
+          <span role="columnheader" aria-label="操作" />
+        </div>
+
+        {rows.map((feed) => (
+          <div
+            key={feed.id}
+            className="feed-table-row"
+            role="row"
+            data-busy={busy === feed.id || undefined}
+            data-selected={selected.has(feed.id) || undefined}
+          >
+            <span className="feed-cell-check" role="cell">
               <input
-                className="input"
-                autoFocus
-                value={draftFolder}
-                onChange={(event) => setDraftFolder(event.target.value)}
-                onBlur={() => void saveFolder()}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") void saveFolder()
-                  if (event.key === "Escape") setRenamingFolder(null)
-                }}
-                aria-label="文件夹名称"
+                type="checkbox"
+                className="feed-check"
+                aria-label={`选择订阅源 ${feed.title}`}
+                checked={selected.has(feed.id)}
+                disabled={batch !== null}
+                onChange={() => toggleRow(feed.id)}
               />
-            ) : (
-              <>
-                <span className="feed-group-name">{group.name || "未分类"}</span>
-                <span className="feed-group-count">{group.feeds.length}</span>
-                {group.name && (
-                  <div className="feed-actions" style={{ opacity: 1 }}>
-                    <button
-                      className="icon-btn"
-                      title="重命名文件夹"
-                      aria-label="重命名文件夹"
-                      onClick={() => {
-                        setRenamingFolder({ name: group.name, view: group.view })
-                        setDraftFolder(group.name)
-                      }}
-                    >
-                      <IconPen size={14} />
-                    </button>
-                    <button
-                      className="icon-btn"
-                      title="删除文件夹"
-                      aria-label="删除文件夹"
-                      onClick={() => void removeFolder(group.name, group.view)}
-                    >
-                      <IconTrash size={14} />
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+            </span>
 
-          <div className="card">
-            {group.feeds.length === 0 && (
-              <div className="feed-row">
-                <span className="hint">这个文件夹是空的。</span>
-              </div>
-            )}
+            <span className="feed-cell-name" role="cell">
+              <FeedAvatar
+                src={feed.image}
+                title={feed.title}
+                className="feed-avatar"
+                textClassName="feed-initial"
+              />
 
-            {group.feeds.map((feed) => (
-              <div key={feed.id} className="feed-row">
-                <FeedAvatar
-                  src={feed.image}
-                  title={feed.title}
-                  className="feed-avatar"
-                  textClassName="feed-initial"
+              {renamingFeed === feed.id ? (
+                <input
+                  className="input"
+                  autoFocus
+                  value={draftTitle}
+                  onChange={(event) => setDraftTitle(event.target.value)}
+                  onBlur={() => void saveTitle(feed)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") void saveTitle(feed)
+                    if (event.key === "Escape") setRenamingFeed(null)
+                  }}
+                  aria-label="订阅源名称"
                 />
+              ) : (
+                <span className="feed-name-text">
+                  <span className="row-title">{feed.title}</span>
+                  <span className="row-sub">
+                    {hostOf(feed.siteUrl || feed.url) || feed.url}
+                    {/* Telling "no icon" apart from "not looked yet" is the point of the status:
+                        only the first is settled. */}
+                    {!feed.image && feed.iconStatus === "missing" ? " · 未找到图标" : ""}
+                  </span>
+                  {feed.error && (
+                    <span className="error-text feed-error" title={feedErrorText(feed.error)}>
+                      {feedErrorText(feed.error)}
+                    </span>
+                  )}
+                </span>
+              )}
+            </span>
 
-                {renamingFeed === feed.id ? (
-                  <input
-                    className="input"
-                    autoFocus
-                    value={draftTitle}
-                    onChange={(event) => setDraftTitle(event.target.value)}
-                    onBlur={() => void saveTitle(feed)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") void saveTitle(feed)
-                      if (event.key === "Escape") setRenamingFeed(null)
-                    }}
-                    aria-label="订阅名称"
-                  />
-                ) : (
-                  <>
-                    <div className="row-main">
-                      <div className="row-title">{feed.title}</div>
-                      <div className="row-sub">
-                        {hostOf(feed.siteUrl || feed.url) || feed.url}
-                        {feed.error ? " · 抓取失败" : ""}
-                        {/* Telling "no icon" apart from "not looked yet" is the point of the
-                            status: only the first is settled. */}
-                        {!feed.image && feed.iconStatus === "missing" ? " · 未找到图标" : ""}
-                      </div>
-                      {feed.error && <div className="error-text">{feed.error}</div>}
-                    </div>
-                    <div className="feed-actions">
-                      <button
-                        className="icon-btn"
-                        title={feed.error ? "重新抓取（上次失败）" : "立即抓取"}
-                        aria-label="立即抓取"
-                        disabled={busy === feed.id}
-                        onClick={() => void poll(feed)}
-                      >
-                        <IconRefresh size={14} />
-                      </button>
-                      <select
-                        className="select"
-                        style={{ width: 108, height: 26, fontSize: 12 }}
-                        value={feed.category}
-                        disabled={busy === feed.id}
-                        onChange={(event) => void refile(feed, event.target.value)}
-                        aria-label="所属文件夹"
-                      >
-                        <option value="">未分类</option>
-                        {categories.map((category) => (
-                          <option key={folderKey(category.name, category.view)} value={category.name}>
-                            {category.name}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        className="select"
-                        style={{ width: 78, height: 26, fontSize: 12 }}
-                        value={feed.view}
-                        disabled={busy === feed.id}
-                        onChange={(event) => void setView(feed, Number(event.target.value))}
-                        aria-label="所属视图"
-                        title="所属视图"
-                      >
-                        {VIEWS.map((view) => (
-                          <option key={view.value} value={view.value}>
-                            {view.label}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        className="icon-btn"
-                        data-on={feed.isPrivate ? "true" : "false"}
-                        style={feed.isPrivate ? { color: "var(--hs-ink-1)" } : undefined}
-                        title={feed.isPrivate ? "取消私密" : "设为私密"}
-                        aria-label={feed.isPrivate ? "取消私密" : "设为私密"}
-                        aria-pressed={feed.isPrivate}
-                        disabled={busy === feed.id}
-                        onClick={() => void togglePrivate(feed)}
-                      >
-                        <IconLock size={14} />
-                      </button>
-                      <button
-                        className="icon-btn"
-                        data-on={feed.hideFromTimeline ? "true" : "false"}
-                        style={feed.hideFromTimeline ? { color: "var(--hs-ink-1)" } : undefined}
-                        title={feed.hideFromTimeline ? "恢复到时间线" : "从时间线隐藏"}
-                        aria-label={feed.hideFromTimeline ? "恢复到时间线" : "从时间线隐藏"}
-                        aria-pressed={feed.hideFromTimeline}
-                        disabled={busy === feed.id}
-                        onClick={() => void toggleHidden(feed)}
-                      >
-                        <IconEyeOff size={14} />
-                      </button>
-                      <button
-                        className="icon-btn"
-                        title="重命名"
-                        aria-label="重命名"
-                        onClick={() => {
-                          setRenamingFeed(feed.id)
-                          setDraftTitle(feed.title)
-                        }}
-                      >
-                        <IconPen size={14} />
-                      </button>
-                      <button
-                        className="icon-btn"
-                        title="编辑订阅"
-                        aria-label="编辑订阅"
-                        disabled={busy === feed.id}
-                        onClick={() => onEditFeed(feed)}
-                      >
-                        <IconEditSquare size={14} />
-                      </button>
-                      <button
-                        className="icon-btn"
-                        title="取消订阅"
-                        aria-label="取消订阅"
-                        onClick={() => void remove(feed)}
-                      >
-                        <IconTrash size={14} />
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            ))}
+            <span role="cell">
+              <select
+                className="select select-cell"
+                value={feed.category}
+                disabled={busy === feed.id}
+                onChange={(event) => void refile(feed, event.target.value)}
+                aria-label="所属文件夹"
+              >
+                <option value="">未归入文件夹</option>
+                {categories.map((category) => (
+                  <option key={folderKey(category.name, category.view)} value={category.name}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </span>
+
+            <span role="cell">
+              <select
+                className="select select-cell"
+                value={feed.view}
+                disabled={busy === feed.id}
+                onChange={(event) => void setView(feed, Number(event.target.value))}
+                aria-label="所属视图"
+                title="所属视图"
+              >
+                {VIEWS.map((view) => (
+                  <option key={view.value} value={view.value}>
+                    {view.label}
+                  </option>
+                ))}
+              </select>
+            </span>
+
+            <span className="feed-cell-state" role="cell">
+              <button
+                className="icon-btn"
+                data-on={feed.isPrivate ? "true" : "false"}
+                title={feed.isPrivate ? "取消私密" : "设为私密"}
+                aria-label={feed.isPrivate ? "取消私密" : "设为私密"}
+                aria-pressed={feed.isPrivate}
+                disabled={busy === feed.id}
+                onClick={() => void togglePrivate(feed)}
+              >
+                <IconLock size={14} />
+              </button>
+              <button
+                className="icon-btn"
+                data-on={feed.hideFromTimeline ? "true" : "false"}
+                title={feed.hideFromTimeline ? "恢复到时间线" : "从时间线隐藏"}
+                aria-label={feed.hideFromTimeline ? "恢复到时间线" : "从时间线隐藏"}
+                aria-pressed={feed.hideFromTimeline}
+                disabled={busy === feed.id}
+                onClick={() => void toggleHidden(feed)}
+              >
+                <IconEyeOff size={14} />
+              </button>
+            </span>
+
+            <span className="feed-cell-actions" role="cell">
+              <button
+                className="icon-btn"
+                title={feed.error ? "上次刷新失败，点击重试" : "立即刷新"}
+                aria-label="立即刷新"
+                disabled={busy === feed.id}
+                onClick={() => void poll(feed)}
+              >
+                <IconRefresh size={14} />
+              </button>
+              <button
+                className="icon-btn"
+                title="重命名订阅源"
+                aria-label="重命名订阅源"
+                onClick={() => {
+                  setRenamingFeed(feed.id)
+                  setDraftTitle(feed.title)
+                }}
+              >
+                <IconPen size={14} />
+              </button>
+              <button
+                className="icon-btn"
+                title="编辑订阅"
+                aria-label="编辑订阅"
+                disabled={busy === feed.id}
+                onClick={() => onEditFeed(feed)}
+              >
+                <IconEditSquare size={14} />
+              </button>
+              <button
+                className="icon-btn"
+                title="取消订阅"
+                aria-label="取消订阅"
+                onClick={() => void remove(feed)}
+              >
+                <IconTrash size={14} />
+              </button>
+            </span>
           </div>
-        </section>
-      ))}
-    </div>
+        ))}
+      </div>
+
+      {/* Sticky rather than fixed: the pane scrolls inside the settings window, so the bar has to
+          belong to that scroll box. It floats over the last rows while the list is long and sits
+          just under the table when it is short. */}
+      {selectedIds.length > 0 && (
+        <div className="feed-batch" role="region" aria-label="批量操作">
+          <span className="feed-batch-count">
+            {batch ? `处理中 ${batch.done}/${batch.total}` : `已选中 ${selectedIds.length} 项`}
+          </span>
+          <button
+            className="btn btn-quiet btn-sm"
+            onClick={() => setSelected(new Set())}
+            disabled={batch !== null}
+          >
+            清空选择
+          </button>
+          <button
+            className="btn btn-quiet btn-sm"
+            aria-haspopup="menu"
+            disabled={batch !== null}
+            onClick={openViewMenu}
+          >
+            移到视图
+          </button>
+          <button
+            className="btn btn-quiet btn-sm"
+            aria-haspopup="menu"
+            disabled={batch !== null}
+            onClick={openFolderMenu}
+          >
+            移到文件夹
+          </button>
+          <button
+            className="btn btn-danger btn-sm"
+            disabled={batch !== null}
+            onClick={() => void removeSelected()}
+          >
+            取消订阅
+          </button>
+        </div>
+      )}
+
+      {menu.menu && <ContextMenu {...menu.menu} onClose={menu.close} />}
+    </>
   )
 }
 
@@ -1100,7 +1156,7 @@ function ListsPane({
   async function save() {
     const name = draftName.trim()
     if (!name) {
-      toast.fail("列表需要一个名称")
+      toast.fail("请填写列表名称")
       return
     }
     setBusy(true)
@@ -1124,8 +1180,8 @@ function ListsPane({
   async function remove(list: ReadingList) {
     const confirmed = await dialog.confirm({
       title: "删除列表",
-      description: `删除列表「${list.title}」？
-订阅本身不受影响。`,
+      description: `确定删除列表「${list.title}」？
+其中的订阅源不受影响。`,
       confirmLabel: "删除",
       danger: true,
     })
@@ -1162,7 +1218,7 @@ function ListsPane({
           </span>
           <div className="row-main">
             <div className="row-title">{list.title}</div>
-            <div className="row-sub">{list.feedIds.length} 个源</div>
+            <div className="row-sub">{list.feedIds.length} 个订阅源</div>
           </div>
           <div className="feed-actions">
             <button
@@ -1189,10 +1245,10 @@ function ListsPane({
         <div className="row-between">
           <div className="row-main">
             <div className="row-title">新建列表</div>
-            <div className="row-sub">先起个名字，再挑选要放进去的源</div>
+            <div className="row-sub">先命名列表，再选择要加入的订阅源</div>
           </div>
           <button className="btn btn-sm" onClick={startCreate}>
-            新建
+            新建列表
           </button>
         </div>
       )}
@@ -1336,7 +1392,7 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
       const outcome = await importOPML(text)
       const items = outcome.items ?? []
       if (items.length === 0) {
-        setResult(`解析到 ${outcome.found} 个条目，没有可导入的订阅源`)
+        setResult(`文件中读取到 ${outcome.found} 条订阅记录，没有可导入的订阅源`)
         return
       }
 
@@ -1374,7 +1430,7 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
                   feedId: result.feedId,
                   title: item.title || item.url,
                   url: item.url,
-                  message: result.errorMessage,
+                  message: feedErrorText(result.errorMessage),
                   draft: item.url,
                   savedURL: item.url,
                   busy: false,
@@ -1392,20 +1448,20 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
       await Promise.all(workers)
 
       const skipped = outcome.skipped.length
-      const parts = [`已导入 ${added} 个源`]
-      if (already > 0) parts.push(`${already} 个已存在`)
-      if (kept.length > 0) parts.push(`${kept.length} 个暂时读不到`)
-      if (failed.length > 0) parts.push(`${failed.length} 个没能写入`)
-      if (skipped > 0) parts.push(`${skipped} 个条目没有地址，已跳过`)
+      const parts = [`已导入 ${added} 个订阅源`]
+      if (already > 0) parts.push(`${already} 个已订阅`)
+      if (kept.length > 0) parts.push(`${kept.length} 个暂时无法读取`)
+      if (failed.length > 0) parts.push(`${failed.length} 个写入失败`)
+      if (skipped > 0) parts.push(`${skipped} 条记录缺少地址，已跳过`)
       if (cancelRef.current) parts.push("（已取消）")
       setResult(parts.join("，"))
       setFailures(failed)
       setUnreadable(kept)
       if (failed.length > 0) setShowFailures(true)
 
-      if (added > 0) toast.notify(`已导入 ${added} 个订阅`)
-      if (kept.length > 0) toast.notify(`${kept.length} 个源暂时读不到，已保留，可改地址后重试`)
-      if (failed.length > 0) toast.fail(`${failed.length} 个源没能写入，见下方清单`)
+      if (added > 0) toast.notify(`已导入 ${added} 个订阅源`)
+      if (kept.length > 0) toast.notify(`${kept.length} 个订阅源暂时无法读取，已保留，可修改地址后重试`)
+      if (failed.length > 0) toast.fail(`${failed.length} 个订阅源写入失败，详见下方清单`)
       onChanged()
     } catch (err) {
       toast.fail(friendlyError(err))
@@ -1456,7 +1512,7 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
         // starts from the truth rather than from a stale draft.
         updateUnreadable(feed.url, {
           busy: false,
-          message: result.errorMessage,
+          message: feedErrorText(result.errorMessage),
           savedURL: next,
           feedId: result.feedId || feed.feedId,
         })
@@ -1482,7 +1538,7 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
       <div className="row-between">
         <div className="row-main">
           <div className="row-title">导出订阅</div>
-          <div className="row-sub">文件夹会保留为 OPML 里的分组</div>
+          <div className="row-sub">文件夹会保留为 OPML 中的分组</div>
         </div>
         <button className="btn" onClick={() => void download()} disabled={busy !== null}>
           <IconDownload size={14} />
@@ -1506,7 +1562,7 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
         ) : (
           <label className="btn" style={{ cursor: busy ? "default" : "pointer" }}>
             <IconUpload size={14} />
-            {busy === "import" ? "解析中…" : "选择文件"}
+            {busy === "import" ? "正在读取文件…" : "选择文件"}
             <input
               type="file"
               accept=".opml,.xml,text/xml,application/xml"
@@ -1532,7 +1588,7 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
               onClick={() => setShowFailures((current) => !current)}
               aria-expanded={showFailures}
             >
-              {showFailures ? "收起失败清单" : `查看 ${failures.length} 个失败源`}
+              {showFailures ? "收起失败清单" : `查看 ${failures.length} 个失败订阅源`}
             </button>
             {showFailures && (
               <ul className="import-failures">
@@ -1556,9 +1612,9 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
       {unreadable.length > 0 && (
         <div className="row-between" style={{ alignItems: "flex-start" }}>
           <div className="row-main" style={{ flex: 1 }}>
-            <div className="row-title">{unreadable.length} 个源暂时读不到</div>
+            <div className="row-title">{unreadable.length} 个订阅源暂时无法读取</div>
             <div className="row-sub">
-              已写入订阅列表，改完地址可以逐个重试；不改也可以，抓取调度会按退避自动重试。
+              已写入订阅列表。修改地址后可逐个重试；不修改也可以，系统会自动重试。
             </div>
             <ul className="import-failures import-unreadable">
               {unreadable.map((item) => (

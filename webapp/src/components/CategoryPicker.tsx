@@ -233,7 +233,7 @@ export function CategoryPicker({
         tabIndex={-1}
         disabled={disabled}
         data-open={open ? "true" : "false"}
-        aria-label={open ? "收起文件夹候选" : "展开文件夹候选"}
+        aria-label={open ? "收起文件夹建议" : "展开文件夹建议"}
         onClick={() => {
           if (open) {
             setOpen(false)
@@ -253,7 +253,7 @@ export function CategoryPicker({
             id={listId}
             className="picker-menu"
             role="listbox"
-            aria-label="已有的文件夹"
+            aria-label="已有文件夹"
             style={{
               left: placement.left,
               top: placement.top,

@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useState } from "react"
 
-import type { Category, Feed, ReadingList } from "../api"
+import { type Category, type Feed, feedErrorText, type ReadingList } from "../api"
 import { displayName, hostOf, initialOf } from "../lib/format"
 import type { Selection } from "../lib/selection"
 import { type FeedSort, fieldLabel, sortDescription, sortFeeds, sortRows } from "../lib/sort"
@@ -324,14 +324,14 @@ export const Rail = memo(function Rail({
          * it, and a heading indented past their icons reads as one of them. */}
         <div className="nav-group">
           <div className="view-head">
-            <span className="view-head-title" title={`${viewLabel(view)}视图`}>
+            <span className="view-head-title" title={viewLabel(view)}>
               {viewLabel(view)}
             </span>
             <button
               className="view-sort"
               onClick={onSortMenu}
               aria-haspopup="menu"
-              aria-label={`排序方式：${sortDescription(sort)}。打开可选排序字段与方向`}
+              aria-label={`排序方式：${sortDescription(sort)}。打开后可选择排序字段与方向`}
               title={`排序方式：${sortDescription(sort)}`}
             >
               <span>{sortLabel}</span>
@@ -468,7 +468,7 @@ export const Rail = memo(function Rail({
 
           {!loading && feeds.length === 0 && (
             <p className="hint" style={{ padding: "8px 8px 0" }}>
-              还没有订阅源。用右上角的加号添加，或在设置里导入 OPML。
+              还没有订阅源。可用右上角的加号添加，或在设置中导入 OPML。
             </p>
           )}
 
@@ -477,7 +477,7 @@ export const Rail = memo(function Rail({
            * explanation reads as a failed load. */}
           {!loading && feeds.length > 0 && visibleFeeds.length === 0 && (
             <p className="hint" style={{ padding: "8px 8px 0" }}>
-              {view === ALL_VIEWS ? "没有符合当前筛选的订阅源。" : "该视图下还没有订阅源。"}
+              {view === ALL_VIEWS ? "没有符合当前筛选条件的订阅源。" : "该视图下还没有订阅源。"}
             </p>
           )}
         </div>
@@ -526,7 +526,7 @@ function FeedRows({
               label={row.feed.title}
               count={row.feed.unread}
               warn={Boolean(row.feed.error)}
-              warnTitle={row.feed.error}
+              warnTitle={row.feed.error ? feedErrorText(row.feed.error) : undefined}
               isPrivate={row.feed.isPrivate}
               isHidden={row.feed.hideFromTimeline}
               active={selection.kind === "feed" && selection.feedId === row.feed.id}
@@ -630,14 +630,14 @@ function NavItem({
         // The reason wins over the label: a row with a warning dot is the one the reader is
         // hovering to find out what is wrong, and "BlogFinder" does not answer that.
         title={warn && warnTitle ? `${label}
-抓取失败：${warnTitle}` : label}
+最近一次刷新失败：${warnTitle}` : label}
       >
         <span className="nav-icon">{icon}</span>
         <span className="nav-text">{label}</span>
         {/* The two flags that change what a feed does elsewhere are marked here, at the row, because
          * a menu that only says "取消私密" leaves the reader guessing which feeds are private. */}
         {isPrivate && (
-          <span className="nav-flag" title="私密订阅">
+          <span className="nav-flag" title="私密订阅源">
             <IconLock size={11} />
           </span>
         )}
@@ -646,7 +646,7 @@ function NavItem({
             <IconEyeOff size={11} />
           </span>
         )}
-        {warn && <span className="nav-warn" role="img" aria-label={warnTitle || "最近的抓取失败了"}><IconWarning size={14} /></span>}
+        {warn && <span className="nav-warn" role="img" aria-label={warnTitle || "最近一次刷新失败"}><IconWarning size={14} /></span>}
         {typeof count === "number" && count > 0 && <span className="nav-count">{count}</span>}
       </button>
       {onMore && (

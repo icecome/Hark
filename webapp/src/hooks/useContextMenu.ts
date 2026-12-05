@@ -10,6 +10,8 @@ export interface MenuOptions {
   placement?: MenuPlacement
   /** A menu of one short choice per row: narrower panel, tighter rows. */
   compact?: boolean
+  /** A menu of short verbs only: the icon slot collapses and rows lose the shortcut chips. */
+  tight?: boolean
 }
 
 /**
@@ -36,6 +38,7 @@ export function useContextMenu() {
         : undefined,
       placement: options?.placement,
       compact: options?.compact,
+      tight: options?.tight,
     })
   }, [])
 

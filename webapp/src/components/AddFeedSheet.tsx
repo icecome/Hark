@@ -11,6 +11,8 @@ import { IconPlus, IconRss, IconX } from "./icons"
 interface AddFeedSheetProps {
   /** The folders that already exist, offered as suggestions rather than a fixed list. */
   categories: string[]
+  /** The view the reader files new subscriptions under by default. */
+  defaultView: number
   onClose: () => void
   onAdded: () => void
 }
@@ -26,12 +28,12 @@ interface AddFeedSheetProps {
  * person who knows which tab it belongs to. Leaving it to a second dialog meant the new row landed
  * under 文章 by default and the reader had to hunt for it.
  */
-export function AddFeedSheet({ categories, onClose, onAdded }: AddFeedSheetProps) {
+export function AddFeedSheet({ categories, defaultView, onClose, onAdded }: AddFeedSheetProps) {
   const toast = useToast()
   const [url, setUrl] = useState("")
   const [title, setTitle] = useState("")
   const [category, setCategory] = useState("")
-  const [view, setView] = useState(0)
+  const [view, setView] = useState(defaultView)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const panelRef = useFocusTrap<HTMLDivElement>()
@@ -63,7 +65,7 @@ export function AddFeedSheet({ categories, onClose, onAdded }: AddFeedSheetProps
       })
       // Re-adding a feed already followed is harmless and the server answers 200, but saying
       // "已订阅" would be a lie about what just happened.
-      toast.notify(outcome.existing ? "这个源已经在订阅列表里" : "已订阅")
+      toast.notify(outcome.existing ? "该订阅源已在订阅列表中" : "订阅成功")
       onAdded()
       onClose()
     } catch (err) {
@@ -106,7 +108,7 @@ export function AddFeedSheet({ categories, onClose, onAdded }: AddFeedSheetProps
                 <IconRss size={17} />
               </span>
               <p style={{ margin: 0, fontSize: 12, color: "var(--hs-ink-3)", lineHeight: 1.5 }}>
-                粘贴站点的 RSS 或 Atom 地址。填网站首页不会自动发现订阅源，需要填源地址本身。
+                粘贴站点的 RSS 或 Atom 地址。网站首页不会自动发现订阅源，需要填写订阅地址本身。
                 支持 <code>rsshub://</code> 开头的路径。
               </p>
             </div>
@@ -131,13 +133,13 @@ export function AddFeedSheet({ categories, onClose, onAdded }: AddFeedSheetProps
                 className="input"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder="留空则使用源本身的标题"
+                placeholder="留空则使用订阅源自带的标题"
               />
             </div>
 
             <div className="field">
               <label htmlFor="feed-category">文件夹（可选）</label>
-              <p className="hint">留空表示不归入文件夹。可以填一个新名字，也可以从已有的里选。</p>
+              <p className="hint">留空表示不归入文件夹。可以输入新名称，也可以从已有文件夹中选择。</p>
               <CategoryPicker
                 id="feed-category"
                 value={category}
@@ -150,7 +152,7 @@ export function AddFeedSheet({ categories, onClose, onAdded }: AddFeedSheetProps
 
             <div className="field">
               <label id="feed-view-label">视图</label>
-              <p className="hint">决定这条订阅出现在哪个时间线里。默认归入「文章」。</p>
+              <p className="hint">决定该订阅源出现在哪个视图的时间线中，默认归入「文章」。</p>
               <div className="card view-choice" role="group" aria-labelledby="feed-view-label">
                 {VIEWS.map((item) => (
                   <button
@@ -177,7 +179,7 @@ export function AddFeedSheet({ categories, onClose, onAdded }: AddFeedSheetProps
             </button>
             <button className="btn btn-primary" type="submit" disabled={busy || !url.trim()}>
               <IconPlus size={14} />
-              {busy ? "正在抓取…" : "订阅"}
+              {busy ? "正在获取订阅源…" : "订阅"}
             </button>
           </div>
         </form>

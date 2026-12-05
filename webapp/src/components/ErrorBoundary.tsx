@@ -60,9 +60,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <span className="state-mark">
           <IconRss size={20} />
         </span>
-        <span className="state-title">这个界面没能渲染出来</span>
+        <span className="state-title">界面加载失败</span>
         <span className="state-body">
-          刷新通常就能恢复。如果反复出现，清除本机的外观偏好后再试一次。
+          刷新通常可以恢复。若反复出现，可清除本机的外观偏好后重试。
         </span>
         <div style={{ display: "flex", gap: 8 }}>
           <button className="btn btn-primary btn-sm" onClick={this.reload}>

@@ -87,6 +87,9 @@ a:hover {
 
 ::selection {
   background: var(--hs-brand-container);
+  /* A tint alone measured 1.14/1.28 against the paper: the highlight range was hard to see.
+   * Keeping the body ink explicit gives the selection a second, readable cue. */
+  color: var(--hs-ink-1);
 }
 
 /* Focus is an accessibility affordance, not an emphasis: it keeps the accent hue but reads through
@@ -1729,15 +1732,30 @@ body.is-resizing * {
   border-color: var(--hs-brand-fill-press);
 }
 
+/* A disabled primary button is not an accent surface: the L4 fill would keep shouting even though
+ * the action is unavailable. Drop back to a neutral plate, after the primary rules so it wins. */
+.btn-primary:disabled {
+  background-color: var(--hs-surface-3);
+  color: var(--hs-ink-4);
+  border-color: var(--hs-line);
+}
+
 .btn-quiet {
   border-color: transparent;
   background-color: transparent;
   color: var(--hs-ink-2);
 }
 
+/* L1 state layer, not a fill: a quiet button borrows the accent hue without competing with the
+ * one primary action on the screen. */
 .btn-quiet:hover {
-  background-color: var(--hs-row-hover);
-  color: var(--hs-ink-1);
+  background-color: var(--hs-brand-soft);
+  color: var(--hs-accent);
+}
+
+.btn-quiet:active {
+  background-color: var(--hs-brand-ring);
+  color: var(--hs-accent);
 }
 
 .btn-danger {
@@ -1809,6 +1827,12 @@ body.is-resizing * {
    * interface uses for selection, so a filtered list reads the same way as a selected rail row. */
   color: var(--hs-brand);
   background-color: var(--hs-brand-container);
+}
+
+/* Without this, .icon-btn:hover above is overridden by the equal-specificity on-state rule and
+ * hovering a filtered button looks dead. L1 keeps the toggle readable while adding feedback. */
+.icon-btn[data-on="true"]:hover {
+  background-color: var(--hs-brand-soft);
 }
 
 .icon-btn:disabled {
@@ -2508,12 +2532,12 @@ textarea.input {
   color: var(--hs-ink-1);
 }
 
-/* The selected section is the same grey plate the rail and the list use, on the settings panel's
- * recessed background - a raised white chip said "this one is more important", which is not what
- * a navigation state means. */
+/* The selected section keeps the full L2 plate: a nav row is the documented exception to the
+ * "L2 area <= 1/3 row" rule (a small colour chip cannot carry a whole row's selected state).
+ * The text and icon switch to the on-container ink so the accent reads on that plate. */
 .settings-nav-item[aria-current="page"] {
   background-color: var(--hs-row-selected);
-  color: var(--hs-ink-1);
+  color: var(--hs-on-brand-container);
   font-weight: 500;
 }
 
@@ -2523,7 +2547,7 @@ textarea.input {
 }
 
 .settings-nav-item[aria-current="page"] svg {
-  color: var(--hs-ink-2);
+  color: var(--hs-on-brand-container);
 }
 
 .settings-main {
@@ -2625,33 +2649,230 @@ textarea.input {
   color: var(--hs-ink-2);
 }
 
-/* A folder group inside the subscription pane: a caption, then its feeds. */
-.feed-group + .feed-group {
-  margin-top: var(--hs-space-5);
+/* ---------------------------------------------------------------- subscription table
+ *
+ * The subscription pane is one table rather than a stack of folder sections: a folder is a column,
+ * because it is a property of a single subscription. Grouping by it answered "what is in folder X"
+ * before "what am I subscribed to", and a reader with a dozen folders scrolled past the same
+ * caption and its two controls to reach a feed they could already name.
+ *
+ * The columns are the questions a reader asks of a subscription — which source, filed where, under
+ * which tab, visible or not, and what can I do to it — in that order. Widths are fixed except the
+ * first, which takes what is left: a name is the only column whose length varies.
+ */
+.feed-table {
+  overflow: hidden;
 }
 
-.feed-group-head {
+.feed-table-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 120px 72px 60px 128px;
+  align-items: center;
+  gap: var(--hs-space-2);
+  padding: var(--hs-space-2) var(--hs-space-4);
+  font-size: var(--hs-text-13);
+}
+
+.feed-table-row + .feed-table-row {
+  border-top: 1px solid var(--hs-line);
+}
+
+.feed-table-head {
+  border-bottom: 1px solid var(--hs-line);
+  font-size: var(--hs-text-11);
+  font-weight: 550;
+  color: var(--hs-ink-4);
+}
+
+/* A row mid-write dims its controls but keeps its text: the reader has to be able to see which row
+ * the pending request belongs to. */
+.feed-table-row[data-busy] .select,
+.feed-table-row[data-busy] .icon-btn {
+  opacity: 0.45;
+}
+
+.feed-cell-name {
   display: flex;
   align-items: center;
   gap: var(--hs-space-2);
-  padding: 0 var(--hs-space-1) var(--hs-space-2);
+  min-width: 0;
 }
 
-.feed-group-name {
+/* Title, address and the failure message stack in one cell. Each line keeps its own ellipsis
+ * rather than the cell clipping: a wrapped address would double the row height. */
+.feed-name-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.feed-error {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-cell-state,
+.feed-cell-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.feed-cell-actions {
+  justify-content: flex-end;
+}
+
+/* The selection box. `accent-color` is the whole styling: a native checkbox already draws the
+ * indeterminate dash, the focus ring and the platform's hit area, and a hand-built one loses all
+ * three. The accent token is the same one the switches use. */
+.feed-check {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--hs-brand-fill);
+  cursor: pointer;
+}
+
+.feed-check:disabled {
+  cursor: default;
+}
+
+.feed-cell-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* A selected row gets the plate the rail uses for its own selection, so "picked" reads the same in
+ * both lists. It is a background, not a border: adding an edge would shift the grid. */
+.feed-table-row[data-selected] {
+  background-color: var(--hs-row-selected);
+}
+
+/* The batch bar. Sticky to the bottom of the settings pane's scroll box rather than fixed to the
+ * viewport, because the window is a modal over the reader and a viewport-fixed bar would land over
+ * the article behind it. */
+.feed-batch {
+  position: sticky;
+  bottom: var(--hs-space-4);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--hs-space-3) auto 0;
+  padding: var(--hs-space-1) var(--hs-space-2) var(--hs-space-1) var(--hs-space-4);
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-surface);
+  box-shadow: var(--hs-shadow-3);
+}
+
+.feed-batch-count {
   font-size: var(--hs-text-12);
-  font-weight: 600;
   color: var(--hs-ink-2);
-  letter-spacing: var(--hs-tracking-body);
-}
-
-.feed-group-count {
-  font-size: var(--hs-text-11);
-  color: var(--hs-ink-4);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.feed-group-head .feed-actions {
-  margin-left: auto;
+/* Four actions plus a count do not fit a 390px window on one line: the bar wrapped its own content
+ * and pushed the last button past the edge, where it was unreachable. Below the phone breakpoint the
+ * bar becomes a full-width panel, the count takes what is left of the first line and 清空 sits beside
+ * it, and the three verbs that act on the selection share the second. */
+@media (max-width: 640px) {
+  .feed-batch {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: var(--hs-space-1);
+    padding: var(--hs-space-2) var(--hs-space-3);
+    border-radius: var(--hs-radius-lg);
+  }
+
+  .feed-batch-count {
+    flex: 1 1 auto;
+  }
+
+  /* The verbs still have to share a line, so they give up their 12px side padding first. */
+  .feed-batch .btn {
+    padding: 0 var(--hs-space-2);
+    font-size: var(--hs-text-12);
+  }
+}
+
+/* A select inside a cell is a row-sized control, not a form field: the 34px form height would set
+ * the row height for every row in the table. It also rests without its outline — a bordered box in
+ * every cell turned the table into a grid of fourteen inputs — and grows one while the row is under
+ * the pointer, which is where the affordance is actually needed. Focus keeps the shared `.select`
+ * ring, so keyboard navigation still marks the control it is on. */
+.select-cell {
+  width: auto;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 var(--hs-space-1);
+  border-color: transparent;
+  background-color: transparent;
+  font-size: var(--hs-text-12);
+}
+
+.feed-table-row:hover .select-cell,
+.select-cell:hover {
+  border-color: var(--hs-line-2);
+  background-color: var(--hs-surface);
+}
+
+.select-cell:focus {
+  border-color: var(--hs-brand);
+  background-color: var(--hs-surface);
+}
+
+/* Below 1000px the settings pane's content column is under 620px, and five columns beside a title
+ * left it about 170px. The view tab goes first: it is the one column a row can live without, since
+ * the rail states the tab and the edit sheet still sets it. */
+@media (max-width: 1000px) {
+  .feed-table-row {
+    grid-template-columns: 18px minmax(0, 1fr) 104px 60px 116px;
+  }
+
+  .feed-table-row > :nth-child(4) {
+    display: none;
+  }
+}
+
+/* On a phone the controls no longer fit beside the name, so the row wraps: the checkbox and the
+ * name keep the first line, the folder select shares the second with the two visibility toggles,
+ * and the action strip keeps the third. The header row goes: once the columns are stacked, its
+ * labels point at nothing. */
+@media (max-width: 640px) {
+  .feed-table-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--hs-space-2);
+    padding: var(--hs-space-3);
+  }
+
+  .feed-table-row > :nth-child(1) {
+    flex: 0 0 auto;
+  }
+
+  .feed-table-row > :nth-child(2) {
+    flex: 1 1 auto;
+  }
+
+  .feed-table-row > :nth-child(3) {
+    flex: 1 1 96px;
+  }
+
+  .feed-table-row > :nth-child(6) {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+
+  .feed-table-head {
+    display: none;
+  }
 }
 
 .section + .section {
@@ -2695,6 +2916,29 @@ textarea.input {
 .row-between .row-main {
   min-width: 0;
   flex: 1;
+}
+
+/* A row whose control is a segmented strip rather than a single 28px switch.
+ *
+ * At the settings pane's 720px measure there is room for a sentence and five segments side by side.
+ * On a phone there is not: the label column kept a 16px stub ("默…" on one line, "打…" on the next)
+ * while the strip took the whole width, so the row read as a broken table. Stacking is the only
+ * arrangement where both the name and the choice stay legible.
+ *
+ * Declared after `.row-between .row-main` on purpose: that rule sets `flex: 1` with a zero basis and
+ * `min-width: 0`, which is exactly what lets the text column collapse instead of pushing the strip
+ * onto its own line. */
+.row-stack {
+  flex-wrap: wrap;
+}
+
+.row-stack .row-main {
+  flex: 1 1 150px;
+  min-width: 150px;
+}
+
+.row-stack .choice-row {
+  flex: 0 0 auto;
 }
 
 .row-title {
@@ -2801,9 +3045,9 @@ textarea.input {
 
 /* ---------------------------------------------------------------- accent picker
  *
- * Layout spans 336 = 8×28 + 7×16; the selected ring is painted outside the 28px button and
- * does not occupy layout, so the flex width stays 336. The ring element has a real 32px border
- * box (inset:-2px on a 28px button) so its outer diameter is measurable with getBoundingClientRect.
+ * Five 28px dots + one 28px custom button, 16px gaps: 6×28 + 5×16 = 248px of painted layout.
+ * The selected ring is painted outside the button and does not occupy layout. The ring element
+ * has a real 32px border box (inset:-2px) so its outer diameter is measurable by getBoundingClientRect.
  */
 .row-between + .accent-picker {
   border-top: 1px solid var(--hs-line);
@@ -2975,17 +3219,35 @@ textarea.input {
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
 }
 
+/* The picker lives in a portal above the settings dialog. 272 = 16 padding + 240 content +
+ * 16 padding; the 1px line is an inset shadow so it does not eat the 240px control width. */
 .accent-spectrum {
+  position: fixed;
+  z-index: 90;
   display: grid;
-  gap: var(--hs-space-1);
+  gap: var(--hs-space-3);
+  box-sizing: border-box;
+  width: 272px;
+  max-width: min(272px, calc(100vw - 32px));
+  padding: var(--hs-space-4);
+  border-radius: 12px;
+  background-color: var(--hs-surface);
+  box-shadow: inset 0 0 0 1px var(--hs-line-2), var(--hs-shadow-3);
 }
 
-.accent-spectrum[hidden] {
-  display: none;
+:root[data-theme="dark"] .accent-spectrum {
+  box-shadow: inset 0 0 0 1px var(--hs-line-2), var(--hs-elevation-1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .accent-spectrum {
+    box-shadow: inset 0 0 0 1px var(--hs-line-2), var(--hs-elevation-1);
+  }
 }
 
 .accent-spectrum-track {
   position: relative;
+  width: 100%;
   height: 12px;
   border-radius: 999px;
   background: linear-gradient(
@@ -2999,31 +3261,147 @@ textarea.input {
   touch-action: none;
 }
 
-.accent-spectrum-handle {
+/* 12px painted strip, >=44px pointer target: inset -16 on both sides. */
+.accent-spectrum-track::before {
+  content: "";
   position: absolute;
-  top: 50%;
-  left: 0;
-  width: 20px;
-  height: 20px;
-  border: 2px solid #FFFFFF;
-  border-radius: 999px;
-  background: transparent;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.28), 0 1px 3px rgb(0 0 0 / 0.3);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
+  inset: -16px 0;
 }
 
-.accent-spectrum-handle::after {
+.accent-spectrum-handle,
+.accent-plane-handle {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #FFFFFF;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55), 0 1px 3px rgb(0 0 0 / 0.3);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: transform var(--hs-dur-1) var(--hs-ease-enter);
+}
+
+.accent-spectrum-handle {
+  top: 50%;
+  left: 0;
+}
+
+.accent-spectrum-handle::after,
+.accent-plane-handle::after {
   content: "";
   position: absolute;
   inset: 2px;
   border-radius: 999px;
-  background: var(--hs-accent-swatch);
+  background: var(--draft-color, var(--hs-accent-swatch));
+}
+
+.accent-spectrum-track:hover .accent-spectrum-handle,
+.accent-plane:hover .accent-plane-handle {
+  transform: translate(-50%, -50%) scale(1.07);
+}
+
+.accent-spectrum-track:active .accent-spectrum-handle,
+.accent-plane:active .accent-plane-handle {
+  transform: translate(-50%, -50%) scale(1.1);
+}
+
+/* X = saturation 0→100, Y = lightness 100→0. Hue comes from the single draft hex. */
+.accent-plane {
+  position: relative;
+  width: 100%;
+  height: 160px;
+  border-radius: 8px;
+  background:
+    linear-gradient(to bottom, transparent, #000),
+    linear-gradient(to right, #fff, hsl(var(--plane-hue, 208) 100% 50%));
+  box-shadow: inset 0 0 0 1px var(--hs-line-2);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.accent-custom-row {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+}
+
+.accent-preview {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background-color: var(--draft-color, var(--hs-accent-swatch));
+  box-shadow: inset 0 0 0 1px var(--hs-line-2);
+}
+
+.accent-hex-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.accent-hex-field label {
+  font-size: var(--hs-text-12);
+  color: var(--hs-ink-3);
+}
+
+.accent-hex-input {
+  display: flex;
+  align-items: center;
+  width: 104px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: var(--hs-radius-xs);
+  box-shadow: inset 0 0 0 1px var(--hs-line-2);
+  background-color: var(--hs-surface-2);
+  font-family: var(--hs-font-mono);
+  font-size: 13px;
+}
+
+.accent-hex-input[data-invalid="true"] {
+  box-shadow: inset 0 0 0 1px var(--hs-danger);
+}
+
+.accent-hex-input:focus-within {
+  outline: 2px solid var(--hs-focus);
+  outline-offset: 2px;
+}
+
+.accent-hex-input > span {
+  color: var(--hs-ink-4);
+}
+
+.accent-hex-input input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--hs-ink-1);
+  font: inherit;
+  text-transform: uppercase;
 }
 
 .accent-hint {
+  margin: 0;
   font-size: var(--hs-text-11);
   color: var(--hs-ink-4);
+}
+
+.accent-hint[data-error="true"] {
+  color: var(--hs-danger);
+}
+
+.accent-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .accent-storage-error {
@@ -3032,9 +3410,42 @@ textarea.input {
   color: var(--hs-danger);
 }
 
+.accent-spectrum-track:focus-visible,
+.accent-plane:focus-visible {
+  outline: 2px solid var(--hs-focus);
+  outline-offset: 2px;
+}
+
+.accent-spectrum-handle:focus-visible,
+.accent-plane-handle:focus-visible {
+  outline: 2px solid var(--hs-focus);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .accent-spectrum-track,
+  .accent-plane {
+    border: 1px solid var(--hs-line-2);
+  }
+}
+
+@media (pointer: coarse) {
+  .accent-spectrum-handle {
+    width: 24px;
+    height: 24px;
+  }
+
+  .accent-plane-handle {
+    width: 28px;
+    height: 28px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .accent-swatch,
-  .accent-custom {
+  .accent-custom,
+  .accent-spectrum-handle,
+  .accent-plane-handle {
     transition: none;
   }
 }
@@ -3345,13 +3756,22 @@ textarea.input {
 
   /* The settings window is a two-column grid at every width, so on a phone the 208px nav left the
    * pane about 160px wide and the page became unreadable. Stack it and scroll the nav sideways. */
+  /* Two explicit rows, not two implicit ones. With only columns declared, the row tracks are
+   * `auto` and the grid's default `align-content: stretch` hands them the leftover height — the
+   * nav strip grew to 110px and pushed the pane down for no reason. `auto` for the strip and
+   * `1fr` for the pane says which of the two is allowed to grow. */
   .settings-body {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .settings-nav {
     border-right: 0;
     border-bottom: 1px solid var(--hs-line);
+  }
+
+  .settings-nav .scroll-view {
+    padding: var(--hs-space-2) var(--hs-space-2);
   }
 
   .settings-nav .scroll-view {
@@ -3425,7 +3845,7 @@ textarea.input {
   }
 }
 
-/* ---------------------------------------------------------------- account pane
+/* ---------------------------------------------------------------- account form
  *
  * One login per browser, so the pane is a form and a button rather than a list. The form is a card
  * of its own: changing a password is a deliberate act with three fields, and putting it inline with
@@ -3492,19 +3912,27 @@ textarea.input {
   gap: var(--hs-space-2);
   padding: var(--hs-space-3);
 }
-
-/* ---------------------------------------------------------------- account panes
+/* ---------------------------------------------------------------- account table
  *
- * Three panes share these rules: the profile form, the login list and the member list. What they
- * have in common is a row whose left column carries a name and one line of context, and a right
- * edge that holds at most one control. The tag and the avatar already exist for the rail; the
- * pieces added here are the ones the settings window did not have before.
+ * One table of every login on the instance, and a form that replaces it in place.
+ *
+ * A table rather than a list of cards: the columns are the questions an administrator actually
+ * asks in this pane — who, which address, admin or not, in use or off, seen when — and a card per
+ * account answers them in five different orders. The row height stays at the 4px grid so a dozen
+ * accounts fit without scrolling.
  */
+
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-3);
+  padding-bottom: var(--hs-space-3);
+}
 
 /* A role or state badge. Ink and a hairline, never a colour plate: a role is a property, not an
  * alert, and a member list painted in three colours stops being scannable for the one account that
- * is actually wrong. The two coloured variants are reserved for "this row is you" and "this login is
- * the one you are using", which answer a question about the reader rather than about the account. */
+ * is actually wrong. The coloured variant is reserved for "this row is you" and "this login is the
+ * one you are using", which answer a question about the reader rather than about the account. */
 .tag {
   display: inline-flex;
   align-items: center;
@@ -3538,49 +3966,205 @@ textarea.input {
   overflow: hidden;
 }
 
-/* The invitation token. Dashed rather than solid: it is a value to be carried away, not a field,
- * and the dashed edge is the same signal the import report uses for "this is a result". */
-.token-block {
-  display: grid;
-  gap: var(--hs-space-2);
-  padding-top: var(--hs-space-1);
+.account-head .row-main {
+  min-width: 0;
+  flex: 1;
 }
 
-.token {
+/* The grid is declared once here and once per row, because `subgrid` needs both to opt in and the
+ * fallback on an older engine then collapses the whole table. Column widths are content-driven
+ * except the last, which is a fixed control slot: a row whose button shifts when a name gets
+ * longer reads as a bug. */
+.account-table {
+  overflow: hidden;
+}
+
+.account-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.6fr) 72px 96px 88px 32px;
+  align-items: center;
+  gap: var(--hs-space-3);
+  padding: var(--hs-space-2) var(--hs-space-4);
+  font-size: var(--hs-text-13);
+}
+
+.account-row + .account-row {
+  border-top: 1px solid var(--hs-line);
+}
+
+.account-row-head {
+  padding-top: var(--hs-space-2);
+  padding-bottom: var(--hs-space-2);
+  border-bottom: 1px solid var(--hs-line);
+  font-size: var(--hs-text-11);
+  font-weight: 550;
+  color: var(--hs-ink-4);
+}
+
+/* A stopped account is dimmed by its text, not by an opacity on the row: opacity would also fade
+ * the "已停用" badge, which is the one thing that has to stay readable. */
+.account-row[data-disabled] .account-cell-name,
+.account-row[data-disabled] .account-cell-muted {
+  color: var(--hs-ink-4);
+}
+
+.account-cell-name {
   display: flex;
   align-items: center;
   gap: var(--hs-space-2);
-  padding: var(--hs-space-2) var(--hs-space-3);
-  border: 1px dashed var(--hs-line-2);
-  border-radius: var(--hs-radius-sm);
-  background-color: var(--hs-surface-2);
-}
-
-.token code {
-  flex: 1;
   min-width: 0;
-  font: 500 var(--hs-text-12) / 1.6 var(--hs-font-mono);
-  color: var(--hs-ink-1);
-  overflow-wrap: anywhere;
+  font-weight: 550;
 }
 
-.token-note {
-  margin: 0;
-  font-size: var(--hs-text-11);
-  line-height: var(--hs-leading-snug);
+.account-name-text {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-cell-muted {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--hs-ink-3);
 }
 
-.token-actions {
+.account-cell-actions {
   display: flex;
   justify-content: flex-end;
 }
 
-/* Narrow viewports drop the avatar before anything else: the initial is decoration, the name is
- * right beside it. The role tag, the state tag and the row's control stay, because those are what
- * the list is for. */
-@media (max-width: 520px) {
-  .row-between > .avatar {
+/* The avatar in a table row is one step smaller than the rail's: it sits on a 36px row, not a 28px
+ * one, and at 24px it pushed the row's optical centre below the text baseline. */
+.avatar-sm {
+  width: 22px;
+  height: 22px;
+  font-size: var(--hs-text-11);
+}
+
+/* The form replaces the table rather than covering it. A modal over a list of accounts hides the
+ * very rows the edit has to stay consistent with, and a six-field form is too tall for the 720px
+ * window to hold above a table anyway. */
+.account-form-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--hs-space-2);
+  padding-bottom: var(--hs-space-1);
+}
+
+.account-form-head .row-main {
+  min-width: 0;
+  flex: 1;
+}
+
+/* Below 900px the table loses columns from the right, in order of what an administrator can live
+ * without: the last-seen date first, then the session count. Name, address, role and the control
+ * stay — those are what the row is for. */
+@media (max-width: 900px) {
+  .account-row {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 72px 32px;
+  }
+
+  .account-row > :nth-child(4),
+  .account-row > :nth-child(5) {
     display: none;
   }
+}
+
+@media (max-width: 560px) {
+  .account-row {
+    grid-template-columns: minmax(0, 1fr) auto 32px;
+    grid-template-areas:
+      "name role action"
+      "mail role action";
+    row-gap: 2px;
+    column-gap: var(--hs-space-2);
+    padding: var(--hs-space-2) var(--hs-space-3);
+  }
+
+  /* The address moves under the name rather than taking its own column: at this width the two
+   * columns were 40px each, so every address was an ellipsis and every name was two words wide.
+   * Stacking them keeps both readable without dropping either — the address is what a login is
+   * looked up by. */
+  .account-row > :nth-child(1) {
+    grid-area: name;
+  }
+
+  .account-row > :nth-child(2) {
+    grid-area: mail;
+    font-size: var(--hs-text-11);
+  }
+
+  /* The role stays. It is the one column that says whether a row can change anything, and a phone
+   * is exactly where somebody checks "is this one an administrator" before handing the device
+   * over. The state and the last-seen date go instead: both are answered by opening the row. */
+  .account-row > :nth-child(3) {
+    grid-area: role;
+  }
+
+  .account-row > :nth-child(6) {
+    grid-area: action;
+  }
+
+  .account-row > :nth-child(4),
+  .account-row > :nth-child(5) {
+    display: none;
+  }
+
+  /* The header row has nothing to label once half its columns are gone. */
+  .account-row-head {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- tight menu
+ *
+ * A menu of two-character verbs with nothing on the right. The default panel is 224px because a
+ * menu of sentences needs room for a shortcut chip or a checkmark; three rows of "编辑 / 停用 /
+ * 删除" in that box is two thirds empty, and the emptiness reads as a layout mistake rather than as
+ * breathing room.
+ *
+ * Width comes from the content: `width: max-content` with a floor, so a longer label grows the
+ * panel instead of wrapping, and a two-character one does not leave a gutter. The 120px floor keeps
+ * the rows a comfortable target and stops the panel from collapsing into a chip when the labels are
+ * short.
+ */
+.ctx-menu-tight {
+  /* The panel is exactly as wide as its widest label plus one padding on each side. The default
+   * menu is 224px because a sentence needs room for a shortcut chip on the right; here there is
+   * nothing on the right, so a fixed width can only become a gutter. */
+  width: max-content;
+  /* The base panel's 224px floor has to be lifted explicitly: `width` alone does not win against
+   * `min-width`, so the panel stayed at 224 while its rows hugged the left edge. */
+  min-width: 0;
+  max-width: 240px;
+  padding: 4px;
+}
+
+.ctx-menu-tight .ctx-item {
+  /* 28, the row height every other menu in this app uses for a control. 32 next to a 26px label
+   * made a three-row panel look like a dialog. */
+  height: 28px;
+  /* 16px: with no icon slot to the left, 8 pinned the label to the panel edge while the top and
+   * bottom padding stayed at 4. This is the one padding that has to hold the label off both sides
+   * evenly, because the panel is now exactly as wide as the label plus this. */
+  padding: 0 var(--hs-space-4);
+  gap: 0;
+}
+
+/* The label must not stretch. Left as `flex: 1` it filled the panel and pushed all the slack to
+ * the right of the text, which is the same imbalance as a fixed 224px panel — just narrower. */
+.ctx-menu-tight .ctx-label {
+  flex: 0 1 auto;
+}
+
+/* The separator spans the panel rather than stopping short of it: in a panel this narrow an inset
+ * rule reads as a gap in a line rather than as a divider between groups. */
+.ctx-menu-tight .ctx-sep {
+  margin: 4px 0;
 }
