@@ -20,7 +20,9 @@ import { mkdirSync, readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 
 const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")
-const BIN = process.env.HARK_BIN || join(ROOT, "dist", "hark.exe")
+// Windows 的 go build 产物带 .exe，Linux 不带。CI 里跑的是 `go build -o dist/hark`，
+// 若这里写死 .exe，脚本在 Linux 上会以 ENOENT 直接崩掉，而不是给出检查项失败。
+const BIN = process.env.HARK_BIN || join(ROOT, "dist", process.platform === "win32" ? "hark.exe" : "hark")
 const PORT = Number(process.env.HARK_TEST_PORT || 8094)
 const FEED_PORT = Number(process.env.HARK_FEED_PORT || 4456)
 const BASE = `http://127.0.0.1:${PORT}`

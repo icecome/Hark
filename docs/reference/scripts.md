@@ -63,7 +63,7 @@ node scripts/verify.mjs
 | 项目 | 说明 |
 | --- | --- |
 | 作用 | 起真实进程与本地假源，用 HTTP 驱动整个产品 |
-| 二进制路径 | 默认 `dist/hark.exe`，可用 `HARK_BIN` 覆盖 |
+| 二进制路径 | Windows 默认 `dist/hark.exe`，Linux/macOS 默认 `dist/hark`，可用 `HARK_BIN` 覆盖 |
 | 服务端口 | 默认 8094，可用 `HARK_TEST_PORT` 覆盖 |
 | 假源端口 | 默认 4456，可用 `HARK_FEED_PORT` 覆盖 |
 | 数据目录 | 一次性临时目录，跑完不保留 |
