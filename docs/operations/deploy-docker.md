@@ -46,9 +46,12 @@
 镜像由 [.github/workflows/release-image.yml](../../.github/workflows/release-image.yml) 在 GitHub Actions 上构建，推到 GitHub Container Registry，不需要 Docker Hub 账号，也不需要在服务器上准备 Go 与 Node。
 
 ```bash
+mkdir -p data && sudo chown -R 65532:65532 data   # 见下：镜像以 nonroot 运行
 docker compose pull
 docker compose up -d
 ```
+
+镜像以 `nonroot`（uid 65532）运行，`docker-compose.yml` 不再用 `user: "0:0"` 覆盖它。宿主机的 `./data` 因此必须由同一 uid 可写，否则 SQLite 打不开数据库，容器会反复重启。不想改宿主机权限时，把 `docker-compose.yml` 里的 `./data:/data` 换成命名卷 `hark-data:/data` 并在文件末尾声明该卷，Docker 会按镜像里的 uid 初始化它。
 
 `docker-compose.yml` 里的镜像地址是 `ghcr.io/<owner>/hark:<tag>`，标签用环境变量 `IMAGE_TAG` 指定，默认 `latest`：
 

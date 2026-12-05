@@ -56,7 +56,7 @@ RSS 阅读器的核心工作量在服务端。把抓取与额度交给外部服�
 | 条件请求（ETag、If-Modified-Since）、失败退避、GUID 去重 | `internal/fetch/` |
 | 订阅 CRUD、已读、收藏、分组（lists）、分类、OPML 导入导出 | `internal/handlers/` |
 | 全文提取 | `internal/readability/` |
-| 阅读偏好（隐藏已读源、隐藏私有源、按站点合并） | `internal/handlers/preferences.go`、`/api/v1/preferences` |
+| 阅读偏好（订阅树形状 3 项、窗口默认态 3 项、阅读与订阅 2 项） | `internal/handlers/preferences.go`、`/api/v1/preferences` |
 | 主题层（独立目录，服务端注入） | `theme/` |
 | 自建前端 | `webapp/` |
 | 维护子命令（全文回填、ID 回填、统计） | `cmd/hark/subcommands.go` |
@@ -103,7 +103,7 @@ RSS 阅读器的核心工作量在服务端。把抓取与额度交给外部服�
 | `go build -o dist/hark.exe ./cmd/hark` | 通过，产物约 28 MB |
 | `go vet ./...` | 通过，无告警 |
 | `go test ./...` | 通过，7 个包共 124 个测试函数 |
-| `node scripts/verify.mjs` | 通过，174 项检查全绿 |
+| `node scripts/verify.mjs` | 通过，191 项检查全绿 |
 
 ## 待确认事项
 

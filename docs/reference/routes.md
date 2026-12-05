@@ -150,7 +150,6 @@
 | PATCH | `/api/v1/preferences` | `api.UpdatePreferences` | 同上 |
 | GET | `/api/v1/categories` | `org.Categories` | 复用兼容接口实现 |
 | GET | `/api/v1/subscriptions/export` | `org.ExportOPML` | 复用兼容接口实现 |
-| GET | `/api/v1/settings` | `data.Settings` | 复用兼容接口实现 |
 | GET | `/api/v1/icon?u=<encoded>` | `IconProxy.Serve` | 图片代理，只服务防盗链 CDN 的地址；见 [feed-icons.md](../architecture/feed-icons.md#28-防盗链图床) |
 
 ### 6.1 账号与会话
@@ -162,7 +161,6 @@
 | GET | `/api/v1/members` | `members.List` | 管理员 |
 | POST | `/api/v1/members` | `members.Create` | 管理员 |
 | PATCH | `/api/v1/members/:id` | `members.Update` | 管理员 |
-| POST | `/api/v1/members/:id/password` | `members.ResetPassword` | 管理员 |
 | DELETE | `/api/v1/members/:id` | `members.Delete` | 管理员 |
 | GET | `/api/v1/sessions` | `sessions.List` | 本人 |
 | DELETE | `/api/v1/sessions` | `sessions.RevokeOthers` | 本人 |

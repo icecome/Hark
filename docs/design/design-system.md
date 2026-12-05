@@ -11,7 +11,7 @@
 >
 > **实施者须知**：本文里的 `--hs-*` 多数**尚不存在**。实施时必须同时对照两份：`webapp/src/styles/tokens.css`（现值）与本文（目标值），按第 9 章三批迁移。**只读本文无法实施，只读 tokens.css 无法知道目标**——这不是文档缺陷，是「设计先于实现」的固有状态。
 >
-> 事实来源：`AGENTS.md`、`docs/api/v1.md`、`webapp/src/styles/tokens.css`、`app.css`（2855 行）、`webapp/src/components/*.tsx`。所有对比度数值由 `node .testdata/contrast3.mjs` 按 WCAG 2.1 相对亮度公式实测得出，不是估算。
+> 事实来源：`AGENTS.md`、`docs/api/v1.md`、`webapp/src/styles/tokens.css`、`app.css`（约 4170 行）、`webapp/src/components/*.tsx`。所有对比度数值由 `node scripts/verify-accent.mjs` 按 WCAG 2.1 相对亮度公式实测得出，不是估算。
 
 ---
 
@@ -99,6 +99,8 @@
 | `--hs-brand-container` | `#E8F1FB` | `#27384A` | 品牌色淡底（选中态容器、Toast 图标底） | 其上文字走 `--hs-brand` 或 ink |
 | `--hs-on-brand-container` | `#005A9E` | `#79B8F2` | 容器上的品牌文字 | 6.23 / 5.68 |
 
+上表是默认蓝的取值。可更换强调色共 **5 套预设**：蓝（默认）、紫、红、绿、橙，顺序固定；红/绿/橙的定稿值与推导算法见 [accent-theming.md](accent-theming.md) 14.2，验收以 `node scripts/verify-accent.mjs` 为准。
+
 **为什么 ink 与 fill 要分开命名（即使当前取值相同）：** 两者验收条件不同——ink 的失败点是「压在灰底上的小字」，fill 的失败点是「其上的文字」。现网 `--hs-accent`(#005cb8) 与 `--hs-accent-fill`(#0066cc) 是两支不同的蓝，界面上同时出现会产生「两个品牌色」的错觉，这正是没分角色导致的。
 
 **为什么不用更亮的 `#005cb8`：** 它在 `#F0F0F0` 上是 5.53、在 `#E8F1FB` 上只有 5.4；而 `#005A9E` 在品牌容器上仍有 6.23。RSS 阅读器里品牌色最常出现在灰底上的 8px 未读点与 11px 计数，不是白底主按钮，必须留余量。
@@ -177,13 +179,13 @@
 
 ### 2.6 对比度实测全表
 
-由 `node .testdata/contrast3.mjs` 输出，WCAG 2.1 相对亮度公式。正文阈值 4.5:1，非文字图形 3:1。
+由 `node scripts/verify-accent.mjs` 输出，WCAG 2.1 相对亮度公式。正文阈值 4.5:1，非文字图形 3:1。
 
 > **读表格式**：本文全部对比度写作「**值 on 表面 = 结果**」。本轮多人协作中出现的九次数字错误，**全部是「数算对了、答案配错了表面」**——`#F0F0F0` / `#F7F7F7` / `#FFFFFF` 三档太接近，凭记忆配对不可靠。带上表面名，错配在视觉上可辨。
 >
 > 未附「色值 + 表面 + 结果」三件的数字，一律视为未验证，包括本文作者自己写的。
 
-**元素 → 实际落在哪个表面**（第二步，比第一步更容易出错）。下表全部数值由 `node .testdata/contrast3.mjs` 同款公式本轮实测，未采用任何人转述的数：
+**元素 → 实际落在哪个表面**（第二步，比第一步更容易出错）。下表全部数值由 `node scripts/verify-accent.mjs` 的同款公式本轮实测，未采用任何人转述的数：
 
 | 元素 | 状态 | 所在表面 | 该格实测 |
 | --- | --- | --- | --- |
@@ -801,8 +803,8 @@ html[data-theme="dark"] {
 | 收藏 / 取消 | `POST/DELETE /api/v1/entries/:id/star` | 是 | Toast「已收藏」 | 回滚星标 |
 | 标记已读 / 未读 | `POST/DELETE .../read` | 是 | 无（静默） | 回退未读点 |
 | 全部已读 | `POST` 批量 | 否 | Toast「已标记 N 篇为已读」 | 内联错误条 |
-| 添加订阅 | `POST /subscriptions` | 否 | Toast「已订阅」 | 表单内联错误 |
-| 抓取全文 | 详情接口 | 否 | 按钮态「抓取中…」 | 正文下方内联错误 |
+| 添加订阅 | `POST /subscriptions` | 否 | Toast「订阅成功」 | 表单内联错误 |
+| 提取全文 | 详情接口 | 否 | 按钮态「提取中…」 | 正文下方内联错误 |
 | 列表加载失败 | `GET /entries` | — | — | 列表顶部内联错误条 |
 
 ### 7.2 Toast 与内联错误的边界
@@ -811,7 +813,7 @@ html[data-theme="dark"] {
 | --- | --- |
 | 动作已完成、无需用户决策 | 需要用户在当前上下文修正 |
 | 信息（2.6s）与错误（5.2s）自动消失 | 一直显示到重试成功 |
-| 例：已收藏、已订阅 | 例：列表加载失败、全文抓取失败、表单校验 |
+| 例：已收藏、订阅成功 | 例：列表加载失败、全文提取失败、表单校验 |
 
 **Toast 的可达性**：单栈、容器 `aria-live="polite"`，**错误项自身带 `role="alert"`**（隐含 assertive，不再写 `aria-live`，否则部分读屏器念两遍）。
 
@@ -858,7 +860,7 @@ html[data-theme="dark"] {
 
 **订阅源、分类、列表、文章四类对象的全部操作（重命名、换文件夹、私密、隐藏、取消订阅、收藏、复制）都只挂在 `onContextMenu` 上。**
 
-触屏没有右键，`s/r/b` 在手机上也不存在——这些功能在手机上**完全不可达**，不是难用，是打不开。键盘用户同样触达不到。现有 `@media (hover: none)` 只补了分组添加按钮与设置页 `feed-actions` 两处，行内菜单入口从来没补过。
+触屏没有右键，`s/r/b` 在手机上也不存在——这些功能在手机上**完全不可达**，不是难用，是打不开。键盘用户同样触达不到。现有 `@media (hover: none)` 只补了分组添加按钮与设置页列表行的 `feed-actions` 两处，行内菜单入口从来没补过。
 
 **这属于功能缺失 + 无障碍缺陷，不属于新功能。** 修法：每行尾部常驻「更多」按钮，只在 `pointer: coarse` 渲染（区分器是输入能力而非视口宽度，所以平板接鼠标不会多出按钮，768–1023 的触屏平板照样有）。
 
@@ -957,7 +959,7 @@ html[data-theme="dark"] {
 | --- | --- | --- |
 | 1 | `cd webapp && npm run build` | 退出码 0 |
 | 2 | `node scripts/check-tokens.mjs` | `missing 0`（提交门槛） |
-| 3 | `node scripts/verify.mjs` | `verified — 153 checks passed` |
+| 3 | `node scripts/verify.mjs` | `verified — 183 checks passed` |
 | 4 | `go vet ./...` | 无输出（证明没碰后端） |
 
 手测矩阵：3 视口（1440 / 1100 / 390）× 2 主题 × 5 流程。
@@ -1113,10 +1115,10 @@ html[data-theme="dark"] {
 | 文档 | 内容 |
 | --- | --- |
 | 本文件 | 设计系统唯一入口，冲突时以本文为准 |
-| [accent-theming.md](accent-theming.md) | 强调色可更换：7 套色板实测值、推导算法、调色板组件与交互（本文件第 14 章） |
-| [ux-spec.md](ux-spec.md) | Phase 2 体验规范全文（849 行）：8 个任务、站点地图、10 张线框、10 条流程、25 个组件、30 条验收 |
+| [accent-theming.md](accent-theming.md) | 强调色可更换：5 套色板实测值、推导算法、调色盘 + HEX 组件与交互（本文件第 14 章） |
+| [ux-spec.md](ux-spec.md) | Phase 2 体验规范全文（约 1280 行）：8 个任务、站点地图、10 张线框、10 条流程、25 个组件、52 条验收 |
 | [account-management.md](account-management.md) | 账号管理：角色模型、权限矩阵、接口、落地批次 |
-| [account-preview.html](account-preview.html) | 账号 / 安全 / 账号管理三个分区的可切换预览 |
+| [account-preview.html](account-preview.html) | 账号与登录两个分区的可切换预览 |
 | [design-system-preview.html](design-system-preview.html) | 可切换主题与视口的视觉预览 |
 | `scripts/check-tokens.mjs` | token 完整性门禁 |
-| `.testdata/contrast3.mjs` | 对比度实测脚本（输出本文 2.6 的全部数值） |
+| `scripts/verify-accent.mjs` | 对比度实测脚本（输出本文 2.6 的全部数值，并逐项断言 5 套色板的门槛） |

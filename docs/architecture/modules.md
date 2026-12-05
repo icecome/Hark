@@ -60,8 +60,11 @@ cmd/hark
    │      │       └──► icon        │
    │      ├─► icon (图片代理)      │
    │      ├─► readability          │
+   │      ├─► ratelimit            │
    │      └─► snowflake            │
    └───────────────────────────────┘
+
+出站请求另经 `internal/netguard`：fetch、icon、readability 在解析后与拨号时各校验一次。
 ```
 
 规则：
@@ -116,7 +119,7 @@ cmd/hark
 ### 5.5 新增一个环境变量
 
 1. 在 `internal/config/config.go` 增加常量默认值、结构体字段、`Load` 中的读取。
-2. 在 `Validate` 中增加约束检查，错误信息写明变量名与实际值。
+2. 在 `Load` 末尾的校验段里增加约束检查（`internal/config/config.go`，紧接默认值填充之后），错误信息写明变量名与实际值。
 3. 更新 [docs/operations/configuration.md](../operations/configuration.md)。
 4. 若该变量影响部署，同步更新 `Dockerfile` 的 `ENV` 与 `docker-compose.yml`。
 

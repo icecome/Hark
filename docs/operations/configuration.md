@@ -4,7 +4,7 @@
 
 ## 覆盖范围与读者
 
-- 覆盖：15 个环境变量的完整清单、校验规则、部署场景下的推荐配置。
+- 覆盖：17 个环境变量的完整清单、校验规则、部署场景下的推荐配置。
 - 读者：部署与维护踪声实例的人。
 - 定义位置：`internal/config/config.go`。
 - 部署步骤见 [docs/operations/deploy-docker.md](deploy-docker.md)。
@@ -200,7 +200,7 @@ database: data/hark.db (19 feeds)
 grep -oE 'HARK_[A-Z_]+' internal/config/config.go | sort -u
 ```
 
-输出应为 15 个变量，与第 1 节表格一一对应。有差异说明本文或代码有一方过期。
+输出应为 17 个变量，与第 1 节表格一一对应。有差异说明本文或代码有一方过期。
 
 ## 7. 场景配置
 

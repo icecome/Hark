@@ -45,10 +45,10 @@ docs/
 │   └── naming.md             命名约定：模块路径、环境变量、cookie、主题前缀
 ├── design/                   视觉规范与图示素材
 │   ├── design-system.md      **设计系统入口**：色彩、字体、间距、组件、IA、迁移、裁决记录
-│   ├── accent-theming.md     强调色可更换规范：7 套色板实测、推导算法、调色板组件与交互
+│   ├── accent-theming.md     强调色可更换规范：5 套色板实测、推导算法、调色盘 + HEX 组件与交互
 │   ├── ux-spec.md            体验规范全文：站点地图、线框、交互流程、无障碍、48 条验收
 │   ├── account-management.md 账号管理：角色模型、权限矩阵、接口与落地批次
-│   ├── account-preview.html  账号 / 安全 / 账号管理三个分区的可切换预览
+│   ├── account-preview.html  账号与登录两个分区的可切换预览
 │   └── design-system-preview.html  可切换主题与视口的视觉预览
 ├── audits/                   一次性审查的结论与修复依据
 │   ├── README.md             审查报告索引与新增规范

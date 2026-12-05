@@ -29,7 +29,7 @@ HARK_WEB_DIR 存在且其中有 index.html
 | `HARK_APP_DIR=""` 且 `HARK_WEB_DIR=/web` | 兼容前端 + `theme/` |
 | 两者都不可用 | HTTP 503 |
 
-镜像里两者都在，Dockerfile 构建阶段编译 `webapp/` 并把产物放到 `/app`，同时把 `web/` 复制到 `/web`。因此镜像默认启用自建前端，回退到旧界面只需改一个环境变量，不用重新构建镜像。
+镜像里只有自建前端：Dockerfile 在构建阶段编译 `webapp/` 并把产物放到 `/app`，从不复制 `web/`（该目录不在本仓库）。兼容前端的产物由部署方通过 `HARK_WEB_DIR` 挂载，所以回退到旧界面需要提供那个目录，不能只改一个环境变量。
 
 ## 2. 自建前端 webapp
 
