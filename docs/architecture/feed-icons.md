@@ -645,3 +645,17 @@ if h.rsshub != "" && strings.HasPrefix(siteURL, h.rsshub) {
 | 5 | RSSHub 源不被探测 | 该源 `icon_status = missing`，且日志里没有对实例的请求 |
 | 6 | 前端裂图回退 | 把 `feeds.image` 改成不可达地址，刷新页面看到首字母而非裂图 |
 | 7 | 现有检查全绿 | `go build`、`go vet`、`go test`、`verify.mjs`、`tsc -b`、`npm run build` |
+
+2026-12 这一轮补充的判据：
+
+| # | 判据 | 验证方式 |
+| --- | --- | --- |
+| 8 | `<atom:link rel="self">` 不再覆盖站点地址 | `go test ./internal/feed/` 的 `TestParseRSSKeepsTheSiteLink*` |
+| 9 | 播客封面从 `itunes:image` 取到 | `TestParseRSSReadsPodcastCover`、`verify.mjs` 的「the podcast cover is read from itunes:image」 |
+| 10 | 只有 `og:image` 的站点能补上图标 | `TestResolveFallsBackToOpenGraph`、`verify.mjs` 的「a site with only a social card supplies the icon」 |
+| 11 | site 等于 feed 文档时改用 feed 自身 origin 探测 | `TestIconTargetFallsBackToTheFeedOrigin`、`verify.mjs` 的「a site link pointing at the feed document still gets the site icon」 |
+| 12 | 转述服务页面不被直接探测 | `TestIconSkipsRelayHosts`、`TestIconProbeDoesNotProbeARelayPage` |
+| 13 | 代理端点只服务白名单 | `TestIconProxyRefusesUnlistedHosts`、`verify.mjs` 的三条代理断言 |
+| 14 | 探测时补上防盗链 Referer | `TestIsImageSendsRefererForProtectedHosts`、`TestFetchImageSendsRefererAndStreams` |
+| 15 | 聚合源的条目带源站 host 与图标 | `TestEntriesRecordThePublishingHost`、`TestSourceIconCacheIsSharedAcrossFeeds`、`verify.mjs` 的两条 aggregated 断言 |
+| 16 | 单源源不写源站 host | `TestSingleSiteFeedRecordsNoSourceHost`、`verify.mjs` 的「a single-site feed records no source host」 |
