@@ -33,17 +33,43 @@
 
 | 项目 | 要求 |
 | --- | --- |
-| Docker | 支持 BuildKit 的版本，能读 `# syntax=docker/dockerfile:1` |
+| Docker | 20.10 以上；从源码构建时需要支持 BuildKit 的版本，能读 `# syntax=docker/dockerfile:1` |
 | Docker Compose | v2 |
-| 网络 | 部署主机能访问 Docker Hub、gcr.io，以及镜像构建时的 Go 模块代理 |
+| 网络 | 拉取预构建镜像只需能访问 `ghcr.io`；自行构建还需要 gcr.io 与 Go 模块代理 |
 | 磁盘 | 镜像约 30 MB 级别，数据目录随文章数增长 |
 | 端口 | 默认 8080，可改 |
 
 ## 3. 部署步骤
 
-### 3.1 上传部署单元
+### 3.1 拉取预构建镜像（推荐）
 
-仓库根目录就是完整的部署单元。`webapp/` 在镜像构建时编译，不需要在服务器上准备 Node 环境。
+镜像由 [.github/workflows/release-image.yml](../../.github/workflows/release-image.yml) 在 GitHub Actions 上构建，推到 GitHub Container Registry，不需要 Docker Hub 账号，也不需要在服务器上准备 Go 与 Node。
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+`docker-compose.yml` 里的镜像地址是 `ghcr.io/<owner>/hark:<tag>`，标签用环境变量 `IMAGE_TAG` 指定，默认 `latest`：
+
+```bash
+IMAGE_TAG=1.2.3 docker compose up -d    # 钉住某个版本
+```
+
+标签规则见第 6 节。
+
+包可见性决定要不要登录：GitHub 上的包默认是私有的，公开仓库推上去的包不会自动公开。
+
+| 包可见性 | 拉取方式 |
+| --- | --- |
+| Public | 直接 `docker compose pull`，无需认证 |
+| Private | 先 `echo "$GHCR_PAT" \| docker login ghcr.io -u <github用户名> --password-stdin`，PAT 至少带 `read:packages` |
+
+改为公开：仓库右侧 Packages → 选中包 → Package settings → Change visibility。公开后镜像里的内容对所有人生效，确认不含密钥再切。
+
+### 3.2 从源码构建（可选）
+
+需要改动代码或不想依赖外部镜像时用这条路径。仓库根目录就是完整的部署单元，`webapp/` 在镜像构建时编译，不需要在服务器上准备 Node 环境。
 
 ```bash
 scp -r hark/ user@server:~/
@@ -51,12 +77,12 @@ scp -r hark/ user@server:~/
 
 上传内容不含 `repo/`、`electron-runtime/`、`.testdata/`、`.demo/`、`dist/`（已在 `.gitignore` 中排除）。
 
-### 3.2 构建并启动
-
 ```bash
 cd ~/hark
 docker compose up -d --build
 ```
+
+用 `--build` 时 `image:` 字段只作为本地标签，Compose 会优先使用构建结果。
 
 ### 3.3 取首次令牌
 
@@ -131,17 +157,29 @@ server {
 
 ```bash
 cd ~/hark
-# 替换代码或拉取新版本
-docker compose up -d --build
+docker compose pull      # 取新镜像
+docker compose up -d
 ```
 
+从源码构建时改用 `git pull` 加 `docker compose up -d --build`。
+
 升级不涉及数据迁移操作：进程启动时自动执行 `AutoMigrate`。升级前先备份，见 [docs/operations/backup-restore.md](backup-restore.md)。
+
+镜像标签规则（由 `release-image.yml` 的 metadata 步骤决定）：
+
+| 触发 | 产出标签 |
+| --- | --- |
+| 推 `main` | `main`、`sha-<短提交>`、`latest` |
+| 推 `v1.2.3` 标签 | `1.2.3`、`1.2`、`1`、`latest` |
+| 手动触发 | 按当前分支或标签同上 |
+
+生产环境建议钉到具体版本（`IMAGE_TAG=1.2.3`），把 `latest` 留给测试环境。
 
 ## 7. 回滚
 
 | 场景 | 操作 |
 | --- | --- |
-| 只回滚镜像 | 改回旧镜像标签后 `docker compose up -d` |
+| 只回滚镜像 | `IMAGE_TAG=<旧版本> docker compose up -d` |
 | 代码回滚 | `git checkout <旧提交>` 后重新 `--build` |
 | 数据回滚 | 停服务，用备份覆盖 `/data`，再启动 |
 | 只想切回旧界面 | `HARK_APP_DIR=""`，重启，不重建镜像 |

@@ -116,6 +116,7 @@ WAL 长期不回落时的处置：停服务后确认 WAL 已合并，必要时�
 | --- | --- | --- |
 | 重启 | `docker compose restart hark` | 抓取调度重新开始 |
 | 停止 | `docker compose stop hark` | 优雅关闭，等待进行中的请求结束 |
+| 升级镜像 | `docker compose pull && docker compose up -d` | 使用 GHCR 上的预构建镜像 |
 | 重建 | `docker compose up -d --build` | 改了代码或 Dockerfile 时 |
 
 收到 SIGINT 或 SIGTERM 后进程优雅关闭；容器 `stop` 会发送 SIGTERM。

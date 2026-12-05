@@ -29,15 +29,19 @@ RSS 阅读器服务端要稳定处理四件事：定时抓取订阅源、解析�
 
 | 方式 | 要求 |
 | --- | --- |
-| Docker | 支持 BuildKit，Docker Compose v2；构建期需访问 Docker Hub、gcr.io 与 Go 模块代理 |
+| Docker（拉取镜像） | Docker 20.10+、Docker Compose v2；只需能访问 `ghcr.io` |
+| Docker（本地构建） | 另需 BuildKit、gcr.io 与 Go 模块代理 |
 | 本机编译 | Go 1.26+；仅修改自建前端时需要 Node.js 22+；SQLite 为纯 Go 驱动，无需 CGO |
 
-仓库根目录即部署单元，前端产物已包含在内。
+镜像发布在 GitHub Container Registry，由 GitHub Actions 构建，不依赖 Docker Hub。
 
 ```sh
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 docker compose logs hark | grep token
 ```
+
+需要改代码或自建镜像时用 `docker compose up -d --build`。镜像标签见 [docs/operations/deploy-docker.md](docs/operations/deploy-docker.md) 第 3 节。
 
 首次启动会创建管理员账号 `admin@example.com`，但没有默认密码。日志中的一次性令牌是初始化凭据，默认 24 小时有效、只能用一次。浏览器打开 `http://<服务器地址>:8080/setup`，粘贴令牌并设置邮箱与密码；初始化时不能使用占位邮箱 `admin@example.com`。
 

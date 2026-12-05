@@ -1,7 +1,9 @@
 services:
   hark:
-    build: .
-    image: hark:latest
+    # 镜像来自 GitHub Container Registry，由 .github/workflows/release-image.yml 构建推送。
+    # 拉取运行：docker compose pull && docker compose up -d
+    # 本地构建：docker compose up -d --build（image 只作本地标签），或把 image 换成 build: .
+    image: ghcr.io/icecome/hark:${IMAGE_TAG:-latest}
     user: "0:0"
     container_name: hark
     ports:

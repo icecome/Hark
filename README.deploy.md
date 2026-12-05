@@ -17,10 +17,13 @@
 ## 快速部署
 
 ```sh
-# 仓库根就是完整部署单元，前端产物已在其中
-docker compose up -d --build
+# 镜像来自 GitHub Container Registry，无需 Docker Hub
+docker compose pull
+docker compose up -d
 docker compose logs hark | grep token
 ```
+
+需要本地构建时把前两行换成 `docker compose up -d --build`。
 
 浏览器打开 `http://<服务器>:8080/setup`，粘贴令牌，填写邮箱、设定密码。
 

@@ -1,0 +1,85 @@
+name: release-image
+
+# 只做一件事：把仓库根目录的 Dockerfile 构建成镜像，推到 GitHub Container Registry。
+# 与 ci.yml 分离，避免每次 push 都推镜像；ci.yml 仍然只做校验。
+#
+# 触发方式：
+#   - 推 v1.2.3 这样的标签 -> 产出 1.2.3 / 1.2 / 1 / latest
+#   - 推 main -> 产出 main / sha-xxxxxxx / latest
+#   - 手动 -> Actions 页面 Run workflow
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+# GITHUB_TOKEN 默认只读，必须显式申请 packages: write 才能推镜像。
+# contents: read 是 checkout 需要的，不要漏。
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  # 同一个分支/标签上重复触发时，取消前一个未完成的运行。
+  group: release-image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  # metadata-action 会把镜像名统一转成小写，所以这里可以直接用 github.repository。
+  # 手写 docker push ghcr.io/icecome/Hark 会因为大写字母报 invalid reference format。
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # buildx 是 build-push-action 的前置，同时提供 gha 缓存后端。
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          # 不需要手工建 PAT：GITHUB_TOKEN 配合上面的 packages: write 即可。
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # latest 跟随两条线：默认分支推送，以及 v*.*.* 标签。两行都产出 latest，
+          # metadata-action 会去重，发版后 latest 指向新标签，不会被 main 抢回旧值。
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=ref,event=branch
+            type=sha,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+          labels: |
+            org.opencontainers.image.title=hark
+            org.opencontainers.image.description=Self-hosted RSS reader backend
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          # 只构建 amd64。需要 arm64 时改成下面这行，代价是走 QEMU 模拟、构建时间翻几倍：
+          # platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # 层缓存存在 GitHub Actions 缓存里，重复构建不用重装 npm 依赖和 Go 模块。
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          # 关掉 provenance 证明清单：开启后镜像多一个 attestation manifest，
+          # 部分较旧的 Docker（23 以下）在 pull 时会报 unknown manifest。
+          provenance: false
