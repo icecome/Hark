@@ -540,10 +540,6 @@ func mustExit(err error) {
 	if err == nil {
 		return
 	}
-	msg := err.Error()
-	if os.Getenv("HARK_DEBUG") == "1" {
-		msg = fmt.Sprintf("%s", msg)
-	}
-	fmt.Fprintln(os.Stderr, strings.TrimSpace(msg))
+	fmt.Fprintln(os.Stderr, strings.TrimSpace(err.Error()))
 	os.Exit(1)
 }
