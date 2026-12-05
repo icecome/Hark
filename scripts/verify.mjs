@@ -120,10 +120,90 @@ function startFeedServer() {
         res.end(Buffer.from("89504e470d0a1a0a", "hex"))
         return
       }
-      // A second site with no icon at all, so the "missing" verdict has a subject.
+      // A site with no icon at all, so the "missing" verdict has a subject.
       if (req.url === "/noicon") {
         res.writeHead(200, { "content-type": "text/html; charset=utf-8" })
         res.end("<!doctype html><html><head><title>plain</title></head><body></body></html>")
+        return
+      }
+      // A site that declares no icon link but does publish a social card. This is the shape
+      // blogtalk.org has: the icon link answers 404 and og:image is the only mark it ships.
+      if (req.url === "/ogsite") {
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8" })
+        res.end('<!doctype html><html><head><meta property="og:image" content="/card.png"></head><body></body></html>')
+        return
+      }
+      if (req.url === "/card.png") {
+        res.writeHead(200, { "content-type": "image/png" })
+        res.end(Buffer.from("89504e470d0a1a0a", "hex"))
+        return
+      }
+      // A podcast: the cover lives in itunes:image and the channel ships no <image>. Without
+      // reading that element the only icon left is the platform's favicon.
+      if (req.url === "/podcast.xml") {
+        res.writeHead(200, { "content-type": "application/rss+xml" })
+        res.end(`<?xml version="1.0"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"
+     xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <atom:link href="http://127.0.0.1:${FEED_PORT}/podcast.xml" rel="self" type="application/rss+xml"/>
+    <title>Test Podcast</title>
+    <link>http://127.0.0.1:${FEED_PORT}/noicon</link>
+    <itunes:image href="http://127.0.0.1:${FEED_PORT}/cover.jpg"/>
+    <description>podcast</description>
+    <item><title>Episode</title><link>http://127.0.0.1:${FEED_PORT}/article?id=p1</link>
+    <guid>pod-1</guid><pubDate>Mon, 24 Nov 2025 07:00:00 +0000</pubDate></item>
+  </channel>
+</rss>`)
+        return
+      }
+      // A feed whose channel <link> is the feed document itself, which is what BlogsClub publishes.
+      // Probing that address returns the feed, not a page, so it must settle as "missing" rather
+      // than storing whatever the address answers with.
+      if (req.url === "/selffeed.xml") {
+        res.writeHead(200, { "content-type": "application/rss+xml" })
+        res.end(`<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>Self Link Blog</title>
+  <link>http://127.0.0.1:${FEED_PORT}/selffeed.xml</link>
+  <description>self</description>
+  <item><title>Self only</title><link>http://127.0.0.1:${FEED_PORT}/article?id=s1</link>
+  <guid>self-1</guid><pubDate>Mon, 24 Nov 2025 06:00:00 +0000</pubDate></item>
+</channel></rss>`)
+        return
+      }
+      // A feed on the og:image-only site above, so the probe has to fall through to the card.
+      if (req.url === "/ogfeed.xml") {
+        res.writeHead(200, { "content-type": "application/rss+xml" })
+        res.end(`<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>Card Only Blog</title>
+  <link>http://127.0.0.1:${FEED_PORT}/ogsite</link>
+  <description>og only</description>
+  <item><title>Card only</title><link>http://127.0.0.1:${FEED_PORT}/article?id=o1</link>
+  <guid>og-1</guid><pubDate>Mon, 24 Nov 2025 05:00:00 +0000</pubDate></item>
+</channel></rss>`)
+        return
+      }
+      if (req.url === "/cover.jpg") {
+        res.writeHead(200, { "content-type": "image/jpeg" })
+        res.end(Buffer.from("ffd8ffe0", "hex"))
+        return
+      }
+      // An aggregator: the articles point at another host, which is what makes a per-site icon
+      // possible. The site link uses `localhost` while the articles use `127.0.0.1`, so the two
+      // hosts differ and the row has something to resolve — the probe then targets the address
+      // the fixture definitely answers on.
+      if (req.url === "/aggfeed.xml") {
+        res.writeHead(200, { "content-type": "application/rss+xml" })
+        res.end(`<?xml version="1.0"?>
+<rss version="2.0"><channel>
+  <title>Aggregator</title>
+  <link>http://localhost:${FEED_PORT}/site</link>
+  <description>aggregated</description>
+  <item><title>From elsewhere</title><link>http://127.0.0.1:${FEED_PORT}/site</link>
+  <guid>agg-1</guid><pubDate>Mon, 24 Nov 2025 04:00:00 +0000</pubDate></item>
+</channel></rss>`)
         return
       }
       if (req.url === "/feed2.xml") {
@@ -473,6 +553,94 @@ async function main() {
     check("a site with no icon is recorded as missing", noIconFeed?.iconStatus === "missing", String(noIconFeed?.iconStatus))
     check("a missing icon leaves the image empty", !noIconFeed?.image, String(noIconFeed?.image))
 
+    // ------------------------------------------------------------ M2: og:image and podcast covers
+    //
+    // Two shapes that used to settle as "missing" even though the site published a usable picture:
+    // a site whose only mark is its social card, and a podcast whose cover lives in itunes:image.
+    const ogImageURL = `http://127.0.0.1:${FEED_PORT}/card.png`
+    res = await http("/subscriptions", {
+      method: "POST",
+      body: JSON.stringify({ url: `http://127.0.0.1:${FEED_PORT}/ogfeed.xml`, view: 0 }),
+    })
+    check("a feed on an og:image-only site subscribes", res.status === 200, `${res.status}`)
+    const ogFeedID = res.json?.data?.feed?.id
+
+    const ogFeed = await waitFor(async () => {
+      const r = await http("/api/v1/feeds")
+      const f = (r.json?.items ?? []).find((x) => x.id === ogFeedID)
+      return f?.image ? f : null
+    })
+    check("a site with only a social card supplies the icon", ogFeed?.image === ogImageURL, String(ogFeed?.image))
+
+    const coverURL = `http://127.0.0.1:${FEED_PORT}/cover.jpg`
+    res = await http("/subscriptions", {
+      method: "POST",
+      body: JSON.stringify({ url: `http://127.0.0.1:${FEED_PORT}/podcast.xml`, view: 3 }),
+    })
+    check("a podcast subscribes", res.status === 200, `${res.status}`)
+    const podcastID = res.json?.data?.feed?.id
+    const podcast = await waitFor(async () => {
+      const r = await http("/api/v1/feeds")
+      const f = (r.json?.items ?? []).find((x) => x.id === podcastID)
+      return f?.image ? f : null
+    })
+    check("the podcast cover is read from itunes:image", podcast?.image === coverURL, String(podcast?.image))
+
+    // A feed whose channel <link> is the feed document itself. Probing that address returns the
+    // feed bytes, so the probe falls back to the feed's own origin — which is the site actually
+    // being followed — and takes that site's mark. This is the BlogsClub shape: before the
+    // fallback it settled as "missing" and the row showed only an initial.
+    res = await http("/subscriptions", {
+      method: "POST",
+      body: JSON.stringify({ url: `http://127.0.0.1:${FEED_PORT}/selffeed.xml`, view: 0 }),
+    })
+    check("a feed whose site link is the feed document subscribes", res.status === 200, `${res.status}`)
+    const selfFeedID = res.json?.data?.feed?.id
+    const selfFeed = await waitFor(async () => {
+      const r = await http("/api/v1/feeds")
+      const f = (r.json?.items ?? []).find((x) => x.id === selfFeedID)
+      return f?.iconStatus === "ok" ? f : null
+    })
+    check("a site link pointing at the feed document still gets the site's icon", selfFeed?.image === iconURL, String(selfFeed?.image))
+
+    // ------------------------------------------------------------ M2: per-site icons
+    //
+    // An aggregator's articles name other sites. The row has to carry the publisher's host so the
+    // list can show one mark per site instead of repeating the aggregator down every line.
+    res = await http("/subscriptions", {
+      method: "POST",
+      body: JSON.stringify({ url: `http://127.0.0.1:${FEED_PORT}/aggfeed.xml`, view: 0 }),
+    })
+    check("an aggregator feed subscribes", res.status === 200, `${res.status}`)
+    const aggFeedID = res.json?.data?.feed?.id
+
+    const aggRow = await waitFor(async () => {
+      const r = await http(`/api/v1/entries?feedId=${encodeURIComponent(aggFeedID)}&limit=1`)
+      const row = r.json?.items?.[0]
+      return row?.sourceHost ? row : null
+    })
+    check("an aggregated article records the site it comes from", aggRow?.sourceHost === `127.0.0.1:${FEED_PORT}`, String(aggRow?.sourceHost))
+
+    // The host is resolved once and cached, so the row eventually carries the site's own icon
+    // rather than falling back to the aggregator's.
+    const aggIcon = await waitFor(async () => {
+      const r = await http(`/api/v1/entries?feedId=${encodeURIComponent(aggFeedID)}&limit=1`)
+      const row = r.json?.items?.[0]
+      return row?.sourceImage ? row : null
+    }, 10000)
+    check("the publishing site's icon reaches the row", aggIcon?.sourceImage === iconURL, String(aggIcon?.sourceImage))
+
+    // ------------------------------------------------------------ M2: the icon proxy
+    //
+    // The endpoint exists only for hotlink-protected hosts. Anything else is refused, which is what
+    // keeps it from being a general image proxy for a signed-in account.
+    res = await http(`/api/v1/icon?u=${encodeURIComponent("http://127.0.0.1:1/secret")}`)
+    check("the icon proxy refuses an address outside its list", res.status === 400, `${res.status}`)
+    res = await http(`/api/v1/icon?u=${encodeURIComponent("https://blog.example.com/favicon.png")}`)
+    check("the icon proxy refuses an ordinary icon", res.status === 400, `${res.status}`)
+    res = await http("/api/v1/icon")
+    check("the icon proxy refuses a request with no address", res.status === 400, `${res.status}`)
+
     // ------------------------------------------------------------ M3: categories and lists
     res = await http("/subscriptions", {
       method: "PATCH",
@@ -500,6 +668,14 @@ async function main() {
     let editedFeed = (res.json?.items ?? []).find((f) => f.id === feedID)
     check("the new title is the one the sidebar reads", editedFeed?.title === "Renamed Blog", String(editedFeed?.title))
     check("the new view is stored", editedFeed?.view === 2, String(editedFeed?.view))
+
+    // A row carries the icon of the site the article comes from, resolved per host on the server.
+    // An ordinary feed leaves it empty — every article is on the subscription's own site — so the
+    // client falls back to the subscription's mark.
+    res = await http(`/api/v1/entries?feedId=${encodeURIComponent(feedID)}&limit=1`)
+    const rowEntry = res.json?.items?.[0]
+    check("an entry row carries a source icon field", typeof rowEntry?.sourceImage === "string", JSON.stringify(rowEntry?.sourceImage))
+    check("a single-site feed records no source host", rowEntry?.sourceHost === "", JSON.stringify(rowEntry?.sourceHost))
 
     // The account follows two feeds here (the test blog and the icon-less one), so the count is
     // the baseline a move must not change.

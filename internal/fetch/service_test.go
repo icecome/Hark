@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -775,6 +776,110 @@ func TestIconProbeDoesNotProbeARelayPage(t *testing.T) {
 }
 
 // ---------------------------------------------------------------- per-site icons
+
+// An aggregator's articles name other sites. Storing that host on the entry is what lets a list
+// show one mark per publisher instead of repeating the aggregator down every row.
+func TestEntriesRecordThePublishingHost(t *testing.T) {
+	db := newTestDB(t)
+
+	feedRow := &models.Feed{
+		ID:      newID(),
+		URL:     "https://www.boyouquan.com/feed.xml",
+		SiteURL: "https://www.boyouquan.com/home?sort=recommended",
+		Title:   "Aggregator",
+	}
+	if err := db.Create(feedRow).Error; err != nil {
+		t.Fatalf("create feed: %v", err)
+	}
+
+	svc := NewService(db, testFetcher(10*time.Second, ""), 2*time.Hour)
+	items := []feed.Item{
+		// A wrapped address: the real site is in the query string.
+		{GUID: "a", URL: "https://www.boyouquan.com/go?from=feed&link=https%3A%2F%2Fhux.ink%2Fp%2F1", Title: "A"},
+		// An address on the aggregator's own host: nothing to record.
+		{GUID: "b", URL: "https://www.boyouquan.com/about", Title: "B"},
+	}
+	if err := svc.storeEntries(feedRow.ID, items, time.Now().UTC()); err != nil {
+		t.Fatalf("store: %v", err)
+	}
+
+	var rows []models.Entry
+	if err := db.Order("guid").Find(&rows).Error; err != nil {
+		t.Fatalf("load entries: %v", err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("got %d rows, want 2", len(rows))
+	}
+	byGUID := map[string]models.Entry{}
+	for _, r := range rows {
+		byGUID[r.GUID] = r
+	}
+	if got := byGUID["a"].SourceHost; got != "hux.ink" {
+		t.Errorf("source host = %q, want the wrapped site", got)
+	}
+	if got := byGUID["b"].SourceHost; got != "" {
+		t.Errorf("source host = %q, want empty for the feed's own site", got)
+	}
+}
+
+// A single-site feed records nothing, which keeps the common case free of extra work and of a
+// column that would only ever repeat the subscription.
+func TestSingleSiteFeedRecordsNoSourceHost(t *testing.T) {
+	db := newTestDB(t)
+
+	feedRow := &models.Feed{ID: newID(), URL: "https://blog.example.com/feed.xml", SiteURL: "https://blog.example.com"}
+	if err := db.Create(feedRow).Error; err != nil {
+		t.Fatalf("create feed: %v", err)
+	}
+
+	svc := NewService(db, testFetcher(10*time.Second, ""), 2*time.Hour)
+	items := []feed.Item{{GUID: "a", URL: "https://blog.example.com/posts/1", Title: "One"}}
+	if err := svc.storeEntries(feedRow.ID, items, time.Now().UTC()); err != nil {
+		t.Fatalf("store: %v", err)
+	}
+
+	var row models.Entry
+	if err := db.First(&row, "guid = ?", "a").Error; err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if row.SourceHost != "" {
+		t.Errorf("source host = %q, want empty", row.SourceHost)
+	}
+}
+
+// The per-host cache is filled once and read by every feed that mentions the site.
+func TestSourceIconCacheIsSharedAcrossFeeds(t *testing.T) {
+	_, page := iconSite(t)
+
+	db := newTestDB(t)
+	svc := NewService(db, testFetcher(10*time.Second, ""), 2*time.Hour)
+	svc.SetIcons(IconOptions{Resolver: icon.NewGuardedResolver(5*time.Second, netguard.AllowAll()), Retry: 24 * time.Hour})
+
+	// The fixture listens on loopback, so the host recorded for it is 127.0.0.1:port — the same
+	// key two different feeds would produce for articles on that site.
+	host := strings.TrimPrefix(page.URL, "http://")
+	svc.probeSourceIcon(context.Background(), host)
+
+	icons := svc.SourceIcons([]string{host, "unknown.example"})
+	got, ok := icons[host]
+	if !ok {
+		t.Fatalf("no cache row for %s", host)
+	}
+	if got.Status != models.IconStatusOK || got.Image != page.URL+"/favicon.png" {
+		t.Errorf("cache row = %+v, want the fixture icon", got)
+	}
+	if _, ok := icons["unknown.example"]; ok {
+		t.Error("an unknown host should have no row")
+	}
+
+	// A second probe of the same host is skipped: the row is already settled.
+	before := got.Image
+	svc.probeSourceIcon(context.Background(), host)
+	again := svc.SourceIcons([]string{host})[host]
+	if again.Image != before {
+		t.Errorf("a settled host was probed again: %q -> %q", before, again.Image)
+	}
+}
 
 // A subscription whose declared site is not the publisher's page is probed at the feed's own
 // origin instead. Two real shapes: a channel <link> that is the feed document, and a relay's

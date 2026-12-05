@@ -3,6 +3,7 @@ package icon
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -556,4 +557,111 @@ func TestIsImageSendsRefererForProtectedHosts(t *testing.T) {
 	}
 }
 
+// ---------------------------------------------------------------- the image proxy
 
+// withRefererHost adds one table entry for the duration of a test.
+//
+// The proxy only serves hosts in the table, and every fixture listens on 127.0.0.1, so the entry
+// is what makes the fixture reachable through the real code path instead of a mock.
+func withRefererHost(t *testing.T, host, referer string) {
+	t.Helper()
+	previous, had := refererHosts[host]
+	refererHosts[host] = referer
+	t.Cleanup(func() {
+		if had {
+			refererHosts[host] = previous
+			return
+		}
+		delete(refererHosts, host)
+	})
+}
+
+// FetchImage streams a picture from a host the browser could not load, and sends the Referer that
+// host demands. The server is a fixture that refuses a request without one, which is exactly how
+// sinaimg and hdslb behave.
+func TestFetchImageSendsRefererAndStreams(t *testing.T) {
+	withRefererHost(t, "127.0.0.1", "https://weibo.com/")
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Referer") != "https://weibo.com/" {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte("<html>hotlink</html>"))
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg; charset=binary")
+		_, _ = w.Write([]byte("JPEGBYTES"))
+	}))
+	t.Cleanup(srv.Close)
+
+	image, err := testResolver(5 * time.Second).FetchImage(context.Background(), srv.URL+"/avatar.jpg")
+	if err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	defer image.Body.Close()
+
+	body, err := io.ReadAll(image.Body)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if string(body) != "JPEGBYTES" {
+		t.Fatalf("body = %q, want the image bytes", body)
+	}
+	if image.ContentType != "image/jpeg" {
+		t.Errorf("content type = %q, want image/jpeg without parameters", image.ContentType)
+	}
+}
+
+// A host that answers with HTML is reported as not-an-image rather than streamed to the browser,
+// so a hotlink wall cannot be stored as if it were a picture.
+func TestFetchImageRejectsNonImages(t *testing.T) {
+	withRefererHost(t, "127.0.0.1", "https://weibo.com/")
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte("<html>nope</html>"))
+	}))
+	t.Cleanup(srv.Close)
+
+	_, err := testResolver(5 * time.Second).FetchImage(context.Background(), srv.URL+"/avatar.jpg")
+	if !errors.Is(err, ErrNotImage) {
+		t.Fatalf("err = %v, want ErrNotImage", err)
+	}
+}
+
+// Only table hosts are served: the endpoint must not become a way to fetch any address through the
+// server.
+func TestFetchImageRefusesUnlistedHosts(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write([]byte("PNG"))
+	}))
+	t.Cleanup(srv.Close)
+
+	if _, err := testResolver(5 * time.Second).FetchImage(context.Background(), srv.URL+"/x.png"); err == nil {
+		t.Fatal("an unlisted host should be refused")
+	}
+}
+
+// ---------------------------------------------------------------- article source host
+
+// The host an article comes from is what makes a per-site icon possible. Aggregators wrap the real
+// address in a query parameter; the wrapper's own host is only the fallback.
+func TestSourceHost(t *testing.T) {
+	cases := map[string]string{
+		// boyouquan and blogtalk publish this shape.
+		"https://www.boyouquan.com/go?from=feed&link=https%3A%2F%2Fhux.ink%2Fposts%2Fx%2F": "hux.ink",
+		"https://www.blogtalk.org/go?from=feed&link=https%3A%2F%2Fzhyok.cn%2Farchives%2F553": "zhyok.cn",
+		// The wrapper's target carries a www, which is dropped so one site is one cache row.
+		"https://aggregator.example/go?link=https%3A%2F%2Fwww.example.com%2Fpost": "example.com",
+		// blogsclub's wrapper cannot be decoded, so the wrapper's own host is the answer.
+		"https://www.blogsclub.org/jump?id=46118": "blogsclub.org",
+		"https://blog.example.com/post/1":        "blog.example.com",
+		"":                                       "",
+		"not a url":                              "",
+	}
+	for in, want := range cases {
+		if got := SourceHost(in); got != want {
+			t.Errorf("SourceHost(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
