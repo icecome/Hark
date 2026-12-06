@@ -281,10 +281,38 @@
   --hs-list-w: 400px;
   --hs-reader-max: 680px;
   --hs-header-h: 48px;
-  --hs-rail-head-h: 52px;
+  /* 三栏列头共用一个高度。
+   *
+   * 阅读栏头要在一行里放七个 32px 控件加标题，48px 装不下；侧栏头原本 52px 是给品牌字留的。
+   * 三个头各按自己的内容定高，换来的是顶线错位——同一个窗口里三条横线差 4px，比任何一条单独
+   * 好看都更显眼。56px 是三者中最大的那个需求，统一到它，其余两条只是多一点留白。 */
+  --hs-column-head-h: 56px;
   --hs-control-h: 28px;
   --hs-control-h-sm: 28px;   /* 规范 §4.2：小控件档 */
   --hs-control-h-md: 32px;   /* 规范 §4.2：中控件档（搜索框、按钮） */
+
+  /* ---------------------------------------------------------------- grid views
+   *
+   * The grid layouts share the whole content column rather than the 300–560px list column: in a
+   * grid view the reading column is gone (the article opens inside the content column), so the
+   * tracks are sized for a window-wide surface and capped so an ultra-wide display does not stretch
+   * three cards across two metres.
+   *
+   * The social timeline is a single column capped at the reading width and takes no minimum of its
+   * own: a line of body text past about 700px is hard to track back to its start.
+   *   --hs-wall-min      220px: a square crop reads as a picture down to about 200px, and the wall
+   *                      should stay four to six across on a laptop rather than become a contact
+   *                      sheet of twenty thumbnails. The grid reads it as `min(220px, 30%)`: on a
+   *                      phone column one 379px square is not a wall, and 30% keeps three across.
+   *   --hs-video-min     280px: 16:9 at 280px is 158px tall, which holds a cover, a play disc and a
+   *                      two-line caption without crowding. Three across at 1000px, four at 1300px.
+   *   --hs-grid-max      the content width the grids stop growing at. Beyond it the extra width goes
+   *                      to the margins, which is the same rule the reading column follows.
+   */
+  --hs-wall-min: 220px;
+  --hs-video-min: 280px;
+  --hs-grid-gap: 16px;
+  --hs-grid-max: 1440px;
 
   /* ---------------------------------------------------------------- motion */
   /* Three durations, each with a job. Anything longer than 200ms on a control the pointer touches

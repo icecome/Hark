@@ -43,6 +43,7 @@ import {
   MSAdd,
   MSArrowBack,
   MSCheck,
+  MSChevronLeft,
   MSChevronRight,
   MSCircle,
   MSCircleFill,
@@ -77,14 +78,17 @@ import {
   MSOpenInBrowser,
   MSOpenInNew,
   MSPerson,
+  MSPlay,
   MSPlaylistAdd,
   MSRefresh,
   MSRss,
   MSSearch,
   MSSettings,
+  MSShare,
   MSStar,
   MSStarFill,
   MSSubject,
+  MSTitle,
   MSUnsubscribe,
   MSUpload,
   MSVideocam,
@@ -124,6 +128,7 @@ export const IconSettings = (p: IconProps) => (
   <MSSettings size={p.size ?? 16} className={p.className} outlined={p.outlined} />
 );
 export const IconChevronRight = (p: IconProps) => <MSChevronRight size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
+export const IconChevronLeft = (p: IconProps) => <MSChevronLeft size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconArrowLeft = (p: IconProps) => <MSArrowBack size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconExternal = (p: IconProps) => <MSOpenInNew size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
 export const IconOpenInBrowser = (p: IconProps) => <MSOpenInBrowser size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
@@ -173,7 +178,13 @@ export const IconLink = (p: IconProps) => <MSLink size={p.size ?? 16} className=
 export const IconPlaylistAdd = (p: IconProps) => (
   <MSPlaylistAdd size={p.size ?? 16} className={p.className} outlined={p.outlined} />
 );
+export const IconPlay = (p: IconProps) => (
+  <MSPlay size={p.size ?? 16} className={p.className} outlined={p.outlined} />
+);
 export const IconMoveFile = (p: IconProps) => (
   <MSMoveFile size={p.size ?? 16} className={p.className} outlined={p.outlined} />
 );
 export const IconMore = (p: IconProps) => <MSMore size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
+export const IconShare = (p: IconProps) => <MSShare size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
+/** 复制标题：字形本身就是「T」，比复用 content_copy 更能说明复制的是什么。 */
+export const IconTitle = (p: IconProps) => <MSTitle size={p.size ?? 16} className={p.className} outlined={p.outlined} />;

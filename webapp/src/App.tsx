@@ -46,10 +46,12 @@ import { ColumnDivider } from "./components/ColumnDivider"
 import { ContextMenu, type MenuEntry } from "./components/ContextMenu"
 import { DialogProvider, useDialog } from "./components/DialogHost"
 import { EntryList } from "./components/EntryList"
+import { Lightbox, type LightboxItem } from "./components/Lightbox"
 import { Rail } from "./components/Rail"
 import { Reader } from "./components/Reader"
 import { SettingsPage, normalizeSection } from "./components/SettingsPage"
 import { ToastProvider, useToast } from "./components/Toast"
+import { VideoPlayer } from "./components/VideoPlayer"
 import {
   IconCopy,
   IconDoneAll,
@@ -86,7 +88,7 @@ import {
   SORT_FIELDS,
   sortDirections,
 } from "./lib/sort"
-import { ALL_VIEWS, VIEWS } from "./lib/views"
+import { ALL_VIEWS, VIEWS, layoutOf } from "./lib/views"
 import { SignIn } from "./screens/SignIn"
 
 export default function App() {
@@ -219,6 +221,12 @@ function ReaderShell({
   const [railOpen, setRailOpen] = useState(false)
   const [mobileView, setMobileView] = useState<"list" | "reader">("list")
 
+  // The picture wall's full-size layer and the video player. Both are index-based over the list
+  // that is on screen, so stepping to the next one in the overlay is the same order the reader
+  // sees behind it, and closing either leaves the list exactly where it was scrolled.
+  const [pictureIndex, setPictureIndex] = useState<number | null>(null)
+  const [videoIndex, setVideoIndex] = useState<number | null>(null)
+
   // Settings is a route, not a modal: the address bar keeps the open pane, the back button closes
   // it, and a refresh lands back in the same place. The reader stays mounted underneath.
   const { route, navigate, canGoBackToReader } = useRoute()
@@ -297,6 +305,34 @@ function ReaderShell({
   // ---------------------------------------------------------------- list
 
   /**
+   * Which presentation the middle column draws.
+   *
+   * A view tab filters the aggregate timelines, so there it decides. A single subscription, a
+   * folder and a saved list each carry their own view, and reading one video feed must draw video
+   * tiles whatever the rail's tab says. Starred articles are the one aggregate that stays a list:
+   * they are collected across every view, and a grid of mixed pictures and videos says less about
+   * them than a scannable row does.
+   *
+   * Declared above the query because the request depends on it: the social timeline is the one view
+   * that draws every picture of a post, so it is the one view that asks the server for them.
+   */
+  const layout = useMemo(() => {
+    switch (selection.kind) {
+      case "all":
+      case "unread":
+        return layoutOf(activeView)
+      case "feed":
+        return layoutOf(feeds.find((feed) => feed.id === selection.feedId)?.view ?? ALL_VIEWS)
+      case "category":
+        return layoutOf(selection.view)
+      case "list":
+        return layoutOf(lists.find((list) => list.id === selection.listId)?.view ?? ALL_VIEWS)
+      case "starred":
+        return "rows"
+    }
+  }, [activeView, feeds, lists, selection])
+
+  /**
    * The query the list sends for the current selection.
    *
    * The object identity is pinned to its content rather than to `feeds`, because `feeds` changes
@@ -309,15 +345,17 @@ function ReaderShell({
     // choice, and filtering its own list by view would show an empty screen for a mismatch.
     const aggregate = selection.kind === "all" || selection.kind === "unread"
     const view = aggregate && activeView !== ALL_VIEWS ? { view: activeView } : {}
+    const images = layout === "social" ? { withImages: true } : {}
 
     switch (selection.kind) {
       case "feed":
-        return { feedId: selection.feedId }
+        return { feedId: selection.feedId, ...images }
       case "category":
         // A folder is identified by name and view together: the same label can exist under two
         // view tabs, and matching on the name alone pulls both folders' feeds into one list.
         return {
           ...view,
+          ...images,
           feedIds: feeds
             .filter((feed) => feed.category === selection.name && feed.view === selection.view)
             .map((feed) => feed.id)
@@ -325,16 +363,16 @@ function ReaderShell({
         }
       case "list": {
         const list = lists.find((item) => item.id === selection.listId)
-        return { ...view, feedIds: [...(list?.feedIds ?? [])].sort() }
+        return { ...view, ...images, feedIds: [...(list?.feedIds ?? [])].sort() }
       }
       case "unread":
-        return { ...view, unread: true, excludePrivate: preferences.hidePrivate }
+        return { ...view, ...images, unread: true, excludePrivate: preferences.hidePrivate }
       case "starred":
         return { starred: true }
       case "all":
-        return { ...view, excludePrivate: preferences.hidePrivate }
+        return { ...view, ...images, excludePrivate: preferences.hidePrivate }
     }
-  }, [selection, feeds, lists, preferences.hidePrivate, activeView])
+  }, [selection, feeds, lists, preferences.hidePrivate, activeView, layout])
 
   const scopeKey = JSON.stringify(scope)
   // Identity follows content: two renders with the same scope must not restart the list effect.
@@ -426,6 +464,10 @@ function ReaderShell({
     setExtractError("")
     setQuery("")
     setSearchResults(null)
+    // The overlays are indexed into the list that was on screen. Keeping an index across a
+    // selection change would open whatever article happens to occupy that slot in the new list.
+    setPictureIndex(null)
+    setVideoIndex(null)
   }, [key])
 
   // loadPage changes identity when the selection or the unread filter changes, which is exactly
@@ -555,13 +597,15 @@ function ReaderShell({
     try {
       const content = await fetchFullText(detail.entry.id)
       setDetail((current) => (current ? { ...current, fullText: content } : current))
-      toast.notify("已提取全文")
+      // No toast: the body is replaced in front of the reader and the button itself disappears
+      // once `fullText` is set. A confirmation would repeat what the screen already said, which is
+      // the same reason the accent picker stays silent when a preset is chosen.
     } catch (err) {
       setExtractError(friendlyError(err))
     } finally {
       setExtracting(false)
     }
-  }, [detail, toast])
+  }, [detail])
 
   // ---------------------------------------------------------------- bulk read
 
@@ -1183,6 +1227,20 @@ function ReaderShell({
 
   // ---------------------------------------------------------------- derived
 
+  /**
+   * A grid view is a two-column window: the rail and one wide content column.
+   *
+   * The reading column is a property of the list view, not of the window. In a grid the content
+   * column is already the widest thing on screen — a timeline of posts, a wall of crops, a
+   * grid of 16:9 covers — and giving 380px of it back to an empty reading column is what made the
+   * three views look like the article list with different thumbnails. So in a grid the article
+   * opens *inside* the content column, over the grid, with its own back button; the rail stays,
+   * because switching subscriptions is still navigation.
+   */
+  const gridLayout = layout !== "rows"
+  /** A grid view with one article open over it. */
+  const detailInPane = gridLayout && Boolean(openId)
+
   const title = useMemo(() => {
     if (searchResults) return "搜索结果"
     switch (selection.kind) {
@@ -1283,6 +1341,86 @@ function ReaderShell({
   const openRow = useCallback((entry: Entry) => void openEntry(entry), [openEntry])
   const markAll = useCallback(() => void markAllRead(), [markAllRead])
   const loadMore = useCallback(() => void loadPage(cursor), [cursor, loadPage])
+
+  /**
+   * The pictures the full-size layer steps through: every picture of every visible article, in the
+   * order they appear.
+   *
+   * Flattened rather than scoped to one post, because the arrow keys should cross the whole
+   * timeline the reader is looking at — a post's nine pictures, then the next post's — which is
+   * what a picture layer is for. The social view is the only one that asks for more than one
+   * picture per article, so elsewhere this is one item per entry.
+   */
+  const pictureItems = useMemo(() => {
+    const items: LightboxItem[] = []
+    for (const entry of shown) {
+      const full = entry.imagesFull?.length ? entry.imagesFull : [entry.imageFull || entry.image]
+      for (const src of full) {
+        if (src) items.push({ src, entry })
+      }
+    }
+    return items
+  }, [shown])
+
+  /**
+   * The picture a click opens: the full-size layer, not the reader.
+   *
+   * A picture view exists to look at pictures; opening the reading column there would show a
+   * headline and a body under a picture the reader just saw at 120px. The article is still one
+   * click away, from the layer's own toolbar and from the row menu.
+   */
+  const openPicture = useCallback(
+    (entry: Entry, picture = 0) => {
+      // The flat index is every picture of the articles before this one, plus which was clicked.
+      let index = picture
+      for (const item of shown) {
+        if (item.id === entry.id) break
+        index += item.imagesFull?.length || (item.imageFull || item.image ? 1 : 0)
+      }
+      if (!pictureItems[index]) return
+      setVideoIndex(null)
+      setPictureIndex(index)
+      // Same read rule as the reader: looking at an entry counts as reading it. Fire and forget —
+      // the grid should not wait on a write, and a failure is repaired by the next load.
+      if (!entry.read && preferences.markReadOnOpen) {
+        void setRead(entry.id, true)
+          .then(() => {
+            const patch = (list: Entry[]) =>
+              list.map((item) => (item.id === entry.id ? { ...item, read: true } : item))
+            setEntries(patch)
+            setSearchResults((current) => (current ? patch(current) : null))
+            void refreshSidebar()
+          })
+          .catch(() => undefined)
+      }
+    },
+    [pictureItems, preferences.markReadOnOpen, refreshSidebar, shown],
+  )
+
+  /** The video view's click target: the player layer. */
+  const playVideo = useCallback(
+    (entry: Entry) => {
+      const index = shown.findIndex((item) => item.id === entry.id)
+      if (index < 0) return
+      setPictureIndex(null)
+      setVideoIndex(index)
+      if (!entry.read && preferences.markReadOnOpen) {
+        void setRead(entry.id, true)
+          .then(() => {
+            const patch = (list: Entry[]) =>
+              list.map((item) => (item.id === entry.id ? { ...item, read: true } : item))
+            setEntries(patch)
+            setSearchResults((current) => (current ? patch(current) : null))
+            void refreshSidebar()
+          })
+          .catch(() => undefined)
+      }
+    },
+    [preferences.markReadOnOpen, refreshSidebar, shown],
+  )
+
+  const closePicture = useCallback(() => setPictureIndex(null), [])
+  const closeVideo = useCallback(() => setVideoIndex(null), [])
   /**
    * The list header's refresh button.
    *
@@ -1311,8 +1449,55 @@ function ReaderShell({
   const starOpen = useCallback(() => {
     if (openEntryItem) void toggleStar(openEntryItem)
   }, [openEntryItem, toggleStar])
+  const copyOpenLink = useCallback(() => {
+    if (openEntryItem) void copyToClipboard(openEntryItem.url, "文章链接")
+  }, [copyToClipboard, openEntryItem])
+  const copyOpenTitle = useCallback(() => {
+    if (openEntryItem) void copyToClipboard(openEntryItem.title, "文章标题")
+  }, [copyToClipboard, openEntryItem])
+  const toggleReadOpen = useCallback(() => {
+    if (openEntryItem) void toggleRead(openEntryItem)
+  }, [openEntryItem, toggleRead])
+
+  /**
+   * Shares the open article.
+   *
+   * `navigator.share` is the only path that reaches the system sheet, and it needs a user gesture
+   * plus a secure context, so it is tested rather than assumed; every other case copies the link,
+   * which is what "share" means in a desktop browser without one.
+   */
+  const shareOpen = useCallback(async () => {
+    if (!openEntryItem) return
+    const { url, title } = openEntryItem
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title, url })
+        return
+      } catch (err) {
+        // A cancelled sheet rejects with AbortError; anything else falls back to the clipboard.
+        if (err instanceof DOMException && err.name === "AbortError") return
+      }
+    }
+    await copyToClipboard(url, "文章链接")
+  }, [copyToClipboard, openEntryItem])
+
   const extractFullText = useCallback(() => void extract(), [extract])
-  const backToList = useCallback(() => setMobileView("list"), [])
+  /**
+   * Closing the article.
+   *
+   * Two shells, one action. Below 768px the list and the reader take turns, so the button only
+   * flips back to the list. In a grid view there is no separate reading column: the article is
+   * open *over* the grid, so closing it means dropping both the selection and the loaded body —
+   * otherwise switching back to the list view would show an article whose row is no longer
+   * selected.
+   */
+  const backToList = useCallback(() => {
+    setMobileView("list")
+    if (gridLayout) {
+      setOpenId(null)
+      setDetail(null)
+    }
+  }, [gridLayout])
   const changeSection = useCallback(
     (next: string) => navigate(`/settings/${next}`, { replace: true }),
     [navigate],
@@ -1351,6 +1536,7 @@ function ReaderShell({
       className="app"
       data-view={mobileView}
       data-rail={railOpen ? "open" : "closed"}
+      data-shell={gridLayout ? "two" : "three"}
       ref={columns.containerRef}
     >
       {railOpen && <div className="rail-scrim" onClick={() => setRailOpen(false)} />}
@@ -1397,48 +1583,88 @@ function ReaderShell({
           </p>
         )}
 
-        <EntryList
-          title={title}
-          subtitle={searching ? "搜索中…" : subtitle}
-          entries={shown}
-          loading={loadingEntries || searching}
-          error={listError}
-          hasMore={!searchResults && Boolean(cursor)}
-          unreadOnly={unreadOnly}
-          openId={openId}
-          onToggleUnreadOnly={toggleUnreadOnly}
-          onRefresh={refreshList}
-          onRetry={() => void loadPage()}
-          onOpen={openRow}
-          onMarkAllRead={markAll}
-          onLoadMore={loadMore}
-          onOpenRail={openRail}
-          onEntryMenu={(event, entry) => contextMenu.open(event, entryMenu(entry))}
-          onAreaMenu={(event) => contextMenu.open(event, areaMenu())}
-        />
+        {/* A grid view opens the article in place rather than in a third column, so the two are
+          * alternatives inside one column. The grid stays mounted underneath (hidden) so its
+          * scroll position and measured card spans survive closing the article — remounting it
+          * would re-measure every card and jump the column back to the top. */}
+        {detailInPane && (
+          <Reader
+            detail={detail}
+            loading={detailLoading}
+            font={appearance.font}
+            size={appearance.size}
+            extracting={extracting}
+            extractError={extractError}
+            loadError={detailError}
+            onStar={starOpen}
+            onExtract={extractFullText}
+            onToggleRead={toggleReadOpen}
+            onCopyLink={copyOpenLink}
+            onCopyTitle={copyOpenTitle}
+            onShare={shareOpen}
+            onBack={backToList}
+            onRetry={retryOpenEntry}
+            inPane
+          />
+        )}
+
+        <div className="pane-grid" hidden={detailInPane}>
+          <EntryList
+            title={title}
+            subtitle={searching ? "搜索中…" : subtitle}
+            entries={shown}
+            loading={loadingEntries || searching}
+            error={listError}
+            hasMore={!searchResults && Boolean(cursor)}
+            unreadOnly={unreadOnly}
+            openId={openId}
+            layout={layout}
+            onToggleUnreadOnly={toggleUnreadOnly}
+            onRefresh={refreshList}
+            onRetry={() => void loadPage()}
+            onOpen={openRow}
+            onOpenPicture={openPicture}
+            onPlayVideo={playVideo}
+            onMarkAllRead={markAll}
+            onLoadMore={loadMore}
+            onOpenRail={openRail}
+            onEntryMenu={(event, entry) => contextMenu.open(event, entryMenu(entry))}
+            onAreaMenu={(event) => contextMenu.open(event, areaMenu())}
+          />
+        </div>
       </section>
 
-      <ColumnDivider
-        label="调整列表宽度"
-        column="list"
-        onDrag={columns.startDrag}
-        onNudge={columns.nudge}
-        onReset={columns.reset}
-      />
+      {/* The list divider and the reading column exist only in the list view. In a grid the
+        * content column is the whole of the remaining width, and the article is inside it. */}
+      {!gridLayout && (
+        <ColumnDivider
+          label="调整列表宽度"
+          column="list"
+          onDrag={columns.startDrag}
+          onNudge={columns.nudge}
+          onReset={columns.reset}
+        />
+      )}
 
-      <Reader
-        detail={detail}
-        loading={detailLoading}
-        font={appearance.font}
-        size={appearance.size}
-        extracting={extracting}
-        extractError={extractError}
-        loadError={detailError}
-        onStar={starOpen}
-        onExtract={extractFullText}
-        onBack={backToList}
-        onRetry={retryOpenEntry}
-      />
+      {!gridLayout && (
+        <Reader
+          detail={detail}
+          loading={detailLoading}
+          font={appearance.font}
+          size={appearance.size}
+          extracting={extracting}
+          extractError={extractError}
+          loadError={detailError}
+          onStar={starOpen}
+          onExtract={extractFullText}
+          onToggleRead={toggleReadOpen}
+          onCopyLink={copyOpenLink}
+          onCopyTitle={copyOpenTitle}
+          onShare={shareOpen}
+          onBack={backToList}
+          onRetry={retryOpenEntry}
+        />
+      )}
 
       {settingsSection && (
         <SettingsPage
@@ -1490,14 +1716,40 @@ function ReaderShell({
         />
       )}
 
-      {/* Keyboard shortcuts a reader expects: j/k move, s stars, r toggles read. */}
+      {pictureIndex !== null && pictureItems[pictureIndex] && (
+        <Lightbox
+          state={{ items: pictureItems, index: pictureIndex }}
+          onIndex={setPictureIndex}
+          onClose={closePicture}
+        />
+      )}
+
+      {videoIndex !== null && shown[videoIndex] && (
+        <VideoPlayer
+          entries={shown}
+          index={videoIndex}
+          onIndex={setVideoIndex}
+          onClose={closeVideo}
+        />
+      )}
+
+      {/* Keyboard shortcuts a reader expects: j/k move, s stars, r toggles read. Disabled while an
+        * overlay owns the keyboard: j and k would otherwise walk the list behind a full-size
+        * picture, and Escape there belongs to the layer. */}
       <Shortcuts
         entries={shown}
         openId={openId}
         onOpen={(entry) => void openEntry(entry)}
         onStar={(entry) => void toggleStar(entry)}
         onRead={(entry) => void toggleRead(entry)}
-        enabled={!settingsSection && !showAddFeed && !editingFeed && !query}
+        enabled={
+          !settingsSection &&
+          !showAddFeed &&
+          !editingFeed &&
+          !query &&
+          pictureIndex === null &&
+          videoIndex === null
+        }
       />
     </div>
   )

@@ -87,8 +87,30 @@ export interface Entry {
   publishedAt: string
   read: boolean
   starred: boolean
-  /** A lead picture for the row, empty when the article has none. */
+  /**
+   * The lead picture at the size a grid tile needs, empty when the article has none.
+   *
+   * This is the CDN's smaller copy, not the original: a masonry card is 260–320px wide and the
+   * publisher serves 2000px, so the grid would otherwise download fifty times what it draws.
+   */
   image: string
+  /**
+   * The same picture at the publisher's size, for the full-size view.
+   *
+   * Identical to `image` when no smaller copy exists, and empty whenever `image` is. The lightbox
+   * and the player's poster frame read this one; nothing in the list does.
+   */
+  imageFull: string
+  /**
+   * Every picture of the article at tile size, in document order.
+   *
+   * Only the social timeline asks for these (`withImages`): a Weibo post is up to nine pictures and
+   * a card that shows only the first throws the rest away. Absent on every other list, where one
+   * picture per article is all that is drawn.
+   */
+  images?: string[]
+  /** The same list at the publisher's size, index for index. Absent whenever `images` is. */
+  imagesFull?: string[]
   content?: string
 }
 
@@ -627,6 +649,13 @@ export interface EntryQuery {
   starred?: boolean
   /** Excludes subscriptions the reader marked private from an aggregate timeline. */
   excludePrivate?: boolean
+  /**
+   * Asks for every picture of an article, not just the first.
+   *
+   * The social timeline is the only view that draws more than one, and the array is up to nine
+   * URLs per article — asking for it everywhere would put that in every list payload.
+   */
+  withImages?: boolean
   limit?: number
   before?: string
 }
@@ -634,6 +663,7 @@ export interface EntryQuery {
 /** One page of articles. */
 export async function listEntries(query: EntryQuery = {}): Promise<Page> {
   const params = scopeParams(query)
+  if (query.withImages) params.set("withImages", "true")
   if (query.limit) params.set("limit", String(query.limit))
   if (query.before) params.set("before", query.before)
 

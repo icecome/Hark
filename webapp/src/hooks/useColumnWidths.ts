@@ -41,6 +41,14 @@ function paint(container: HTMLElement | null, next: ColumnWidths): void {
   if (!container) return
   container.style.setProperty("--hs-sidebar-w", `${next.sidebar}px`)
   container.style.setProperty("--hs-list-w", `${next.list}px`)
+
+  // The toast stack is a sibling of the shell, not a descendant, so it cannot inherit the two
+  // values written above. Mirroring them on the root is what lets the stack sit on the article
+  // column's axis: without it the stack keeps reading the defaults from tokens.css and drifts
+  // out of alignment the moment a divider is dragged.
+  const root = document.documentElement
+  root.style.setProperty("--hs-sidebar-w", `${next.sidebar}px`)
+  root.style.setProperty("--hs-list-w", `${next.list}px`)
 }
 
 function load(): ColumnWidths {

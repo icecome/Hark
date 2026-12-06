@@ -1,10 +1,24 @@
-import { memo } from "react"
+import { memo, useRef } from "react"
 
 import type { Entry } from "../api"
-import { plainText, relativeTime } from "../lib/format"
+import { plainText, relativeTime, stripSourceMarks } from "../lib/format"
+import type { EntryLayout } from "../lib/views"
+import { useLoadMoreOnReach } from "../hooks/useLoadMoreOnReach"
 import { FeedAvatar } from "./FeedAvatar"
+import { EntryImage } from "./EntryImage"
 import { ScrollArea } from "./ScrollArea"
-import { IconCheck, IconCircle, IconDot, IconMenu, IconMore, IconRefresh, IconRss } from "./icons"
+import {
+  IconCheck,
+  IconCircle,
+  IconDot,
+  IconImage,
+  IconMenu,
+  IconMore,
+  IconPlay,
+  IconRefresh,
+  IconRss,
+  IconVideo,
+} from "./icons"
 
 interface EntryListProps {
   title: string
@@ -15,11 +29,17 @@ interface EntryListProps {
   hasMore: boolean
   unreadOnly: boolean
   openId: string | null
+  /** How this view draws the articles. */
+  layout: EntryLayout
   onToggleUnreadOnly: () => void
   onRefresh: () => void
   /** Reloads the current page after a failure. Same work as onRefresh, different affordance. */
   onRetry: () => void
   onOpen: (entry: Entry) => void
+  /** Opens the full-size view at one entry; `picture` picks which of its pictures. */
+  onOpenPicture: (entry: Entry, picture: number) => void
+  /** Opens the video player at one entry. */
+  onPlayVideo: (entry: Entry) => void
   onMarkAllRead: () => void
   onLoadMore: () => void
   /** Opens the sidebar drawer. Only reachable below the two-column breakpoint. */
@@ -36,6 +56,10 @@ interface EntryListProps {
  * The header carries three actions and no segmented control. The unread filter is the first of
  * them, drawn as a filled dot when only unread is showing and a hollow ring when everything is:
  * a two-state icon says the same thing as a two-button control without spending a row on it.
+ *
+ * The body is chosen by `layout`. Four views, one data flow: the header, the four states (error,
+ * skeleton, empty, loading more) and the pagination are shared, so switching views cannot change
+ * what "refresh" or "mark all read" means. Only the shape of one article changes.
  */
 export const EntryList = memo(function EntryList({
   title,
@@ -46,16 +70,23 @@ export const EntryList = memo(function EntryList({
   hasMore,
   unreadOnly,
   openId,
+  layout,
   onToggleUnreadOnly,
   onRefresh,
   onRetry,
   onOpen,
+  onOpenPicture,
+  onPlayVideo,
   onMarkAllRead,
   onLoadMore,
   onOpenRail,
   onEntryMenu,
   onAreaMenu,
 }: EntryListProps) {
+  // The scroll box, handed to the pagination sentinel as its observer root. A viewport-rooted
+  // observer would fire for a sentinel that is merely inside the window.
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+
   return (
     <>
       <div className="pane-head">
@@ -100,7 +131,7 @@ export const EntryList = memo(function EntryList({
         </div>
       </div>
 
-      <ScrollArea className="entry-list" onContextMenu={onAreaMenu}>
+      <ScrollArea className={`entry-list layout-${layout}`} viewRef={scrollRef} onContextMenu={onAreaMenu}>
         {error && (
           <div className="center-state" style={{ height: "auto", paddingTop: 48 }} role="alert">
             <span className="state-title">列表加载失败</span>
@@ -111,42 +142,430 @@ export const EntryList = memo(function EntryList({
           </div>
         )}
 
-        {loading && entries.length === 0 && <ListSkeleton />}
+        {loading && entries.length === 0 && <ListSkeleton layout={layout} />}
 
         {!loading && !error && entries.length === 0 && (
           <div className="center-state" style={{ height: "auto", paddingTop: 64 }}>
             <span className="state-mark">
-              <IconRss size={20} />
+              {layout === "wall" ? (
+                <IconImage size={20} />
+              ) : layout === "video" ? (
+                <IconVideo size={20} />
+              ) : (
+                <IconRss size={20} />
+              )}
             </span>
-            <span className="state-title">暂无文章</span>
+            <span className="state-title">{emptyTitle(layout)}</span>
             <span className="state-body">
-              {unreadOnly ? "当前筛选条件下没有未读文章。" : "添加订阅源后，其文章会显示在这里。"}
+              {unreadOnly ? "当前筛选条件下没有未读文章。" : emptyBody(layout)}
             </span>
           </div>
         )}
 
-        {entries.map((entry) => (
-          <EntryRow
-            key={entry.id}
-            entry={entry}
-            active={entry.id === openId}
-            onOpen={onOpen}
-            onContextMenu={onEntryMenu}
-            onMore={onEntryMenu}
-          />
-        ))}
-
-        {hasMore && (
-          <div style={{ display: "flex", justifyContent: "center", padding: "12px 0 4px" }}>
-            <button className="btn btn-sm" onClick={onLoadMore} disabled={loading}>
-              {loading ? "加载中…" : "加载更多"}
-            </button>
-          </div>
-        )}
+        <ListBody
+          layout={layout}
+          entries={entries}
+          openId={openId}
+          hasMore={hasMore}
+          loading={loading}
+          scrollRoot={scrollRef}
+          onOpen={onOpen}
+          onOpenPicture={onOpenPicture}
+          onPlayVideo={onPlayVideo}
+          onLoadMore={onLoadMore}
+          onEntryMenu={onEntryMenu}
+        />
       </ScrollArea>
     </>
   )
 })
+
+function emptyTitle(layout: EntryLayout): string {
+  if (layout === "wall") return "暂无图片"
+  if (layout === "video") return "暂无视频"
+  if (layout === "social") return "暂无动态"
+  return "暂无文章"
+}
+
+function emptyBody(layout: EntryLayout): string {
+  if (layout === "wall") return "这个视图里的订阅源还没有带图片的文章。"
+  if (layout === "video") return "这个视图里的订阅源还没有视频文章。"
+  if (layout === "social") return "这个视图里的订阅源还没有动态。"
+  return "添加订阅源后，其文章会显示在这里。"
+}
+
+/** The four bodies, and the shared pagination tail. */
+function ListBody({
+  layout,
+  entries,
+  openId,
+  hasMore,
+  loading,
+  scrollRoot,
+  onOpen,
+  onOpenPicture,
+  onPlayVideo,
+  onLoadMore,
+  onEntryMenu,
+}: {
+  layout: EntryLayout
+  entries: Entry[]
+  openId: string | null
+  hasMore: boolean
+  loading: boolean
+  scrollRoot: React.RefObject<HTMLDivElement | null>
+  onOpen: (entry: Entry) => void
+  /** Opens the full-size view at one entry; `picture` picks which of its pictures. */
+  onOpenPicture: (entry: Entry, picture: number) => void
+  onPlayVideo: (entry: Entry) => void
+  onLoadMore: () => void
+  onEntryMenu: (event: React.MouseEvent, entry: Entry) => void
+}) {
+  if (layout === "social") {
+    return (
+      <SocialBody {...{ entries, openId, hasMore, loading, scrollRoot, onOpen, onOpenPicture, onLoadMore, onEntryMenu }} />
+    )
+  }
+  if (layout === "wall") {
+    return (
+      <WallBody
+        {...{
+          entries,
+          openId,
+          hasMore,
+          loading,
+          scrollRoot,
+          // A wall tile is one picture, so the index the wall would pass is always its own.
+          onOpenPicture: (entry: Entry) => onOpenPicture(entry, 0),
+          onLoadMore,
+          onEntryMenu,
+        }}
+      />
+    )
+  }
+  if (layout === "video") {
+    return (
+      <VideoBody {...{ entries, openId, hasMore, loading, scrollRoot, onPlayVideo, onLoadMore, onEntryMenu }} />
+    )
+  }
+
+  return (
+    <>
+      {entries.map((entry) => (
+        <EntryRow
+          key={entry.id}
+          entry={entry}
+          active={entry.id === openId}
+          onOpen={onOpen}
+          onContextMenu={onEntryMenu}
+          onMore={onEntryMenu}
+        />
+      ))}
+      <ListTail hasMore={hasMore} loading={loading} scrollRoot={scrollRoot} onLoadMore={onLoadMore} />
+    </>
+  )
+}
+
+/**
+ * The end of every body.
+ *
+ * Two affordances for one action: the sentinel loads the next page when the reader scrolls near the
+ * end, and the button stays for keyboards, for readers who turned on reduced motion, and as the
+ * visible statement that there is more. A list that only auto-loads has no way to say "this is not
+ * the end" other than by scrolling.
+ */
+function ListTail({
+  hasMore,
+  loading,
+  scrollRoot,
+  onLoadMore,
+}: {
+  hasMore: boolean
+  loading: boolean
+  scrollRoot: React.RefObject<HTMLDivElement | null>
+  onLoadMore: () => void
+}) {
+  const sentinel = useLoadMoreOnReach(scrollRoot, onLoadMore, hasMore && !loading)
+
+  if (!hasMore) return null
+
+  return (
+    <div className="list-tail">
+      <div ref={sentinel} className="list-sentinel" aria-hidden />
+      <button className="btn btn-sm" onClick={onLoadMore} disabled={loading}>
+        {loading ? "加载中…" : "加载更多"}
+      </button>
+    </div>
+  )
+}
+
+/**
+ * The social timeline: one post per row, in a single reading-width column.
+ *
+ * The shape is the one every social client converged on, and it is a column rather than a grid for
+ * a reason: a post is text with pictures in it, not a picture with a caption. Packing posts into
+ * masonry columns makes the reader compare card heights instead of reading the posts, and a Weibo
+ * post is up to nine pictures that only make sense together.
+ *
+ * A row is the post: author line, body text, then the pictures as one block — one picture at its
+ * own ratio, two or four in a 2-up, everything else 3-up. Clicking a picture opens it at full size;
+ * clicking the text opens the article.
+ *
+ * The rows carry no card: a hairline under each one separates them, which is what makes thirty
+ * posts read as one thing to scroll rather than thirty objects to compare.
+ */
+function SocialBody({
+  entries,
+  openId,
+  hasMore,
+  loading,
+  scrollRoot,
+  onOpen,
+  onOpenPicture,
+  onLoadMore,
+  onEntryMenu,
+}: {
+  entries: Entry[]
+  openId: string | null
+  hasMore: boolean
+  loading: boolean
+  scrollRoot: React.RefObject<HTMLDivElement | null>
+  onOpen: (entry: Entry) => void
+  onOpenPicture: (entry: Entry, picture: number) => void
+  onLoadMore: () => void
+  onEntryMenu: (event: React.MouseEvent, entry: Entry) => void
+}) {
+  return (
+    <>
+      <div className="social">
+        {entries.map((entry) => (
+          <SocialPost
+            key={entry.id}
+            entry={entry}
+            active={entry.id === openId}
+            onOpen={onOpen}
+            onOpenPicture={onOpenPicture}
+            onEntryMenu={onEntryMenu}
+          />
+        ))}
+      </div>
+      <ListTail hasMore={hasMore} loading={loading} scrollRoot={scrollRoot} onLoadMore={onLoadMore} />
+    </>
+  )
+}
+
+/** The most pictures one post shows. Weibo allows nine, and a tenth is a picture nobody sees. */
+const SOCIAL_MAX_PICTURES = 9
+
+function SocialPost({
+  entry,
+  active,
+  onOpen,
+  onOpenPicture,
+  onEntryMenu,
+}: {
+  entry: Entry
+  active: boolean
+  onOpen: (entry: Entry) => void
+  onOpenPicture: (entry: Entry, picture: number) => void
+  onEntryMenu: (event: React.MouseEvent, entry: Entry) => void
+}) {
+  // The summary is the post's own text with the markup stripped. The title is the same text plus
+  // the source's own markers — one "[图片]" per attached picture, and a note about its web player
+  // on every video post — so the summary is the one to read and the marks are dropped from both.
+  const text = stripSourceMarks(plainText(entry.summary) || plainText(entry.title) || entry.title)
+  const pictures = (entry.images ?? []).slice(0, SOCIAL_MAX_PICTURES)
+  const mark = entry.sourceImage || entry.feedImage
+  const markTitle = entry.sourceImage ? entry.sourceHost : entry.feedTitle
+
+  return (
+    <article
+      className="social-post"
+      data-read={entry.read ? "true" : "false"}
+      data-active={active ? "true" : "false"}
+      onContextMenu={(event) => onEntryMenu(event, entry)}
+    >
+      <div className="social-head">
+        <FeedAvatar
+          src={mark}
+          title={markTitle}
+          className="social-avatar"
+          textClassName="social-avatar-text"
+        />
+        <span className="social-author">{entry.author || entry.feedTitle}</span>
+        {!entry.read && <span className="social-dot" aria-hidden />}
+        <span className="social-time">{relativeTime(entry.publishedAt)}</span>
+        <button
+          className="social-more"
+          aria-label={`${entry.title} 的更多操作`}
+          onClick={(event) => onEntryMenu(event, entry)}
+        >
+          <IconMore size={15} />
+        </button>
+      </div>
+
+      {/* The text is the click target for the article, not the whole card: the pictures below are
+        * buttons of their own, and a card-sized button would swallow them. */}
+      {text && (
+        <button className="social-text" onClick={() => onOpen(entry)} aria-current={active ? "true" : undefined}>
+          {text}
+        </button>
+      )}
+
+      {pictures.length > 0 && (
+        <div className="social-media" data-count={pictures.length}>
+          {pictures.map((src, index) => (
+            <button
+              key={src}
+              className="social-shot"
+              onClick={() => onOpenPicture(entry, index)}
+              aria-label={`查看大图：${entry.title}`}
+            >
+              <EntryImage src={src} className="social-shot-image" fallback={<span className="social-shot-empty" />} />
+            </button>
+          ))}
+        </div>
+      )}
+    </article>
+  )
+}
+
+/**
+ * The picture view: a wall of square crops.
+ *
+ * Nothing but the picture inside the tile. A caption under every crop is what turns a picture wall
+ * into a contact sheet, and the reader who wants the words can hover, focus, or open the picture.
+ *
+ * An entry with no picture is left out rather than given a lettered plate: on a wall, a plate with
+ * one character in it is not a placeholder for a picture, it is a hole the eye lands on first. The
+ * view is a way to look at the pictures the reader has, so an entry that has none has nothing to
+ * show here.
+ */
+function WallBody({
+  entries,
+  openId,
+  hasMore,
+  loading,
+  scrollRoot,
+  onOpenPicture,
+  onLoadMore,
+  onEntryMenu,
+}: {
+  entries: Entry[]
+  openId: string | null
+  hasMore: boolean
+  loading: boolean
+  scrollRoot: React.RefObject<HTMLDivElement | null>
+  onOpenPicture: (entry: Entry) => void
+  onLoadMore: () => void
+  onEntryMenu: (event: React.MouseEvent, entry: Entry) => void
+}) {
+  const pictures = entries.filter((entry) => entry.image)
+  return (
+    <>
+      <div className="wall">
+        {pictures.map((entry) => (
+          <div
+            key={entry.id}
+            className="wall-cell"
+            data-read={entry.read ? "true" : "false"}
+            data-active={entry.id === openId ? "true" : "false"}
+            onContextMenu={(event) => onEntryMenu(event, entry)}
+          >
+            <button
+              className="wall-tile"
+              onClick={() => onOpenPicture(entry)}
+              title={entry.title}
+              aria-label={`查看大图：${entry.title}`}
+            >
+              <EntryImage src={entry.image} className="wall-image" fallback={<span className="wall-noimage" />} />
+              {!entry.read && <span className="wall-dot" aria-hidden />}
+              <span className="wall-caption">
+                <span className="wall-caption-title">{entry.title}</span>
+                <span className="wall-caption-meta">{relativeTime(entry.publishedAt)}</span>
+              </span>
+            </button>
+          </div>
+        ))}
+      </div>
+      <ListTail hasMore={hasMore} loading={loading} scrollRoot={scrollRoot} onLoadMore={onLoadMore} />
+    </>
+  )
+}
+
+/**
+ * The video view: 16:9 covers with a play affordance.
+ *
+ * The tile is a cover, not a player. Starting a video inside a scrolling grid means the reader
+ * scrolls past a playing video, loses it, and has to find it again; the layer keeps one video and
+ * its controls in one place, and stepping between them is one arrow key.
+ */
+function VideoBody({
+  entries,
+  openId,
+  hasMore,
+  loading,
+  scrollRoot,
+  onPlayVideo,
+  onLoadMore,
+  onEntryMenu,
+}: {
+  entries: Entry[]
+  openId: string | null
+  hasMore: boolean
+  loading: boolean
+  scrollRoot: React.RefObject<HTMLDivElement | null>
+  onPlayVideo: (entry: Entry) => void
+  onLoadMore: () => void
+  onEntryMenu: (event: React.MouseEvent, entry: Entry) => void
+}) {
+  return (
+    <>
+      <div className="video-grid">
+        {entries.map((entry) => (
+          <div
+            key={entry.id}
+            className="video-cell"
+            data-read={entry.read ? "true" : "false"}
+            data-active={entry.id === openId ? "true" : "false"}
+            onContextMenu={(event) => onEntryMenu(event, entry)}
+          >
+            <button
+              className="video-tile"
+              onClick={() => onPlayVideo(entry)}
+              aria-label={`播放：${entry.title}`}
+            >
+              <span className="video-cover">
+                <EntryImage
+                  src={entry.image}
+                  className="video-cover-image"
+                  fallback={
+                    <span className="video-cover-empty" aria-hidden>
+                      <IconVideo size={24} />
+                    </span>
+                  }
+                />
+                <span className="video-play" aria-hidden>
+                  <IconPlay size={20} />
+                </span>
+              </span>
+              <span className="video-caption">
+                <span className="video-title">{entry.title}</span>
+                <span className="video-meta">
+                  {!entry.read && <span className="video-dot" aria-hidden />}
+                  <span className="video-feed">{entry.feedTitle}</span>
+                  <span className="entry-sep">·</span>
+                  <span>{relativeTime(entry.publishedAt)}</span>
+                </span>
+              </span>
+            </button>
+          </div>
+        ))}
+      </div>
+      <ListTail hasMore={hasMore} loading={loading} scrollRoot={scrollRoot} onLoadMore={onLoadMore} />
+    </>
+  )
+}
 
 /**
  * One row.
@@ -221,11 +640,9 @@ const EntryRow = memo(function EntryRow({
         </span>
 
         {/* Only articles that actually carry a picture get the box; an empty slot would read as a
-         * broken image on every text-only row. The referrer policy matches the reader's: a CDN that
-         * refuses a request with no Referer would blank every thumbnail too. */}
-        {entry.image && (
-          <img className="entry-thumb" src={entry.image} alt="" loading="lazy" referrerPolicy="origin" />
-        )}
+         * broken image on every text-only row. `EntryImage` handles the host that refuses the
+         * request, which would otherwise be the same broken box. */}
+        {entry.image && <EntryImage src={entry.image} className="entry-thumb" fallback={null} />}
       </button>
       {onMore && (
         <button className="row-more" aria-label={`${entry.title} 的更多操作`} onClick={(event) => onMore(event, entry)}>
@@ -237,7 +654,7 @@ const EntryRow = memo(function EntryRow({
 })
 
 /**
- * Placeholder rows while the first page loads.
+ * Placeholder tiles while the first page loads.
  *
  * The shape is the real row's, not an approximation: the same `--hs-row-h` minimum, the same three
  * grid tracks (dot, mark, text) and the same 16px/auto/fill band rhythm inside the text column. The
@@ -246,7 +663,57 @@ const EntryRow = memo(function EntryRow({
  *
  * The bands carry the real text's line-heights so the shimmer sits where the glyphs will.
  */
-function ListSkeleton() {
+function ListSkeleton({ layout }: { layout: EntryLayout }) {
+  if (layout === "social") {
+    // Three posts, each the shape a real one has: an author line, two lines of text, and a picture
+    // block whose height depends on how many pictures the post will turn out to have. The middle
+    // one gets a single wide picture and the others a 3-up, so the placeholder shows the rhythm
+    // rather than three identical cards.
+    return (
+      <div className="social skeleton-social" aria-hidden>
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="social-post">
+            <div className="social-head">
+              <span className="skeleton skeleton-mark" />
+              <span className="skeleton" style={{ width: 84, height: 11 }} />
+            </div>
+            <div className="skeleton" style={{ width: "88%", height: 13, marginBottom: 6 }} />
+            <div className="skeleton" style={{ width: "62%", height: 13, marginBottom: 10 }} />
+            {index === 1 ? (
+              <div className="skeleton skeleton-social-shot" style={{ aspectRatio: "4 / 3" }} />
+            ) : (
+              <div className="social-media" data-count={3}>
+                {[0, 1, 2].map((cell) => (
+                  <div key={cell} className="skeleton skeleton-social-shot" style={{ aspectRatio: "1" }} />
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  if (layout === "wall") {
+    return (
+      <div className="wall skeleton-grid" aria-hidden>
+        {Array.from({ length: 12 }, (_, index) => (
+          <div key={index} className="skeleton skeleton-tile" />
+        ))}
+      </div>
+    )
+  }
+
+  if (layout === "video") {
+    return (
+      <div className="video-grid skeleton-grid" aria-hidden>
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="skeleton skeleton-video" />
+        ))}
+      </div>
+    )
+  }
+
   return (
     <div style={{ padding: "0 6px" }}>
       {[0, 1, 2, 3, 4].map((index) => (

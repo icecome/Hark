@@ -5,6 +5,14 @@ interface ScrollAreaProps {
   children: React.ReactNode
   /** Attached to the scrolling element, for callers that need to read or reset `scrollTop`. */
   viewRef?: React.RefObject<HTMLDivElement | null>
+  /**
+   * A value that identifies what the box is showing. Changing it scrolls back to the top.
+   *
+   * The reset lives here rather than in the caller because it has to be followed by `sync`: the
+   * box publishes whether it is scrolled for the header above it, and a caller resetting the
+   * offset on its own left the header showing the previous article's scroll state.
+   */
+  resetKey?: string
   /** Fires for a right-click that no child claimed, which is how a column offers its own menu. */
   onContextMenu?: (event: React.MouseEvent) => void
 }
@@ -21,7 +29,7 @@ interface ScrollAreaProps {
  * fires dozens of times per second, and re-rendering a column of articles on each one is the kind
  * of thing that turns smooth scrolling into a stutter.
  */
-export function ScrollArea({ className, children, viewRef, onContextMenu }: ScrollAreaProps) {
+export function ScrollArea({ className, children, viewRef, resetKey, onContextMenu }: ScrollAreaProps) {
   const outerRef = useRef<HTMLDivElement | null>(null)
   const innerRef = useRef<HTMLDivElement | null>(null)
   const thumbRef = useRef<HTMLDivElement | null>(null)
@@ -45,6 +53,11 @@ export function ScrollArea({ className, children, viewRef, onContextMenu }: Scro
     const track = outer.clientHeight - 8
     const content = view.scrollHeight
     const visible = view.clientHeight
+
+    // Published here rather than only in the scroll handler: replacing the children resets the
+    // offset without a scroll event, and a header that reads a stale "scrolled" would keep its
+    // title up over an article the reader is looking at from the top.
+    outer.dataset.scrolled = view.scrollTop > 8 ? "true" : "false"
 
     if (content <= visible + 1) {
       thumb.dataset.visible = "false"
@@ -81,19 +94,28 @@ export function ScrollArea({ className, children, viewRef, onContextMenu }: Scro
     sync()
   })
 
+  // A new subject starts at the top, and the sync that follows it is what clears the header's
+  // scrolled state: the measuring effect above ran before this one, against the old offset.
+  useEffect(() => {
+    const view = innerRef.current
+    if (!view) return
+    view.scrollTop = 0
+    sync()
+  }, [resetKey, sync])
+
   // A short highlight while scrolling tells the reader where the thumb is without needing hover.
   //
   // The same handler publishes the scroll offset as a boolean on the scroll box, because the header
   // above it is a sibling: the header needs to know whether content is passing under it in order to
-  // paint its edge, and a CSS selector cannot read a sibling's scrollTop. The box states it and the
-  // header in the parent reads it with :has(). Nothing re-renders — one attribute write per scroll
-  // event, the same cost as the thumb's transform.
+  // paint its edge and show its title, and a CSS selector cannot read a sibling's scrollTop. The box
+  // states it (in `sync`, so a content swap resets it too) and the header in the parent reads it
+  // with :has(). Nothing re-renders — one attribute write per scroll event, the same cost as the
+  // thumb's transform.
   const onScroll = useCallback(() => {
     sync()
     const outer = outerRef.current
     if (!outer) return
     outer.dataset.scrolling = "true"
-    outer.dataset.scrolled = (innerRef.current?.scrollTop ?? 0) > 8 ? "true" : "false"
     window.clearTimeout(hideTimer.current)
     hideTimer.current = window.setTimeout(() => {
       outer.dataset.scrolling = "false"

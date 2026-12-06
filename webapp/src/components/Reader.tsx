@@ -4,7 +4,18 @@ import type { EntryDetail } from "../api"
 import { absoluteTime, hostOf, relativeTime } from "../lib/format"
 import { sanitizeArticle } from "../lib/sanitize"
 import { ScrollArea } from "./ScrollArea"
-import { IconArrowLeft, IconExternal, IconRss, IconStar, IconText } from "./icons"
+import {
+  IconArrowLeft,
+  IconExternal,
+  IconLink,
+  IconMarkRead,
+  IconMarkUnread,
+  IconRss,
+  IconShare,
+  IconStar,
+  IconText,
+  IconTitle,
+} from "./icons"
 
 interface ReaderProps {
   detail: EntryDetail | null
@@ -18,8 +29,19 @@ interface ReaderProps {
   loadError: string
   onStar: () => void
   onExtract: () => void
+  onToggleRead: () => void
+  onCopyLink: () => void
+  onCopyTitle: () => void
+  onShare: () => void
   onBack: () => void
   onRetry: () => void
+  /**
+   * Drawn inside the content column instead of as the third column.
+   *
+   * In a grid view there is no third column, so the article replaces the grid in place and needs a
+   * way back that is always visible — the same button the phone layout uses, shown at every width.
+   */
+  inPane?: boolean
 }
 
 /** The right column: one article, set for reading. */
@@ -33,10 +55,17 @@ export const Reader = memo(function Reader({
   loadError,
   onStar,
   onExtract,
+  onToggleRead,
+  onCopyLink,
+  onCopyTitle,
+  onShare,
   onBack,
   onRetry,
+  inPane = false,
 }: ReaderProps) {
   const entry = detail?.entry
+  // 换一篇就回到顶部：标题栏的显隐跟着滚动位置走，停在上篇的位置会让新文章一打开就少一截。
+  const entryId = entry?.id ?? ""
 
   // The extraction is the whole article; the feed body is whatever the publisher put in the feed.
   // Preferring the extraction is what makes the reading pane worth opening at all.
@@ -49,14 +78,18 @@ export const Reader = memo(function Reader({
   }, [detail, body])
 
   return (
-    <article className="reader" data-type={font} data-size={size}>
+    <article className="reader" data-type={font} data-size={size} data-in-pane={inPane ? "true" : "false"}>
+      {/* 标题栏常驻，动作全部在这里；标题文字只在正文滚走之后出现——正文顶部本来就有 32px 大标题，
+          两者同屏是重复，滚走之后它才成为「我在读哪一篇」的唯一线索。 */}
       <div className="reader-head">
         <button className="icon-btn reader-back" onClick={onBack} aria-label="返回文章列表">
-          <IconArrowLeft size={17} />
+          <IconArrowLeft size={20} />
         </button>
-        <span className="head-title">{entry?.feedTitle ?? "阅读"}</span>
+        <span className="head-title" title={entry?.title}>
+          {entry?.title ?? ""}
+        </span>
         {entry && (
-          <>
+          <div className="reader-tools">
             <button
               className="icon-btn"
               data-on={entry.starred ? "true" : "false"}
@@ -64,23 +97,60 @@ export const Reader = memo(function Reader({
               title={entry.starred ? "取消收藏" : "收藏"}
               aria-label={entry.starred ? "取消收藏" : "收藏"}
             >
-              <IconStar size={16} filled={entry.starred} />
+              <IconStar size={20} filled={entry.starred} />
+            </button>
+            {/* 提取过就留在原位置灰，不消失：图标组里少一个，后面几个会整体右移一格。 */}
+            <button
+              className="icon-btn"
+              onClick={onExtract}
+              disabled={extracting || showingExtract}
+              title={showingExtract ? "已提取全文" : extracting ? "提取中…" : "提取全文"}
+              aria-label={showingExtract ? "已提取全文" : extracting ? "提取中…" : "提取全文"}
+            >
+              <IconText size={20} />
             </button>
             <a
               className="icon-btn"
               href={entry.url}
               target="_blank"
               rel="noreferrer noopener"
-              title="在原文页面打开"
-              aria-label="在原文页面打开"
+              title="阅读原文"
+              aria-label="阅读原文"
             >
-              <IconExternal size={16} />
+              <IconExternal size={20} />
             </a>
-          </>
+            <button
+              className="icon-btn"
+              onClick={onToggleRead}
+              title={entry.read ? "标记为未读" : "标记为已读"}
+              aria-label={entry.read ? "标记为未读" : "标记为已读"}
+            >
+              {entry.read ? <IconMarkUnread size={20} /> : <IconMarkRead size={20} />}
+            </button>
+            <button className="icon-btn" onClick={onShare} title="分享" aria-label="分享">
+              <IconShare size={20} />
+            </button>
+            <button
+              className="icon-btn"
+              onClick={onCopyTitle}
+              title="复制标题"
+              aria-label="复制标题"
+            >
+              <IconTitle size={20} />
+            </button>
+            <button
+              className="icon-btn"
+              onClick={onCopyLink}
+              title="复制链接"
+              aria-label="复制链接"
+            >
+              <IconLink size={20} />
+            </button>
+          </div>
         )}
       </div>
 
-      <ScrollArea className="reader-scroll">
+      <ScrollArea className="reader-scroll" resetKey={entryId}>
         {loading && !detail && <ArticleSkeleton />}
 
         {/* The failure branch comes first: with an empty detail the reader used to show "pick an
@@ -134,19 +204,6 @@ export const Reader = memo(function Reader({
                   <span>{hostOf(entry.url)}</span>
                 </>
               )}
-              <span className="article-toolbar">
-                {!showingExtract && (
-                  <button
-                    className="btn btn-sm btn-quiet"
-                    onClick={onExtract}
-                    disabled={extracting}
-                    title="提取原文正文，去除导航与广告"
-                  >
-                    <IconText size={13} />
-                    {extracting ? "提取中…" : "提取全文"}
-                  </button>
-                )}
-              </span>
             </div>
 
             {extractError && (
@@ -159,25 +216,9 @@ export const Reader = memo(function Reader({
               <div className="article-body" dangerouslySetInnerHTML={{ __html: html }} />
             ) : (
               <p className="article-body" style={{ color: "var(--hs-ink-3)" }}>
-                这篇文章没有正文内容。可以尝试「提取全文」，或直接阅读原文。
+                这篇文章没有正文内容。可以尝试标题栏的「提取全文」，或直接阅读原文。
               </p>
             )}
-
-            <div className="article-foot">
-              <a className="btn" href={entry.url} target="_blank" rel="noreferrer noopener">
-                <IconExternal size={14} />
-                阅读原文
-              </a>
-              <button
-                className="btn"
-                onClick={onStar}
-                data-on={entry.starred ? "true" : "false"}
-                style={entry.starred ? { color: "var(--hs-ink-1)" } : undefined}
-              >
-                <IconStar size={14} filled={entry.starred} />
-                {entry.starred ? "已收藏" : "收藏"}
-              </button>
-            </div>
           </div>
         )}
       </ScrollArea>

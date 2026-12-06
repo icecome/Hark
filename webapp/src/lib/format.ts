@@ -70,3 +70,22 @@ export function plainText(html: string): string {
   summaryCache.set(html, text)
   return text
 }
+
+/**
+ * Removes the markers a social source writes into its own text.
+ *
+ * Weibo appends one "[图片]" per attached picture and one "[Live Photo]" per live photo to the
+ * title, and a note about its web player to every video post. None of them is something the author
+ * wrote: on a timeline the pictures are already below the text, and the note about the player is
+ * about the source's own page.
+ *
+ * The full-width "【图片】" is left alone — that one is the author's own punctuation, not a marker.
+ */
+export function stripSourceMarks(text: string): string {
+  return text
+    .replace(/\[图片\]/g, "")
+    .replace(/\[Live Photo\]/gi, "")
+    .replace(/视频无法显示，请前往微博视频观看。/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+}

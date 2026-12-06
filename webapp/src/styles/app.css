@@ -189,6 +189,21 @@ body.is-scroll-dragging {
   background-color: var(--hs-ground);
 }
 
+/* A grid view is two columns, not three.
+ *
+ * The social, picture and video views are browsing surfaces: the content column is where the
+ * attention is, and an article opens inside it rather than in a third column beside it. Giving a
+ * third column to an empty reading pane in those views was what made them read as the article
+ * list with different thumbnails — the grid was squeezed into the same 400px the list had always
+ * had, so the change of mode was invisible.
+ *
+ * Two tracks, not three minus one: the divider after the rail stays (the rail is still a column
+ * the reader sizes), the divider before the reader does not exist, and the content column takes
+ * everything that is left. */
+.app[data-shell="two"] {
+  grid-template-columns: var(--hs-sidebar-w) auto minmax(0, 1fr);
+}
+
 /* Each column is its own surface. Apple separates panes with a hairline and a tone step, not with
  * gaps and drop shadows, so the columns read as one window.
  *
@@ -261,6 +276,27 @@ body.is-scroll-dragging {
   border-left: 1px solid var(--hs-line);
 }
 
+/* A reader drawn inside the content column has no seam on its left: the rail's hairline is the
+ * only edge in a two-column shell, and a second one here would draw a line down the middle of the
+ * content column. */
+.reader[data-in-pane="true"] {
+  flex: 1;
+  border-left: 0;
+}
+
+/* The grid is hidden, not unmounted, while an article is open over it. `hidden` alone leaves the
+ * element's layout in place in some flex/grid contexts, so the display is stated too. */
+.pane-grid {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.pane-grid[hidden] {
+  display: none;
+}
+
 .col-divider[data-column="sidebar"] .col-divider-line {
   background-color: transparent;
 }
@@ -289,11 +325,12 @@ body.is-resizing * {
  * tile, the field and every row begin on the same left edge. The add button is pulled right by its
  * own plate padding, so its 26px hit area still ends flush with the field's right edge: what the eye
  * compares is the glyph's optical edge, not the clickable box. */
+/* 与列表头、阅读头同高：三栏顶线必须落在同一条横线上，差 4px 比任何一条单独好看都更显眼。 */
 .rail-head {
   display: flex;
   align-items: center;
   gap: var(--hs-space-2);
-  height: var(--hs-rail-head-h);
+  height: var(--hs-column-head-h);
   padding: 0 var(--hs-rail-gutter);
   flex-shrink: 0;
 }
@@ -1098,11 +1135,18 @@ body.is-resizing * {
  * permanent horizontals (top bar, column head, footer, byline) turned the window into a table; this
  * leaves one, and only while it is doing work.
  */
+/* 三栏列头统一 56px。
+ *
+ * 高度由需求最大的那一栏决定：阅读栏要在一行里放七个 32px 控件加标题。三个头各按自己的内容
+ * 定高，代价是顶线错位——同一个窗口里三条横线差 4px，比任何一条单独好看都更显眼。 */
 .pane-head {
   position: relative;
   z-index: 2;
+  display: flex;
+  align-items: center;
   flex-shrink: 0;
-  padding: 6px var(--hs-space-3);
+  height: var(--hs-column-head-h);
+  padding: 0 var(--hs-space-3);
   background-color: var(--hs-surface);
   border-bottom: 1px solid transparent;
   transition:
@@ -1127,6 +1171,8 @@ body.is-resizing * {
   align-items: center;
   gap: var(--hs-space-2);
   height: 36px;
+  flex: 1;
+  min-width: 0;
   padding: 0 var(--hs-space-1);
 }
 
@@ -1354,20 +1400,766 @@ body.is-resizing * {
   opacity: 0.8;
 }
 
+/* ---------------------------------------------------------------- timeline and grids
+ *
+ * The social, picture and video views are three presentations over the same entries. In these
+ * views the shell is two columns (`.app[data-shell="two"]`): the reading column is gone and the
+ * article opens inside the content column, so what they share is the whole remaining window width
+ * rather than the 400px list column.
+ *
+ *   social  one post per row in a single column: author line, body text, picture block, hairline
+ *   wall    picture cropped square: height is the column width, so no measurement is needed
+ *   video   cover cropped 16:9 plus a caption band: same, height follows the width
+ *
+ * The social view is deliberately not a masonry, and its rows are not cards. A post is text with
+ * pictures in it, not a picture with a caption: packing posts into columns makes the reader compare
+ * card heights instead of reading them, and outlining each one makes a feed of thirty posts read as
+ * thirty objects. A Weibo post is up to nine pictures that only mean something together.
+ */
+
+.entry-list.layout-social .scroll-view,
+.entry-list.layout-wall .scroll-view,
+.entry-list.layout-video .scroll-view {
+  padding: var(--hs-space-4) var(--hs-space-5) var(--hs-space-8);
+}
+
+/* Every presentation stops growing before the window does. Beyond `--hs-grid-max` the extra width
+ * goes to the two margins, which is the rule the reading column already follows: a 2560px display
+ * should not turn one post into a banner. */
+.social,
+.wall,
+.video-grid {
+  max-width: var(--hs-grid-max);
+  margin: 0 auto;
+}
+
+/* The timeline is one column of posts, capped at the reading width: past about 700px a line of
+ * body text is hard to track back to its start, and a post is mostly body text.
+ *
+ * Centred like the wall and the video grid, not left aligned: a 680px column pinned to the left
+ * edge of a 1300px pane leaves a third of the window empty on one side only, which reads as a
+ * layout that failed to fill rather than as a measured line length.
+ *
+ * No gap: the posts are separated by a hairline, not by space. */
+.social {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--hs-reader-max);
+  margin: 0 auto;
+}
+
+/* A post is not a card. It is a stretch of the background with a hairline under it — the shape a
+ * timeline has on every social client, and the reason to keep it: a feed of 30 outlined plates
+ * reads as 30 objects to compare, while a feed of 30 text blocks reads as one thing to scroll.
+ *
+ * The negative margin and matching padding let the hover and selected plates bleed past the text
+ * column, so the tint marks the whole row without indenting the text it marks. */
+.social-post {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
+  margin: 0 calc(-1 * var(--hs-space-3));
+  padding: var(--hs-space-4) var(--hs-space-3);
+  border-bottom: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius-md);
+  transition: background-color var(--hs-dur-1) var(--hs-ease-enter);
+}
+
+.social-post:last-child {
+  border-bottom: none;
+}
+
+.social-post:hover {
+  background-color: var(--hs-row-hover);
+}
+
+.social-post[data-active="true"] {
+  background-color: var(--hs-row-selected);
+}
+
+/* The author line: avatar, name, unread dot, time, and the menu. The menu is pushed to the right
+ * so a long name cannot shove it around. */
+.social-head {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+  min-width: 0;
+}
+
+.social-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--hs-radius-pill);
+  object-fit: cover;
+  background-color: var(--hs-surface-3);
+}
+
+.social-avatar-text {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--hs-ink-3);
+  text-transform: uppercase;
+}
+
+.social-author {
+  min-width: 0;
+  font-size: var(--hs-text-14);
+  font-weight: 600;
+  color: var(--hs-ink-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.social-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-brand);
+}
+
+.social-time {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: var(--hs-text-12);
+  color: var(--hs-ink-4);
+  white-space: nowrap;
+}
+
+.social-more {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: var(--hs-radius-sm);
+  color: var(--hs-ink-4);
+}
+
+.social-more:hover {
+  background-color: var(--hs-surface-3);
+  color: var(--hs-ink-2);
+}
+
+/* The body text is a button because clicking it opens the article, but it has to read as prose:
+ * left aligned, wrapping, no button chrome.
+ *
+ * 15/1.6, one step above the list headline's 15 and one leading step looser than a row's: on a
+ * timeline the post is the content, and the extra leading is what keeps six wrapped lines from
+ * reading as a paragraph of a document. */
+.social-text {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font-size: var(--hs-text-15);
+  line-height: var(--hs-leading-relaxed);
+  color: var(--hs-ink-1);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.social-post[data-read="true"] .social-text {
+  color: var(--hs-ink-title-read);
+}
+
+/* The picture block. The count decides the layout, because a post's pictures are one object:
+ *
+ *   1      at its own ratio, capped in both directions, narrower than the text column
+ *   2, 4   2-up — a square pair reads as a pair, which is how the source shows them
+ *   else   3-up — the Weibo nine-grid, and the same shape for 3, 5, 6, 7, 8, 9
+ *
+ * Every cell is square and cropped, so the block's height is its width and nothing jumps when the
+ * pictures arrive. The full picture is one click away, in the layer. */
+.social-media {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.social-media[data-count="1"] {
+  /* A single picture is capped where the block is not: a 680px-wide photo above two lines of text
+   * reads as a picture with a caption, and the timeline stops being a timeline. The multi-picture
+   * blocks do span the column, because that is the shape the source shows and the count is the
+   * information. */
+  max-width: 512px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.social-media[data-count="2"],
+.social-media[data-count="4"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.social-shot {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--hs-radius-sm);
+  background-color: var(--hs-surface-3);
+}
+
+.social-media[data-count="1"] .social-shot {
+  /* A single picture keeps its own ratio, capped in both directions: a 3:4 portrait at full column
+   * width is taller than the window, and a wide panorama shrunk to its height would leave a grey
+   * plate under it. `fit-content` lets the plate wrap the picture instead of the column. */
+  width: fit-content;
+  max-width: 100%;
+  max-height: 520px;
+  justify-self: start;
+}
+
+.social-shot-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  transition: opacity var(--hs-dur-1) var(--hs-ease-enter);
+}
+
+.social-media[data-count="1"] .social-shot-image {
+  /* Auto width against a capped height: the constraint resolution keeps the intrinsic ratio, so a
+   * portrait comes out narrow and a landscape comes out wide, which is what the source shows. */
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 520px;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+
+.social-post[data-read="true"] .social-shot-image {
+  opacity: 0.9;
+}
+
+.social-shot:hover .social-shot-image {
+  opacity: 0.94;
+}
+
+.social-shot-empty {
+  display: block;
+  aspect-ratio: 1;
+  background-color: var(--hs-surface-3);
+}
+
+/* ---------------------------------------------------------------- picture wall */
+
+/* The wall's floor is capped at 30% of the column.
+ *
+ * A wall needs several pictures in view to read as a wall. On a 379px phone column the 220px floor
+ * yields a single 379px square, which is a slideshow with one slide — the crop is bigger than the
+ * thing it crops. `min(220px, 30%)` gives three columns there (30% of 379 is 113) and keeps the
+ * 220px floor everywhere the column is wide enough for it to be the smaller term. */
+.wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--hs-wall-min), 30%), 1fr));
+  gap: 4px;
+}
+
+/* The 4px gap, not the 12px of the other two grids: a picture wall reads as one surface of
+ * pictures, and a gutter wide enough to separate cards turns it into a table of cards. */
+.wall-cell {
+  position: relative;
+  min-width: 0;
+}
+
+.wall-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--hs-radius-sm);
+  background-color: var(--hs-surface-3);
+}
+
+.wall-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition:
+    transform var(--hs-dur-3) var(--hs-ease-enter),
+    opacity var(--hs-dur-1) var(--hs-ease-enter);
+}
+
+.wall-cell:hover .wall-image,
+.wall-tile:focus-visible .wall-image {
+  transform: scale(1.03);
+}
+
+.wall-cell[data-read="true"] .wall-image {
+  opacity: 0.78;
+}
+
+/* The plate a tile falls back to when the publisher refuses the picture. It carries no glyph: a
+ * letter here was read as the picture's subject rather than as a failure, and the caption already
+ * names the entry. */
+.wall-noimage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: var(--hs-surface-3);
+}
+
+.wall-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-brand);
+  box-shadow: 0 0 0 2px var(--hs-surface);
+}
+
+/* The caption is a hover and focus layer, not a band under every crop.
+ *
+ * A wall is scanned, not read: a title under each of twenty crops makes the reader parse twenty
+ * headlines to find one picture. The overlay says which one is under the pointer, and the layer
+ * that opens on click says the rest. */
+.wall-caption {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 18px 8px 7px;
+  text-align: left;
+  color: #fff;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0));
+  opacity: 0;
+  transition: opacity var(--hs-dur-2) var(--hs-ease-enter);
+}
+
+.wall-cell:hover .wall-caption,
+.wall-tile:focus-visible .wall-caption {
+  opacity: 1;
+}
+
+.wall-caption-title {
+  font-size: var(--hs-text-11);
+  font-weight: 600;
+  line-height: var(--hs-leading-tight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wall-caption-meta {
+  font-size: 10px;
+  opacity: 0.82;
+}
+
+/* ---------------------------------------------------------------- video grid */
+
+.video-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--hs-video-min), 1fr));
+  gap: var(--hs-grid-gap);
+}
+
+.video-cell {
+  min-width: 0;
+}
+
+.video-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
+  width: 100%;
+  text-align: left;
+}
+
+/* 16:9 is the ratio every video source ships, so the box is reserved rather than derived: the
+ * grid keeps its shape while covers load, and a portrait still from a vertical video is cropped
+ * instead of stretching the row. */
+.video-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--hs-radius-md);
+  background-color: var(--hs-surface-3);
+  box-shadow: inset 0 0 0 1px var(--hs-line);
+}
+
+.video-cover-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition:
+    transform var(--hs-dur-3) var(--hs-ease-enter),
+    opacity var(--hs-dur-1) var(--hs-ease-enter);
+}
+
+.video-cell:hover .video-cover-image,
+.video-tile:focus-visible .video-cover-image {
+  transform: scale(1.02);
+}
+
+.video-cell[data-read="true"] .video-cover-image {
+  opacity: 0.8;
+}
+
+.video-cover-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--hs-ink-4);
+}
+
+/* The play affordance is a scrim disc rather than a bare triangle: a triangle over a light cover
+ * disappears, and the disc is what makes the tile read as playable at 160px wide. */
+.video-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+
+.video-play::before {
+  content: "";
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--hs-radius-pill);
+  background-color: rgb(0 0 0 / 0.52);
+  backdrop-filter: blur(2px);
+  transition: background-color var(--hs-dur-1) var(--hs-ease-enter);
+}
+
+.video-play > svg {
+  position: relative;
+}
+
+.video-cell:hover .video-play::before,
+.video-tile:focus-visible .video-play::before {
+  background-color: rgb(0 0 0 / 0.68);
+}
+
+.video-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.video-title {
+  display: -webkit-box;
+  font-size: var(--hs-text-13);
+  font-weight: 600;
+  line-height: var(--hs-leading-snug);
+  color: var(--hs-ink-1);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.video-cell[data-read="true"] .video-title {
+  color: var(--hs-ink-title-read);
+  font-weight: 500;
+}
+
+.video-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--hs-text-11);
+  color: var(--hs-ink-4);
+  white-space: nowrap;
+}
+
+.video-feed {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.video-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--hs-radius-pill);
+  background-color: var(--hs-brand);
+}
+
+/* ---------------------------------------------------------------- list tail */
+
+/* The pagination sentinel is invisible and zero-height by design: it exists to be observed, and a
+ * visible marker under the last row would read as a separator that is not there. */
+.list-sentinel {
+  height: 1px;
+}
+
+.list-tail {
+  display: flex;
+  justify-content: center;
+  padding: var(--hs-space-4) 0 var(--hs-space-2);
+}
+
+/* ---------------------------------------------------------------- lightbox and player
+ *
+ * One layer serves both: a full-size picture and a video player are the same problem — one item
+ * from a list, held above the list, stepped with the arrow keys. It sits above every other
+ * floating layer (the context menu at 60, the accent picker at 90) because it is opened from a
+ * grid the reader is scrolling and must cover the column it came from.
+ */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  padding: var(--hs-space-4);
+  animation: fade-in var(--hs-dur-2) var(--hs-ease-enter);
+}
+
+/* Near-black rather than the app's 28% scrim: a picture is judged against its surroundings, and a
+ * light scrim shifts every colour in it. */
+.lightbox-scrim {
+  position: absolute;
+  inset: 0;
+  background-color: rgb(0 0 0 / 0.88);
+}
+
+.lightbox-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--hs-space-2);
+  width: min(100%, 1100px);
+  height: 100%;
+  min-height: 0;
+}
+
+.lightbox-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+  height: 40px;
+  flex-shrink: 0;
+  color: rgb(255 255 255 / 0.86);
+}
+
+.lightbox-count {
+  flex-shrink: 0;
+  font-size: var(--hs-text-11);
+  font-variant-numeric: tabular-nums;
+  color: rgb(255 255 255 / 0.6);
+}
+
+.lightbox-title {
+  min-width: 0;
+  flex: 1;
+  font-size: var(--hs-text-13);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lightbox-action {
+  flex-shrink: 0;
+  color: rgb(255 255 255 / 0.82);
+}
+
+.lightbox-action:hover {
+  color: #fff;
+  background-color: rgb(255 255 255 / 0.14);
+}
+
+.lightbox-stage,
+.video-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Natural size, capped by the stage.
+ *
+ * Not `width: 100%`: feeds carry everything from a 96px emote to a 4000px photograph, and blowing a
+ * 96px glyph up to the full stage is a blurry square that reads as a rendering bug. The plate below
+ * is what keeps a small picture legible against the near-black scrim — without it a transparent PNG
+ * on a black layer looks like an empty lightbox. */
+.lightbox-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: var(--hs-radius-xs);
+  background-color: var(--hs-surface-2);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
+}
+
+/* The message shown when a host refuses the request at both referrer policies. It sits where the
+ * picture would have been, so the layer never opens onto an empty stage. */
+.lightbox-missing {
+  display: grid;
+  place-items: center;
+  min-width: 260px;
+  min-height: 160px;
+  padding: var(--hs-space-6);
+  border-radius: var(--hs-radius-md);
+  font-size: var(--hs-text-13);
+  color: rgb(255 255 255 / 0.72);
+  background-color: rgb(255 255 255 / 0.06);
+  text-align: center;
+}
+
+/* The steps sit half outside the picture so they never cover what they are stepping through.
+ *
+ * The z-index is what keeps them above a video frame: the frame fills the stage edge to edge, and
+ * a step painted before it in document order would be underneath the black rectangle — visible as
+ * one arrow on the right and none on the left. */
+.lightbox-step {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  transform: translateY(-50%);
+  border-radius: var(--hs-radius-pill);
+  color: #fff;
+  background-color: rgb(0 0 0 / 0.42);
+  transition: background-color var(--hs-dur-1) var(--hs-ease-enter);
+}
+
+.lightbox-step:hover {
+  background-color: rgb(0 0 0 / 0.66);
+}
+
+.lightbox-prev {
+  left: 4px;
+}
+
+.lightbox-next {
+  right: 4px;
+}
+
+.lightbox-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  flex-shrink: 0;
+  font-size: var(--hs-text-11);
+  color: rgb(255 255 255 / 0.62);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.lightbox-source {
+  color: rgb(255 255 255 / 0.82);
+  font-weight: 500;
+}
+
+.lightbox-sep {
+  opacity: 0.5;
+}
+
+/* The player frame keeps 16:9 inside whatever height the window has. `aspect-ratio` alone would
+ * let a short window push the frame under the footer, so the height is also capped. */
+.video-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: min(100%, calc((100vh - 200px) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  max-height: calc(100vh - 200px);
+  overflow: hidden;
+  border-radius: var(--hs-radius-md);
+  background-color: #000;
+}
+
+.video-element,
+.video-embed {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background-color: #000;
+}
+
+.video-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--hs-space-2);
+  width: 100%;
+  height: 100%;
+  padding: var(--hs-space-6);
+  text-align: center;
+  color: rgb(255 255 255 / 0.72);
+  background-color: var(--hs-surface-2);
+}
+
+.video-fallback-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.24;
+}
+
+.video-fallback > * {
+  position: relative;
+}
+
+.video-fallback-mark {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--hs-radius-pill);
+  color: var(--hs-ink-3);
+  background-color: var(--hs-surface-3);
+}
+
+.video-fallback-title {
+  font-size: var(--hs-text-15);
+  font-weight: 600;
+  color: var(--hs-ink-1);
+}
+
+.video-fallback-body {
+  max-width: 320px;
+  font-size: var(--hs-text-12);
+  line-height: var(--hs-leading-snug);
+  color: var(--hs-ink-3);
+}
+
 /* ---------------------------------------------------------------- reader */
 
-/* The reader's toolbar is glass, and it has no rule at rest either.
+/* 阅读栏标题栏：动作常驻，标题随滚动出现。
  *
- * This is the only header in the window that sits over a moving column of text, so it is the one
- * that must be a material rather than an opaque bar: 76% white with a 20px saturate/blur lets the
- * headline pass under it at 1px of legibility instead of being cut by a line. The scroll edge
- * appears when there is text underneath, which is when the glass stops being enough on its own. */
+ * 正文顶部本来就有 32px 的大标题，标题栏再念一遍同一句话，等于一条栏里并排两个标题。所以
+ * 静止时它只是右侧的一排图标，标题文字淡出；正文滚走之后，它才成为「我在读哪一篇」的唯一线索。
+ * 动作不跟着藏：把它们一起收起来，短文章里就再也点不到了。
+ *
+ * 高度与另外两栏一致（56px，见 `--hs-column-head-h`）：这一条要放七个控件，是三条列头里需求
+ * 最大的一个，三栏的顶线因此都由它决定。 */
 .reader-head {
   display: flex;
   align-items: center;
   gap: 2px;
-  height: var(--hs-header-h);
-  padding: 0 var(--hs-space-3);
+  height: var(--hs-column-head-h);
+  padding: 0 var(--hs-space-4);
   flex-shrink: 0;
   position: relative;
   z-index: 2;
@@ -1385,18 +2177,51 @@ body.is-resizing * {
   box-shadow: var(--hs-scroll-edge);
 }
 
-/* 12px at the secondary ink: the toolbar names the feed, which is a caption, not a title. The
- * article's own headline is 32px directly beneath it, and two competing titles 40px apart is the
- * most common way a reading view loses its hierarchy. */
+/* 标题栏里的控件比列头的大一档：28px 是「列表行里的控件」的尺寸，这一条是阅读栏唯一的操作面，
+ * 32px 才配得上它自己的高度。 */
+.reader-head .icon-btn {
+  width: var(--hs-control-h-md);
+  height: var(--hs-control-h-md);
+  border-radius: var(--hs-radius-md);
+}
+
+/* 15px/600 的次级墨色：与列表标题同一档（`--hs-text-15` 就是「列表标题」档），比栏目标题
+ * 17px 低一级，比注释高一档。它是一条跑马标题，不是 caption——12px/400 在这条 56px 的栏里读起来
+ * 像图注，用户得凑近才认得出是哪一篇。 */
 .reader-head .head-title {
   min-width: 0;
   flex: 1;
-  padding: 0 6px;
-  font-size: var(--hs-text-12);
-  color: var(--hs-ink-3);
+  padding: 0 var(--hs-space-2);
+  font-size: var(--hs-text-15);
+  font-weight: 600;
+  letter-spacing: -0.006em;
+  color: var(--hs-ink-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-4px);
+  visibility: hidden;
+  transition:
+    opacity var(--hs-dur-2) var(--hs-ease-enter),
+    transform var(--hs-dur-2) var(--hs-ease-enter),
+    visibility var(--hs-dur-2) var(--hs-ease-enter);
+}
+
+.reader:has(.reader-scroll[data-scrolled="true"]) .reader-head .head-title,
+.reader-head.is-scrolled .head-title {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+}
+
+/* 图标组靠右。七个 32px 的控件共 224px，在阅读栏最窄的 380px 里仍留得下标题。 */
+.reader-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .reader-scroll {
@@ -1456,13 +2281,6 @@ body.is-resizing * {
 
 .article-byline .sep {
   color: var(--hs-line-strong);
-}
-
-.article-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--hs-space-1);
-  margin-left: auto;
 }
 
 /* 17px/1.75 in the serif. The line height is 1.75 and not 1.5: a serif at 17px needs more leading
@@ -1659,16 +2477,6 @@ body.is-resizing * {
 
 .article-body li {
   margin-bottom: 0.4em;
-}
-
-/* The end of an article: where the reader decides whether to continue. */
-.article-foot {
-  margin-top: var(--hs-space-10);
-  padding-top: var(--hs-space-5);
-  border-top: 1px solid var(--hs-line);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--hs-space-2);
 }
 
 /* ---------------------------------------------------------------- controls */
@@ -3563,16 +4371,69 @@ textarea.input {
   border-radius: var(--hs-radius-md);
 }
 
+/* The three grid skeletons keep the real grid's tracks, so the first page does not reflow the
+ * column when it arrives. Only the cell shape is described here; the tracks come from the layout
+ * classes they sit inside. */
+.skeleton-grid {
+  pointer-events: none;
+}
+
+/* The timeline skeleton is built from the real card's own classes, so it needs no tracks of its
+ * own — only the picture block, whose height is what the real one will have. */
+.skeleton-social-shot {
+  width: 100%;
+  border-radius: var(--hs-radius-sm);
+}
+
+.skeleton-tile {
+  aspect-ratio: 1;
+  border-radius: var(--hs-radius-sm);
+}
+
+.skeleton-video {
+  aspect-ratio: 16 / 9;
+  border-radius: var(--hs-radius-md);
+}
+
+/* The stack sits on the article column's axis, not the window's.
+ *
+ * 50% of the window is a line no other element in the shell uses: the rail, the list and the
+ * reader all end somewhere else, so a toast centred there lands half over the list and half over
+ * the article, in the blank of neither. The reader column's own centre is the same axis the
+ * article's 680px measure is centred on, so a confirmation that came from reading lands under the
+ * text it belongs to.
+ *
+ * The stack spans the reader column and centres its children inside it, rather than computing a
+ * centre point. Arithmetic on the column widths needs a clamp to stay on screen, and the clamp has
+ * to be written against the widest possible toast — which drags a narrow one off the axis in the
+ * window sizes where the article column is smallest. Spanning the column and centring with
+ * `align-items` cannot drift: whatever the columns are, the children are centred in the track the
+ * article occupies.
+ *
+ * Each divider contributes 1px net (9px hit area, 4px negative margin a side), which is where the
+ * `+ 2px` comes from. The breakpoint overrides live in the responsive section at the end of this
+ * file. */
 .toast-stack {
   position: fixed;
-  left: 50%;
+  left: calc(var(--hs-sidebar-w) + var(--hs-list-w) + 2px);
+  right: 0;
   bottom: var(--hs-space-6);
   z-index: 60;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: var(--hs-space-2);
-  transform: translateX(-50%);
+  /* The gutter is padding, not a margin on the toast: symmetric padding keeps the centring exact
+   * while still keeping a wide toast off the window edge. */
+  padding: 0 var(--hs-space-4);
   pointer-events: none;
+}
+
+/* In a grid view the content column starts after the rail, not after the list: the stack is a
+ * sibling of the shell and cannot inherit which of the two templates is active, so it asks the
+ * shell. Without this a toast in the picture view sits centred over a column that is not there. */
+:root:has(.app[data-shell="two"]) .toast-stack {
+  left: calc(var(--hs-sidebar-w) + 1px);
 }
 
 .toast {
@@ -3738,6 +4599,26 @@ textarea.input {
     grid-template-columns: var(--hs-list-w) auto minmax(0, 1fr);
   }
 
+  /* A grid view stays two columns down to here, and at this width the rail has already left the
+   * grid for a drawer — so the two tracks it was declared with are gone and one is left. Without
+   * this the desktop template kept its first track, and the content column was pushed 264px to the
+   * right by a column that no longer existed. */
+  .app[data-shell="two"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The rail leaves the grid for a drawer, so the article column starts one track earlier and the
+   * toast follows it. The drawer is an overlay and the stack sits above it, so the span does not
+   * need to account for it. */
+  .toast-stack {
+    left: calc(var(--hs-list-w) + 1px);
+  }
+
+  /* In a grid view there is no list column to offset by. */
+  :root:has(.app[data-shell="two"]) .toast-stack {
+    left: 0;
+  }
+
   /* One divider, between the list and the article: the rail is a drawer here, so there is no
    * boundary to drag. */
   .col-divider[data-column="sidebar"] {
@@ -3797,6 +4678,12 @@ textarea.input {
 @media (max-width: 768px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One column: the article takes the whole width, so the span already covers the viewport and the
+   * centring inside it is the window axis. Only the left edge has to be reset. */
+  .toast-stack {
+    left: 0;
   }
 
   /* The settings window is a two-column grid at every width, so on a phone the 208px nav left the
@@ -3863,11 +4750,14 @@ textarea.input {
     display: none;
   }
 
-  .app[data-view="reader"] .pane {
+  /* Scoped to the three-column shell. In a grid view the article lives *inside* the pane, so
+   * hiding the pane on open would hide the article with it — there the swap is the pane's own
+   * `.pane-grid[hidden]`, not a column being removed. */
+  .app[data-shell="three"][data-view="reader"] .pane {
     display: none;
   }
 
-  .app[data-view="list"] .reader {
+  .app[data-shell="three"][data-view="list"] .reader {
     display: none;
   }
 
@@ -3888,6 +4778,12 @@ textarea.input {
   .reader-back {
     display: none;
   }
+}
+
+/* Except in a grid view, where the article is open over the grid at every width: the way back is
+ * the only way back, so it is shown at desktop too. */
+.reader[data-in-pane="true"] .reader-back {
+  display: grid;
 }
 
 /* ---------------------------------------------------------------- account form

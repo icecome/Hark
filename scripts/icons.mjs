@@ -103,6 +103,8 @@ const GLYPHS = [
   { name: "MSPlaylistAdd", stem: "playlist_add", solid: false },
   { name: "MSMoveFile", stem: "drive_file_move", solid: true },
   { name: "MSMore", stem: "more_horiz", solid: false },
+  { name: "MSShare", stem: "share", solid: true },
+  { name: "MSTitle", stem: "title", solid: false },
   { name: "MSWarning", stem: "warning", solid: true },
 ]
 
