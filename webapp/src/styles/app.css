@@ -2387,6 +2387,21 @@ textarea.input {
   background-color: var(--hs-surface-2);
 }
 
+/* The address is a URL, not prose: it carries no spaces, so a `nowrap` line inside a flex child
+ * keeps its intrinsic width — `min-width: auto` refuses to shrink below the longest word — and the
+ * block ends up painted past the card's right edge. Letting the column shrink and the address wrap
+ * keeps the whole address readable instead of clipping its tail behind the rounded corner. */
+.edit-identity .row-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.edit-identity .row-sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
 .edit-avatar {
   width: 36px;
   height: 36px;
