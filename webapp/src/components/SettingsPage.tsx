@@ -180,7 +180,7 @@ export function SettingsPage({
   // which one this is, or a member reads "这个实例上的全部账号" above a form holding one.
   const copy =
     section === "account" && role !== "admin"
-      ? { title: "账号", desc: "这是当前账号在本实例上的身份。昵称与用户名对其他账号可见，邮箱仅管理员可见。" }
+      ? { title: "账号", desc: "这是当前账号在本实例上的身份。昵称对其他账号可见，邮箱仅管理员可见。" }
       : SECTION_COPY[section]
   const mainRef = useRef<HTMLDivElement | null>(null)
   const panelRef = useFocusTrap<HTMLDivElement>()

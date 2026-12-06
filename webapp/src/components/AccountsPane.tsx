@@ -281,7 +281,8 @@ function selfAsMember(user: SessionUser, role: MemberRole | ""): Member {
     id: user.id,
     email: user.email,
     name: user.name,
-    handle: user.handle ?? "",
+    // The session payload carries the account id under the key the renderer reads.
+    accountId: user.handle ?? "",
     role: role === "admin" ? "admin" : "user",
     disabled: false,
     isSelf: true,
@@ -320,23 +321,30 @@ function AccountForm({
   const creating = member === null
 
   const [name, setName] = useState(member?.name ?? "")
-  const [handle, setHandle] = useState(member?.handle ?? "")
   const [email, setEmail] = useState(member?.email ?? "")
   const [password, setPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
   const [currentPassword, setCurrentPassword] = useState("")
   const [role, setRole] = useState<MemberRole>(member?.role ?? "user")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
   // Changing your own password needs the one being replaced; an administrator setting somebody
-  // else's does not, because they never knew it.
-  const needsCurrent = !creating && isSelf && password.length > 0
+  // else's does not, because they never knew it. The field is shown for the whole of a self edit
+  // rather than appearing once a new password is typed: a required input that is invisible until
+  // the reader guesses it exists reads as a form that forgot a step.
+  const needsCurrent = !creating && isSelf
+  const mismatch = confirmPassword.length > 0 && confirmPassword !== password
 
   const canSubmit =
     email.trim().length > 0 &&
     (creating
-      ? password.length >= 8
-      : password.length === 0 || (password.length >= 8 && (!needsCurrent || currentPassword.length > 0)))
+      ? password.length >= 8 && confirmPassword === password
+      : password.length === 0
+        ? confirmPassword.length === 0
+        : password.length >= 8 &&
+          confirmPassword === password &&
+          (!needsCurrent || currentPassword.length > 0))
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -349,7 +357,6 @@ function AccountForm({
           email: email.trim(),
           password,
           name: name.trim() || undefined,
-          handle: handle.trim() || undefined,
           role,
         })
         toast.notify("账号已创建，可直接登录")
@@ -358,13 +365,11 @@ function AccountForm({
       }
 
       const nextName = name.trim()
-      const nextHandle = handle.trim()
       const nextEmail = email.trim()
       const nameChanged = nextName !== "" && nextName !== member.name
-      const handleChanged = nextHandle !== "" && nextHandle !== member.handle
       const emailChanged = nextEmail.toLowerCase() !== member.email.toLowerCase()
 
-      if (!nameChanged && !handleChanged && !emailChanged && !password) {
+      if (!nameChanged && !emailChanged && !password) {
         onCancel?.()
         return
       }
@@ -375,7 +380,6 @@ function AccountForm({
         // route an ordinary login is allowed to call. /api/v1/members/:id is administrator-only.
         await updateAccount({
           name: nameChanged ? nextName : undefined,
-          handle: handleChanged ? nextHandle : undefined,
           email: emailChanged ? nextEmail : undefined,
           currentPassword: password ? currentPassword : undefined,
           newPassword: password || undefined,
@@ -385,7 +389,6 @@ function AccountForm({
           {
             ...member,
             name: nameChanged ? nextName : member.name,
-            handle: handleChanged ? nextHandle : member.handle,
             email: emailChanged ? nextEmail : member.email,
           },
           false,
@@ -395,7 +398,6 @@ function AccountForm({
 
       const patch: MemberPatch = {}
       if (nameChanged) patch.name = nextName
-      if (handleChanged) patch.handle = nextHandle
       if (emailChanged) patch.email = nextEmail
       if (password) patch.password = password
       if (canEditRole && role !== member.role) patch.role = role
@@ -430,27 +432,29 @@ function AccountForm({
         </div>
       </div>
 
-      <div className="field">
-        <label htmlFor={`${uid}-name`}>昵称</label>
-        <input
-          id={`${uid}-name`}
-          className="input"
-          value={name}
-          placeholder="可留空，默认使用邮箱前缀"
-          onChange={(event) => setName(event.target.value)}
-        />
-      </div>
+      <div className="field-pair">
+        <div className="field">
+          <label htmlFor={`${uid}-name`}>昵称</label>
+          <input
+            id={`${uid}-name`}
+            className="input"
+            value={name}
+            placeholder="可留空，默认使用邮箱前缀"
+            onChange={(event) => setName(event.target.value)}
+          />
+        </div>
 
-      <div className="field">
-        <label htmlFor={`${uid}-handle`}>用户名</label>
-        <input
-          id={`${uid}-handle`}
-          className="input"
-          value={handle}
-          autoComplete="off"
-          placeholder="小写字母、数字与连字符"
-          onChange={(event) => setHandle(event.target.value)}
-        />
+        <div className="field">
+          <label htmlFor={`${uid}-account-id`}>用户 ID</label>
+          <input
+            id={`${uid}-account-id`}
+            className="input"
+            value={creating ? "" : member.accountId}
+            placeholder={creating ? "创建后自动生成" : ""}
+            readOnly
+            autoComplete="off"
+          />
+        </div>
       </div>
 
       <div className="field">
@@ -465,6 +469,21 @@ function AccountForm({
         />
         <span className="row-sub">登录名。本实例未配置邮件服务，保存后立即生效。</span>
       </div>
+
+      {needsCurrent && (
+        <div className="field">
+          <label htmlFor={`${uid}-current`}>当前密码</label>
+          <input
+            id={`${uid}-current`}
+            className="input"
+            type="password"
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(event) => setCurrentPassword(event.target.value)}
+          />
+          <span className="row-sub">修改自己的密码需要先验证当前密码。</span>
+        </div>
+      )}
 
       <div className="field">
         <label htmlFor={`${uid}-password`}>{creating ? "初始密码" : "新密码"}</label>
@@ -486,20 +505,23 @@ function AccountForm({
         </span>
       </div>
 
-      {needsCurrent && (
-        <div className="field">
-          <label htmlFor={`${uid}-current`}>当前密码</label>
-          <input
-            id={`${uid}-current`}
-            className="input"
-            type="password"
-            autoComplete="current-password"
-            value={currentPassword}
-            onChange={(event) => setCurrentPassword(event.target.value)}
-          />
-          <span className="row-sub">修改自己的密码需要先验证当前密码。</span>
-        </div>
-      )}
+      <div className="field">
+        <label htmlFor={`${uid}-confirm`}>重复密码</label>
+        <input
+          id={`${uid}-confirm`}
+          className="input"
+          type="password"
+          autoComplete="new-password"
+          value={confirmPassword}
+          placeholder={creating ? "再输入一次" : "留空则不修改"}
+          onChange={(event) => setConfirmPassword(event.target.value)}
+        />
+        {mismatch && (
+          <span className="error-text" role="alert">
+            两次输入的密码不一致。
+          </span>
+        )}
+      </div>
 
       {canEditRole && (
         <div className="field">

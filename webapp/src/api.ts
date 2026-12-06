@@ -136,7 +136,7 @@ export interface SessionUser {
   id: string
   name: string
   email: string
-  /** The display handle, unique across the instance. */
+  /** The account's minted id, passed through under the key the renderer expects. */
   handle: string
 }
 
@@ -249,8 +249,6 @@ export function friendlyError(err: unknown): string {
     "You cannot change your own role": "不支持修改自己的角色",
     "You cannot delete your own account": "不支持删除自己的账号",
     "You cannot disable your own account": "不支持停用自己的账号",
-    "That handle is already in use": "该用户名已被占用",
-    "Could not allocate a handle": "分配用户名失败，请稍后重试",
     "Could not create the account": "创建账号失败，请稍后重试",
     "Could not save the account": "保存账号失败，请稍后重试",
     "Could not delete the account": "删除账号失败，请稍后重试",
@@ -292,7 +290,6 @@ export function friendlyError(err: unknown): string {
     "The address did not answer with an image": "该地址返回的不是图片",
     "This address does not need the proxy": "该地址无需通过代理访问",
     "Could not check the address": "地址校验失败，请稍后重试",
-    "Could not check the handle": "用户名校验失败，请稍后重试",
     "Could not check the subscription": "订阅状态校验失败，请稍后重试",
     "Could not check the remaining administrators": "管理员数量校验失败，请稍后重试",
     "Could not save the password": "保存密码失败，请稍后重试",
@@ -321,8 +318,6 @@ export function friendlyError(err: unknown): string {
     "newFeedView must be 0..3": "新订阅的视图只能是四个视图之一",
     "pageSize must be one of 30, 50, 100": "每页文章数只能是 30、50 或 100",
     "The preference body could not be read": "偏好设置格式不正确",
-    "the handle may only contain a-z, 0-9, dot, underscore and hyphen, up to 60 characters":
-      "用户名只能包含小写字母、数字、点、下划线和连字符，最长 60 个字符",
     "the name must be at most 120 characters": "昵称最长 120 个字符",
     "the address must be at most 255 characters": "邮箱地址最长 255 个字符",
     "Too many enrolment attempts. Wait a few minutes and try again.": "初始化尝试次数过多，请等待几分钟后重试",
@@ -488,7 +483,6 @@ export async function signOut(): Promise<void> {
 export async function updateAccount(input: {
   email?: string
   name?: string
-  handle?: string
   currentPassword?: string
   newPassword?: string
 }): Promise<void> {
@@ -835,9 +829,10 @@ export async function importOPML(content: string): Promise<ImportOutcome> {
 /** One row of the account list. */
 export interface Member {
   id: string
+  /** Minted once at creation and never editable; the row's stable identity. */
+  accountId: string
   email: string
   name: string
-  handle: string
   role: MemberRole
   disabled: boolean
   /** True for the signed-in account, so the row can say "you" and offer no destructive action. */
@@ -865,9 +860,8 @@ export async function listMembers(): Promise<Member[]> {
 export async function createMember(input: {
   email: string
   password: string
-  name?: string
   /** Left out, the server derives one from the address. */
-  handle?: string
+  name?: string
   role?: MemberRole
 }): Promise<Member> {
   const body = await request<{ member: Member }>("/api/v1/members", {
@@ -881,7 +875,6 @@ export async function createMember(input: {
 export interface MemberPatch {
   name?: string
   email?: string
-  handle?: string
   /** A new password. The account's other logins are signed out when it is set. */
   password?: string
   role?: MemberRole

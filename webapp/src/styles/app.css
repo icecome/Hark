@@ -1852,6 +1852,36 @@ body.is-resizing * {
   color: var(--hs-ink-2);
 }
 
+/* Two short fields on one line. The account form's name and id are both a word long, and stacking
+ * them leaves the pane looking like a column of one-word answers. Below 560px they stack again:
+ * two 34px inputs side by side on a phone are narrower than the words in their labels. */
+.field-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--hs-space-3);
+}
+
+@media (max-width: 560px) {
+  .field-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A value the reader copies rather than edits: the account id. It keeps the input shape so it lines
+ * up with its neighbour, and takes the muted plate so it does not read as a field to fill. `readonly`
+ * rather than `disabled` on purpose: a disabled input is skipped by tab order and cannot be copied
+ * with the keyboard, and copying this value is the only thing anyone does with it. */
+.input[readonly] {
+  color: var(--hs-ink-2);
+  background-color: var(--hs-surface-2);
+  cursor: text;
+}
+
+.input[readonly]:focus {
+  border-color: var(--hs-line-2);
+  outline: none;
+}
+
 .input,
 .select {
   width: 100%;
