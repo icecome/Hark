@@ -11,9 +11,12 @@ import (
 	"time"
 )
 
-// maxImage caps a proxied image. Feed icons and avatars are small; the limit exists so a URL that
-// points at a large file cannot be used to pull megabytes through the reader.
-const maxImage = 2 << 20
+// maxImage caps a proxied image. Feed icons and avatars are small, but this endpoint also serves
+// article pictures: a 2000px Weibo photo is routinely 1–4MB, and 10 of the 159 distinct pictures
+// in the fixture database are over 2MB. A cap below them turned the whole tile into a 502, which
+// the reader saw as a blank square. 8MB covers every picture in that set with room to spare and
+// still refuses a URL that points at a large file.
+const maxImage = 8 << 20
 
 // ErrNotImage means the address answered with something that is not an image.
 var ErrNotImage = errors.New("that address did not answer with an image")

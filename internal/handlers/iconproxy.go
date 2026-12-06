@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -100,3 +101,55 @@ func proxyImageURL(raw string) string {
 	}
 	return "/api/v1/icon?u=" + url.QueryEscape(raw)
 }
+
+// thumbImage asks the CDN for a smaller copy of a picture, for the slots that are a few hundred
+// pixels wide.
+//
+// This is about bytes, not pixels. A Weibo post's lead picture is served from `/mw2000/` — 2000px
+// wide — and a masonry card is 260–320px; the browser downloads 49MB to fill 30 cards at 300px
+// each, which is what makes the social view the slowest screen in the app. The same photo at
+// `/mw690/` is 12% of the bytes and still twice the widest card.
+//
+// Two hosts, two spellings, both measured against the live CDNs:
+//
+//	sinaimg.cn   /mw2000/, /large/, /woriginal/, /orj1080/, /mw1024/ → /mw690/
+//	hdslb.com    no suffix → append `@480w_1e_1c` (480 wide, keep ratio)
+//
+// `/large/` and `/woriginal/` are 6.1MB and 1.8MB for the same photo that `/mw690/` serves in
+// 153KB, so the mapping is by width prefix rather than by "already small enough".
+//
+// Anything else is returned unchanged. The callers keep the original URL for the full-size view, so
+// this never decides what the lightbox shows — only what the grid downloads.
+func thumbImage(raw string) string {
+	if raw == "" {
+		return raw
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Host == "" {
+		return raw
+	}
+
+	host := strings.ToLower(parsed.Hostname())
+	switch {
+	case host == "sinaimg.cn" || strings.HasSuffix(host, ".sinaimg.cn"):
+		for _, prefix := range sinaWidthPrefixes {
+			if strings.HasPrefix(parsed.Path, prefix) {
+				parsed.Path = "/mw690/" + parsed.Path[len(prefix):]
+				return parsed.String()
+			}
+		}
+	case host == "hdslb.com" || strings.HasSuffix(host, ".hdslb.com"):
+		// An address that already carries a transform (`@264w_264h_1e_1c`) was sized by the feed,
+		// and an emote or avatar is already small. Rewriting either would either double the
+		// transform or ask a 96px file to become 480.
+		if strings.Contains(parsed.Path, "@") || strings.Contains(parsed.Path, "/emote/") || strings.Contains(parsed.Path, "/face/") {
+			return raw
+		}
+		parsed.Path += "@480w_1e_1c"
+		return parsed.String()
+	}
+	return raw
+}
+
+// sinaWidthPrefixes are the size segments Weibo's image host puts in front of the file name.
+var sinaWidthPrefixes = []string{"/mw2000/", "/mw1024/", "/orj1080/", "/woriginal/", "/large/"}

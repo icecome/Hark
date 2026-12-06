@@ -83,10 +83,22 @@ type APIEntry struct {
 	PublishedAt string `json:"publishedAt"`
 	Read        bool   `json:"read"`
 	Starred     bool   `json:"starred"`
-	// Image is a lead picture for the row: the feed's own enclosure if it has one, otherwise the
-	// first picture in the summary. Empty when the article carries none.
-	Image   string `json:"image"`
-	Content string `json:"content,omitempty"`
+	// Image is a lead picture for the row, sized for a grid tile: the feed's own enclosure if it
+	// has one, otherwise the first picture in the summary. Empty when the article carries none.
+	//
+	// It is the thumbnail, not the original. `imageFull` is what the lightbox opens.
+	Image string `json:"image"`
+	// ImageFull is the same picture at the publisher's size, for the full-size view. Empty when
+	// Image is empty, and identical to Image when no smaller copy exists.
+	ImageFull string `json:"imageFull"`
+	// Images are the article's pictures at tile size, in document order, for the social timeline:
+	// a Weibo post is up to nine pictures and a card that shows only the first throws the rest
+	// away. Empty on a view that draws one picture per article, and on an article with none.
+	Images []string `json:"images,omitempty"`
+	// ImagesFull is the same list at the publisher's size, index for index. Empty whenever Images
+	// is, and each element is identical to its `Images` counterpart when no smaller copy exists.
+	ImagesFull []string `json:"imagesFull,omitempty"`
+	Content    string   `json:"content,omitempty"`
 }
 
 // APIEntryDetail is one article with its full text.
@@ -331,6 +343,8 @@ func (h *APIServer) Feeds(c *gin.Context) {
 //	limit       1..100, default 30
 //	before      cursor from a previous page
 //	withContent "true" to include the body in each item
+//	withImages  "true" to include every picture of an article (`images` / `imagesFull`), for the
+//	            social timeline; omitted leaves them out and the payload stays one picture per row
 func (h *APIServer) Entries(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 
@@ -376,7 +390,10 @@ func (h *APIServer) Entries(c *gin.Context) {
 	}
 
 	withContent := c.Query("withContent") == "true"
-	items, err := h.assemble(user.ID, rows, withContent)
+	items, err := h.assemble(user.ID, rows, assembleOptions{
+		withContent: withContent,
+		withImages:  c.Query("withImages") == "true",
+	})
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "db_error", "Could not load the article state")
 		return
@@ -538,6 +555,16 @@ func formatEntryCursor(published time.Time, id string) string {
 	return published.UTC().Format(time.RFC3339) + "|" + id
 }
 
+// assembleOptions says how much of each article the caller wants back.
+type assembleOptions struct {
+	// withContent includes the feed's body in each item.
+	withContent bool
+	// withImages includes every picture of an article, for the social timeline. Off elsewhere:
+	// the list and the search view draw one picture per row, and an array nothing reads is bytes
+	// on every page.
+	withImages bool
+}
+
 // assemble turns entry rows into API items with their per-viewer state.
 //
 // Three queries total, regardless of how many entries: feeds, read marks and stars are fetched in
@@ -546,7 +573,7 @@ func formatEntryCursor(published time.Time, id string) string {
 // The error is returned rather than swallowed. Treating a failed read-mark query as "nothing is
 // read" answers 200 with every article unread, which the reader sees as their own marks being lost
 // — the kind of defect that gets blamed on a cache and never reported.
-func (h *APIServer) assemble(userID string, rows []models.Entry, withContent bool) ([]APIEntry, error) {
+func (h *APIServer) assemble(userID string, rows []models.Entry, opts assembleOptions) ([]APIEntry, error) {
 	if len(rows) == 0 {
 		return []APIEntry{}, nil
 	}
@@ -598,6 +625,29 @@ func (h *APIServer) assemble(userID string, rows []models.Entry, withContent boo
 	out := make([]APIEntry, 0, len(rows))
 	for i := range rows {
 		e := &rows[i]
+		// The lead picture goes through the same rewrite as an icon: the hosts that refuse a
+		// foreign Referer refuse it for article pictures too, and a picture view made of broken
+		// boxes is worse than the extra hop through this server.
+		//
+		// The grid gets the CDN's smaller copy; the full-size view keeps the original. Both go
+		// through the proxy rewrite, so a hotlink-protected host is served the same way in both.
+		var lead string
+		var pics []string
+		if opts.withImages {
+			// One scan answers both questions: the timeline needs the list, and the list starts
+			// with the same picture the single-image views use.
+			pics = leadImages(e.Media, e.Description, e.Content, maxEntryImages)
+			if len(pics) == 0 {
+				if poster := videoPoster(e.Content); poster != "" {
+					pics = []string{poster}
+				}
+			}
+			if len(pics) > 0 {
+				lead = pics[0]
+			}
+		} else {
+			lead = leadImage(e.Media, e.Description, e.Content)
+		}
 		item := APIEntry{
 			ID:          e.ID,
 			FeedID:      e.FeedID,
@@ -612,13 +662,22 @@ func (h *APIServer) assemble(userID string, rows []models.Entry, withContent boo
 			PublishedAt: e.PublishedAt.UTC().Format(time.RFC3339),
 			Read:        read[e.ID],
 			Starred:     starred[e.ID],
-			Image:       leadImage(e.Media, e.Description, e.Content),
+			Image:       proxyImageURL(thumbImage(lead)),
+			ImageFull:   proxyImageURL(lead),
+		}
+		if len(pics) > 0 {
+			item.Images = make([]string, len(pics))
+			item.ImagesFull = make([]string, len(pics))
+			for j, src := range pics {
+				item.Images[j] = proxyImageURL(thumbImage(src))
+				item.ImagesFull[j] = proxyImageURL(src)
+			}
 		}
 		// An untitled entry is better identified by its link than by an empty row.
 		if item.Title == "" {
 			item.Title = e.URL
 		}
-		if withContent {
+		if opts.withContent {
 			item.Content = e.Content
 			if item.Content == "" {
 				item.Content = e.ReadabilityContent
@@ -638,14 +697,58 @@ type mediaItem struct {
 // leadImage picks one picture for a list row.
 //
 // Enclosures come first because a podcast or a photo feed states its lead image explicitly. Only
-// then does the summary get scanned, and only as far as the first <img>: a row shows one thumbnail,
-// and tokenising every summary to the end would cost more than the feature is worth.
+// then does the summary get scanned, and only until the first usable <img>: a row shows one
+// thumbnail, and tokenising every summary to the end would cost more than the feature is worth.
 //
 // The scan is a tokenizer rather than a regular expression. `<img[^>]+src=...` matches the "src"
 // inside "data-src" first, so a lazy-loaded image (the common case in modern feeds) resolved to the
 // placeholder instead of the picture, and an attribute value containing ">" made the pattern miss
 // the tag entirely. golang.org/x/net/html is already a dependency for feedtext and icon parsing.
+//
+// Decorative glyphs are skipped rather than taken as the picture. Weibo writes its inline cards as
+// `<span class="url-icon"><img style="width:1rem" src="…/timeline_card_small_video_default.png">`,
+// and Bilibili writes an emote as `<img alt="[妙啊]" src="…/bfs/emote/…png">`; both are punctuation
+// inside a sentence, not a picture of the article. Taking the first one put a 42px blue camera in
+// the thumbnail slot of thirty entries — in a masonry card it is blown up to the full column width
+// and reads as a rendering bug. Skipping them also finds the real picture behind them: of the 36
+// entries affected, 32 resolve to the next image in the body or to the video poster.
 func leadImage(media, description, content string) string {
+	if pics := leadImages(media, description, content, 1); len(pics) > 0 {
+		return pics[0]
+	}
+	// A video post has no <img> of its own but usually states a poster frame. It is a real picture
+	// of the article, so it is the last resort before leaving the slot empty.
+	return videoPoster(content)
+}
+
+// leadImages collects the pictures of one article, in document order.
+//
+// The list view needs one, the social timeline needs all of them: a Weibo post is up to nine
+// pictures, and a card that shows only the first throws the rest away. The cap is nine because that
+// is the most the timeline's grid draws; a tenth would be an image nobody can see.
+//
+// Order is enclosure first (the feed stated it explicitly), then the summary, then the body, and
+// duplicates are dropped: the same picture usually appears in both the description and the content.
+func leadImages(media, description, content string, limit int) []string {
+	if limit <= 0 {
+		return nil
+	}
+	out := make([]string, 0, limit)
+	seen := make(map[string]struct{}, limit)
+
+	add := func(src string) bool {
+		src = strings.TrimSpace(src)
+		if src == "" {
+			return len(out) >= limit
+		}
+		if _, dup := seen[src]; dup {
+			return false
+		}
+		seen[src] = struct{}{}
+		out = append(out, src)
+		return len(out) >= limit
+	}
+
 	var items []mediaItem
 	if media != "" && json.Unmarshal([]byte(media), &items) == nil {
 		for _, item := range items {
@@ -653,27 +756,123 @@ func leadImage(media, description, content string) string {
 				continue
 			}
 			if item.Type == "" || strings.HasPrefix(strings.ToLower(item.Type), "image/") {
-				return item.URL
+				if add(item.URL) {
+					return out
+				}
 			}
 		}
 	}
 
 	for _, source := range []string{description, content} {
-		if src := firstImageSrc(source); src != "" {
-			return src
+		for _, src := range imageSrcs(source, limit-len(out)) {
+			if add(src) {
+				return out
+			}
 		}
+	}
+	return out
+}
+
+// imageSrcs returns up to `limit` picture sources from a fragment, in order.
+//
+// The scan starts at the first "<img" rather than at the beginning of the document: a feed body is
+// mostly markup this does not care about, and skipping ahead is what keeps the cost proportional to
+// the pictures rather than to the article.
+func imageSrcs(fragment string, limit int) []string {
+	if limit <= 0 {
+		return nil
+	}
+	at := strings.Index(strings.ToLower(fragment), "<img")
+	if at < 0 {
+		return nil
+	}
+
+	out := make([]string, 0, limit)
+	z := html.NewTokenizer(strings.NewReader(fragment[at:]))
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			return out
+		case html.StartTagToken, html.SelfClosingTagToken:
+			name, hasAttr := z.TagName()
+			if string(name) != "img" || !hasAttr {
+				continue
+			}
+			var src, style, class, alt string
+			for {
+				key, val, more := z.TagAttr()
+				switch string(key) {
+				case "src":
+					src = string(val)
+				case "style":
+					style = string(val)
+				case "class":
+					class = string(val)
+				case "alt":
+					alt = string(val)
+				}
+				if !more {
+					break
+				}
+			}
+			if isDecorativeGlyph(src, style, class, alt) {
+				continue
+			}
+			if src = strings.TrimSpace(src); src != "" {
+				out = append(out, src)
+			}
+			if len(out) >= limit {
+				return out
+			}
+		}
+	}
+}
+
+// firstImageSrc returns the src of the first <img> in a fragment that is a picture, or "".
+func firstImageSrc(fragment string) string {
+	if srcs := imageSrcs(fragment, 1); len(srcs) > 0 {
+		return srcs[0]
 	}
 	return ""
 }
 
-// firstImageSrc returns the src of the first <img> in a fragment, or "".
+// isDecorativeGlyph reports whether an <img> is punctuation in a sentence rather than a picture.
 //
-// The search starts at the first "<img" rather than at the beginning of the document: tokenising
-// the whole summary to find one tag is wasted work on a list of thirty rows, and the index lookup
-// is what keeps the original "only the first image" decision intact.
-func firstImageSrc(fragment string) string {
+// Three shapes, all measured on the fixture database rather than guessed:
+//
+//	style="width: 1rem;height: 1rem"   Weibo's inline card icon (42 of the 46 glyphs found)
+//	class="url-icon" / "icon-link"     the same icon, in the two wrappers Weibo uses
+//	alt="[妙啊]" on a /bfs/emote/ path  a Bilibili emote, which the site itself renders as text
+//
+// The alt test is paired with the path on purpose: a real picture can carry alt text too (58 of
+// them carry "图片"), and an entry whose only image is a picture with a bracketed alt should keep
+// it. The bracket plus the emote path is what identifies the glyph.
+func isDecorativeGlyph(src, style, class, alt string) bool {
+	if strings.Contains(strings.ToLower(style), "1rem") {
+		return true
+	}
+	lowered := strings.ToLower(class)
+	if strings.Contains(lowered, "url-icon") || strings.Contains(lowered, "icon-link") {
+		return true
+	}
+	return isBracketedAlt(alt) && strings.Contains(strings.ToLower(src), "/emote/")
+}
+
+// isBracketedAlt matches the short "[大笑]" form a chat emote carries.
+func isBracketedAlt(alt string) bool {
+	alt = strings.TrimSpace(alt)
+	if len(alt) < 3 || alt[0] != '[' || alt[len(alt)-1] != ']' {
+		return false
+	}
+	// The inner text is a name, not a sentence: eight runes covers every emote in the fixtures
+	// while a bracketed caption like "[图片][图片]" stays longer and is not matched.
+	return len([]rune(alt[1:len(alt)-1])) <= 8
+}
+
+// videoPoster returns the poster frame of the first <video> in a fragment, or "".
+func videoPoster(fragment string) string {
 	lower := strings.ToLower(fragment)
-	at := strings.Index(lower, "<img")
+	at := strings.Index(lower, "<video")
 	if at < 0 {
 		return ""
 	}
@@ -685,21 +884,19 @@ func firstImageSrc(fragment string) string {
 			return ""
 		case html.StartTagToken, html.SelfClosingTagToken:
 			name, hasAttr := z.TagName()
-			if string(name) != "img" || !hasAttr {
+			if string(name) != "video" || !hasAttr {
 				continue
 			}
-			var src string
 			for {
 				key, val, more := z.TagAttr()
-				switch string(key) {
-				case "src":
-					src = string(val)
+				if string(key) == "poster" {
+					return strings.TrimSpace(string(val))
 				}
 				if !more {
 					break
 				}
 			}
-			return strings.TrimSpace(src)
+			return ""
 		}
 	}
 }
@@ -721,7 +918,7 @@ func (h *APIServer) Entry(c *gin.Context) {
 		return
 	}
 
-	items, err := h.assemble(user.ID, []models.Entry{entry}, true)
+	items, err := h.assemble(user.ID, []models.Entry{entry}, assembleOptions{withContent: true})
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "db_error", "Could not load the article state")
 		return
@@ -802,10 +999,16 @@ func (h *APIServer) Search(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "db_error", "Could not run the search")
 		return
 	}
-	items, err := h.assemble(user.ID, rows, false)
+	items, err := h.assemble(user.ID, rows, assembleOptions{})
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "db_error", "Could not load the article state")
 		return
 	}
 	c.JSON(http.StatusOK, APIPage{Items: items})
 }
+
+// maxEntryImages caps the pictures one article contributes to the social timeline.
+//
+// Nine is the most the timeline's grid draws for one post — the same number a Weibo post can carry
+// — so a tenth would be an image nobody can see, and every one of them is a URL in the payload.
+const maxEntryImages = 9

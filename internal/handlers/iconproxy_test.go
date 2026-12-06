@@ -64,3 +64,34 @@ func TestProxyImageURL(t *testing.T) {
 		}
 	}
 }
+
+// The grid downloads a CDN-sized copy; the full-size view keeps the original. The two hosts spell
+// it differently, so each mapping is asserted rather than assumed.
+func TestThumbImage(t *testing.T) {
+	cases := map[string]string{
+		// Weibo: every width prefix in front of the file name becomes the 690px one. /large/ is
+		// 6.1MB and /woriginal/ 1.8MB for a photo /mw690/ serves in 153KB, so the mapping is by
+		// prefix and not by "already small enough".
+		"https://tvax4.sinaimg.cn/mw2000/x.jpg":  "https://tvax4.sinaimg.cn/mw690/x.jpg",
+		"https://wx1.sinaimg.cn/large/x.jpg":     "https://wx1.sinaimg.cn/mw690/x.jpg",
+		"https://wx1.sinaimg.cn/woriginal/x.jpg": "https://wx1.sinaimg.cn/mw690/x.jpg",
+		"https://wx1.sinaimg.cn/orj1080/x.jpg":   "https://wx1.sinaimg.cn/mw690/x.jpg",
+		"https://wx1.sinaimg.cn/mw1024/x.jpg":    "https://wx1.sinaimg.cn/mw690/x.jpg",
+		"https://wx1.sinaimg.cn/mw690/x.jpg":     "https://wx1.sinaimg.cn/mw690/x.jpg",
+		// Bilibili: no size segment, so one is appended.
+		"https://i2.hdslb.com/bfs/archive/x.jpg": "https://i2.hdslb.com/bfs/archive/x.jpg@480w_1e_1c",
+		// Already transformed by the feed, or already small.
+		"https://i0.hdslb.com/bfs/new_dyn/x.jpg@264w_264h_1e_1c": "https://i0.hdslb.com/bfs/new_dyn/x.jpg@264w_264h_1e_1c",
+		"https://i0.hdslb.com/bfs/emote/x.png":                   "https://i0.hdslb.com/bfs/emote/x.png",
+		"https://i0.hdslb.com/bfs/face/x.jpg":                    "https://i0.hdslb.com/bfs/face/x.jpg",
+		// Hosts the CDN does not resize are left alone, as is anything that is not a URL.
+		"https://example.com/a.jpg":                      "https://example.com/a.jpg",
+		"https://notsinaimg.cn.example.com/mw2000/x.jpg": "https://notsinaimg.cn.example.com/mw2000/x.jpg",
+		"": "",
+	}
+	for in, want := range cases {
+		if got := thumbImage(in); got != want {
+			t.Errorf("thumbImage(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
