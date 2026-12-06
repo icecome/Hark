@@ -311,18 +311,23 @@ func (h *Admin) CreateUser(c *gin.Context) {
 		return
 	}
 
-	handle, err := uniqueHandle(h.store, email, "")
+	key, err := newAccountKey(h.store)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not allocate a handle"})
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not allocate an account id"})
 		return
+	}
+
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		name = deriveName(email)
 	}
 
 	user := &models.User{
 		ID:           newID(),
 		Email:        email,
 		PasswordHash: passwordHash,
-		Name:         req.Name,
-		Handle:       handle,
+		Name:         name,
+		AccountKey:   key,
 		Role:         models.RoleUser,
 	}
 	if err := h.store.CreateUser(user); err != nil {

@@ -164,7 +164,6 @@ func (h *Auth) Login(c *gin.Context) {
 type UpdateProfileRequest struct {
 	Email           string `json:"email"`
 	Name            string `json:"name"`
-	Handle          string `json:"handle"`
 	CurrentPassword string `json:"currentPassword"`
 	NewPassword     string `json:"newPassword"`
 }
@@ -232,28 +231,6 @@ func (h *Auth) UpdateProfile(c *gin.Context) {
 			return
 		}
 		user.Name = name
-	}
-	if req.Handle != "" {
-		handle := strings.ToLower(strings.TrimSpace(req.Handle))
-		if handle != user.Handle {
-			if err := validateHandle(handle); err != nil {
-				c.JSON(http.StatusBadRequest, gin.H{"code": 1001, "message": err.Error()})
-				return
-			}
-			// The column is unique. Without this check a second account picking the same handle
-			// hits the constraint and the caller sees "Could not save the account" — a 500 for what
-			// is an ordinary conflict, with no way to tell what to change.
-			taken, err := h.store.HandleTaken(handle, user.ID)
-			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{"code": 1500, "message": "Could not check the handle"})
-				return
-			}
-			if taken {
-				c.JSON(http.StatusConflict, gin.H{"code": 1005, "message": "That handle is already in use"})
-				return
-			}
-			user.Handle = handle
-		}
 	}
 
 	if err := h.store.SaveUser(user); err != nil {

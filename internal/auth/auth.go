@@ -102,6 +102,45 @@ func CheckPassword(storedHash, plain string) error {
 	return nil
 }
 
+// accountKeyAlphabet is what an account id is made of: digits and lower-case letters. No vowels
+// are removed and no case folding is involved — the value is read off a screen and typed back, and
+// an alphabet with one case has nothing to get wrong.
+const accountKeyAlphabet = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+// accountKeyLen is 16 characters of that alphabet, about 82 bits.
+const accountKeyLen = 16
+
+// NewAccountKey mints the opaque identifier an account carries for its whole life.
+//
+// 16 base36 characters, about 82 bits: wide enough that a collision is not something to plan
+// around, short enough to read out or paste into a support message. It is deliberately not a UUID:
+// there is no registry to interop with, and the dashed hex form is longer to say and easier to
+// mistype.
+//
+// This is not a credential. Nothing authenticates with it and nothing looks an account up by it; it
+// exists so an account keeps a stable name when its display name changes.
+func NewAccountKey() (string, error) {
+	out := make([]byte, 0, accountKeyLen)
+	buf := make([]byte, 32)
+	for len(out) < accountKeyLen {
+		if _, err := rand.Read(buf); err != nil {
+			return "", fmt.Errorf("read random: %w", err)
+		}
+		for _, b := range buf {
+			// 252 is 36*7, so bytes below it are uniform over the alphabet. The top four are
+			// dropped rather than taken modulo, which would make the first few letters likelier.
+			if b >= 252 {
+				continue
+			}
+			out = append(out, accountKeyAlphabet[b%36])
+			if len(out) == accountKeyLen {
+				break
+			}
+		}
+	}
+	return string(out), nil
+}
+
 // NewToken mints a one-time token and returns it together with the hash to store.
 //
 // 20 random bytes become 32 base32 characters, grouped in fours for legibility; the caller shows

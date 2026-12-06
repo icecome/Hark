@@ -187,12 +187,17 @@ func bootstrapAdmin(st *store.Store, cfg *config.Config) error {
 		return nil
 	}
 
+	key, err := auth.NewAccountKey()
+	if err != nil {
+		return fmt.Errorf("create account id: %w", err)
+	}
+
 	user := &models.User{
-		ID:     randomID(),
-		Email:  models.DefaultAdminEmail,
-		Name:   "Administrator",
-		Handle: "admin",
-		Role:   models.RoleAdmin,
+		ID:         randomID(),
+		Email:      models.DefaultAdminEmail,
+		Name:       "Administrator",
+		AccountKey: key,
+		Role:       models.RoleAdmin,
 		// PasswordHash stays empty on purpose.
 	}
 	if err := st.CreateUser(user); err != nil {

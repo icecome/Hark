@@ -22,7 +22,7 @@ func preferenceFixture(t *testing.T, st *store.Store) *models.User {
 	t.Helper()
 	user := &models.User{
 		ID: "u-prefs", Email: "prefs@example.com", PasswordHash: "x",
-		Handle: "prefs", Role: models.RoleUser,
+		AccountKey: "prefs", Role: models.RoleUser,
 	}
 	if err := st.DB().Create(user).Error; err != nil {
 		t.Fatalf("create user: %v", err)

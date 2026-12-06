@@ -44,8 +44,8 @@ func fixture(t *testing.T, st *store.Store) (owner, other *models.User, entry *m
 	t.Helper()
 	db := st.DB()
 
-	owner = &models.User{ID: "u-owner", Email: "owner@example.com", PasswordHash: "x", Handle: "owner", Role: models.RoleUser}
-	other = &models.User{ID: "u-other", Email: "other@example.com", PasswordHash: "x", Handle: "other", Role: models.RoleUser}
+	owner = &models.User{ID: "u-owner", Email: "owner@example.com", PasswordHash: "x", AccountKey: "owner", Role: models.RoleUser}
+	other = &models.User{ID: "u-other", Email: "other@example.com", PasswordHash: "x", AccountKey: "other", Role: models.RoleUser}
 	for _, u := range []*models.User{owner, other} {
 		if err := db.Create(u).Error; err != nil {
 			t.Fatalf("create user: %v", err)

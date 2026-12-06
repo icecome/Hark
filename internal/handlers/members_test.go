@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -24,11 +25,11 @@ func memberFixture(t *testing.T, st *store.Store) (admin, member *models.User) {
 
 	admin = &models.User{
 		ID: "u-admin", Email: "admin@example.com", PasswordHash: "x",
-		Handle: "admin", Role: models.RoleAdmin,
+		AccountKey: "admin", Role: models.RoleAdmin,
 	}
 	member = &models.User{
 		ID: "u-member", Email: "member@example.com", PasswordHash: "x",
-		Handle: "member", Role: models.RoleUser,
+		AccountKey: "member", Role: models.RoleUser,
 	}
 	for _, u := range []*models.User{admin, member} {
 		if err := st.DB().Create(u).Error; err != nil {
@@ -108,7 +109,7 @@ func TestMembersKeepOneAdministrator(t *testing.T) {
 	// A second administrator exists only for this test to remove; with two, demoting one is legal.
 	second := &models.User{
 		ID: "u-admin2", Email: "admin2@example.com", PasswordHash: "x",
-		Handle: "admin2", Role: models.RoleAdmin,
+		AccountKey: "admin2", Role: models.RoleAdmin,
 	}
 	if err := st.DB().Create(second).Error; err != nil {
 		t.Fatalf("create second admin: %v", err)
@@ -132,7 +133,7 @@ func TestMembersKeepOneAdministrator(t *testing.T) {
 	// has to run before the "not yourself" check rather than instead of it.
 	promoted := &models.User{
 		ID: "u-admin3", Email: "admin3@example.com", PasswordHash: "x",
-		Handle: "admin3", Role: models.RoleAdmin,
+		AccountKey: "admin3", Role: models.RoleAdmin,
 	}
 	if err := st.DB().Create(promoted).Error; err != nil {
 		t.Fatalf("create third admin: %v", err)
@@ -392,7 +393,7 @@ func TestUpdateEditsProfile(t *testing.T) {
 
 	rec := memberCall(t, admin, http.MethodPatch, "/api/v1/members/:id",
 		"/api/v1/members/"+member.ID,
-		`{"name":"Renamed","email":"renamed@example.com","handle":"renamed","password":"NewPass123!"}`,
+		`{"name":"Renamed","email":"renamed@example.com","password":"NewPass123!"}`,
 		handler.Update)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("update: status %d (%s)", rec.Code, rec.Body.String())
@@ -410,8 +411,9 @@ func TestUpdateEditsProfile(t *testing.T) {
 	if payload.Member.Email != "renamed@example.com" {
 		t.Fatalf("email = %q", payload.Member.Email)
 	}
-	if payload.Member.Handle != "renamed" {
-		t.Fatalf("handle = %q", payload.Member.Handle)
+	// The account id is minted once and never changes: editing the profile must leave it alone.
+	if payload.Member.AccountID != "member" {
+		t.Fatalf("accountId = %q, want member", payload.Member.AccountID)
 	}
 
 	// The new password is the one that works, and the old sessions are gone.
@@ -441,7 +443,7 @@ func TestUpdateRefusesDuplicateEmail(t *testing.T) {
 	// which is refused earlier and for a different reason.
 	other := &models.User{
 		ID: "u-other", Email: "other@example.com", PasswordHash: "x",
-		Handle: "other", Role: models.RoleUser,
+		AccountKey: "other", Role: models.RoleUser,
 	}
 	if err := st.DB().Create(other).Error; err != nil {
 		t.Fatalf("create other: %v", err)
@@ -562,17 +564,17 @@ func TestSelfEditsWithoutPasswordKeepSessions(t *testing.T) {
 	}
 }
 
-// TestCreateUsesTheTypedHandle pins the field the create form sends.
+// TestCreateDerivesTheNameFromTheAddress pins what a blank name means.
 //
-// The form has had a handle input since the pane was written, and the server derived one from the
-// address instead: the reader typed a name, saved successfully, and the row showed a different one.
-func TestCreateUsesTheTypedHandle(t *testing.T) {
+// The form's name field says "leave blank to use the address prefix". Deriving it at creation keeps
+// the name put when the address later changes, which deriving it on read would not.
+func TestCreateDerivesTheNameFromTheAddress(t *testing.T) {
 	st := newHandlerDB(t)
 	admin, _ := memberFixture(t, st)
 	handler := NewMembers(st)
 
 	rec := memberCall(t, admin, http.MethodPost, "/api/v1/members", "/api/v1/members",
-		`{"email":"carol@example.com","password":"CarolPass123!","handle":"carol-custom"}`, handler.Create)
+		`{"email":"carol.smith@example.com","password":"CarolPass123!"}`, handler.Create)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("create: status %d (%s)", rec.Code, rec.Body.String())
 	}
@@ -582,8 +584,34 @@ func TestCreateUsesTheTypedHandle(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if payload.Member.Handle != "carol-custom" {
-		t.Fatalf("handle = %q, want carol-custom", payload.Member.Handle)
+	if payload.Member.Name != "carol.smith" {
+		t.Fatalf("name = %q, want carol.smith", payload.Member.Name)
+	}
+	// The account id is minted, not derived from the address: a reader must not be able to guess it.
+	if !regexp.MustCompile(`^[0-9a-z]{16}$`).MatchString(payload.Member.AccountID) {
+		t.Fatalf("accountId = %q, want 16 lower-case base36 characters", payload.Member.AccountID)
+	}
+}
+
+// TestAccountIDSurvivesAnAddressChange pins the reason the id exists.
+func TestAccountIDSurvivesAnAddressChange(t *testing.T) {
+	st := newHandlerDB(t)
+	admin, member := memberFixture(t, st)
+	handler := NewMembers(st)
+
+	before := member.AccountKey
+	rec := memberCall(t, admin, http.MethodPatch, "/api/v1/members/:id",
+		"/api/v1/members/"+member.ID, `{"email":"moved@example.com"}`, handler.Update)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update: status %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	after, err := st.UserByID(member.ID)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if after.AccountKey != before {
+		t.Fatalf("accountId changed from %q to %q", before, after.AccountKey)
 	}
 }
 
@@ -599,9 +627,8 @@ func TestProfileFieldsAreBounded(t *testing.T) {
 		body string
 	}{
 		{"name too long", `{"name":"` + strings.Repeat("b", 300) + `"}`},
-		{"handle too long", `{"handle":"` + long + `"}`},
-		{"handle with a space", `{"handle":"bad handle"}`},
-		{"handle with cjk", `{"handle":"中文"}`},
+		{"email too long", `{"email":"` + strings.Repeat("c", 260) + `@example.com"}`},
+		{"email without an at sign", `{"email":"` + long + `"}`},
 	}
 	for _, tc := range cases {
 		rec := memberCall(t, admin, http.MethodPatch, "/api/v1/members/:id",

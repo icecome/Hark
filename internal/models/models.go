@@ -40,9 +40,14 @@ type User struct {
 	EmailVerifiedAt *time.Time `gorm:"index"`
 	PasswordHash    string     `gorm:"size:255"`
 	Name            string     `gorm:"size:120"`
-	Handle          string     `gorm:"size:60;uniqueIndex"`
-	Role            Role       `gorm:"size:16;not null;default:user;index"`
-	Disabled        bool       `gorm:"not null;default:false;index"`
+	// AccountKey is the account's opaque identifier, minted once when the row is created and never
+	// changed afterwards. It is not a login name and nothing looks an account up by it: the column
+	// exists so an account has a stable handle to quote in logs and support, and so two accounts
+	// sharing a display name stay distinguishable. `column:handle` keeps the original column name;
+	// SQLite cannot rename a column, and the value is a drop-in replacement for the old one.
+	AccountKey string `gorm:"column:handle;size:60;uniqueIndex"`
+	Role       Role   `gorm:"size:16;not null;default:user;index"`
+	Disabled   bool   `gorm:"not null;default:false;index"`
 	// LastLoginAt is when a password sign-in last succeeded. Nil means "never signed in", which is
 	// what an invited account looks like until the holder redeems the token. The member list needs
 	// this to tell an invitation nobody accepted from an account in daily use; deriving it from

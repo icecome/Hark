@@ -40,6 +40,9 @@ func isoPtr(t *time.Time) any {
 
 // SessionUser mirrors AuthUser in the SDK. `role` is deliberately always "pro": the client uses it
 // to decide which features to unlock, and this service has no paid tiers to unlock.
+//
+// `handle` keeps its name because the renderer reads it; the value is the account's minted id, not
+// a login name. There is nothing to sign in with but an address and a password.
 type SessionUser struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
@@ -88,7 +91,7 @@ func NewSessionPayload(user *models.User, ttl time.Duration) SessionPayload {
 			ID:      user.ID,
 			Name:    displayName(user),
 			Email:   user.Email,
-			Handle:  user.Handle,
+			Handle:  user.AccountKey,
 			Image:   nil,
 			Role:    "pro",
 			Bio:     nil,
@@ -100,12 +103,13 @@ func NewSessionPayload(user *models.User, ttl time.Duration) SessionPayload {
 	}
 }
 
+// displayName is what every list and the session payload show for an account.
+//
+// The account id is deliberately not in this chain: it is an opaque identifier, and showing it where
+// a name belongs would make an account look unnamed rather than let it fall back to its address.
 func displayName(user *models.User) string {
 	if user.Name != "" {
 		return user.Name
-	}
-	if user.Handle != "" {
-		return user.Handle
 	}
 	return user.Email
 }

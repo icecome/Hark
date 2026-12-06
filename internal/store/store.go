@@ -93,18 +93,14 @@ func (s *Store) ListUsers() ([]models.User, error) {
 	return users, err
 }
 
-// HandleTaken reports whether another account already uses the handle.
+// AccountKeyTaken reports whether an account already carries this key.
 //
-// The column is unique, so a caller that derives a handle from an address has to check it before
-// inserting: two addresses that differ only after the "@" produce the same local part, and the
-// insert fails with a constraint error that reads like an unrelated database fault.
-func (s *Store) HandleTaken(handle, exceptUserID string) (bool, error) {
-	q := s.db.Model(&models.User{}).Where("LOWER(handle) = ?", strings.ToLower(strings.TrimSpace(handle)))
-	if exceptUserID != "" {
-		q = q.Where("id <> ?", exceptUserID)
-	}
+// The column is unique. Keys are random, so a collision is not something to plan around, but the
+// failure mode is a constraint error on insert that reads like an unrelated database fault; one
+// lookup turns it into a retry.
+func (s *Store) AccountKeyTaken(key string) (bool, error) {
 	var n int64
-	if err := q.Count(&n).Error; err != nil {
+	if err := s.db.Model(&models.User{}).Where("handle = ?", key).Count(&n).Error; err != nil {
 		return false, err
 	}
 	return n > 0, nil

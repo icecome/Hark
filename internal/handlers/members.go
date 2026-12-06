@@ -44,10 +44,12 @@ func NewMembers(st *store.Store) *Members {
 
 // MemberView is one row of the account list.
 type MemberView struct {
-	ID        string `json:"id"`
+	ID string `json:"id"`
+	// AccountID is the opaque identifier minted when the account was created. The pane shows it and
+	// offers no way to edit it; the list is where an administrator reads one off to quote it.
+	AccountID string `json:"accountId"`
 	Email     string `json:"email"`
 	Name      string `json:"name"`
-	Handle    string `json:"handle"`
 	Role      string `json:"role"`
 	Disabled  bool   `json:"disabled"`
 	IsSelf    bool   `json:"isSelf"`
@@ -63,13 +65,13 @@ type MemberView struct {
 // viewMember renders one account.
 func (h *Members) viewMember(user *models.User, selfID string, sessions map[string]int) MemberView {
 	view := MemberView{
-		ID:       user.ID,
-		Email:    user.Email,
-		Name:     displayName(user),
-		Handle:   user.Handle,
-		Role:     string(user.Role),
-		Disabled: user.Disabled,
-		IsSelf:   user.ID == selfID,
+		ID:        user.ID,
+		AccountID: user.AccountKey,
+		Email:     user.Email,
+		Name:      displayName(user),
+		Role:      string(user.Role),
+		Disabled:  user.Disabled,
+		IsSelf:    user.ID == selfID,
 	}
 	// A successful query answers zero for an account with no logins; only a failed one is unknown,
 	// and that is signalled by a nil map rather than by an empty one.
@@ -149,12 +151,10 @@ func (h *Members) List(c *gin.Context) {
 type CreateMemberRequest struct {
 	Email    string `json:"email" binding:"required"`
 	Password string `json:"password" binding:"required"`
-	Name     string `json:"name"`
-	// Handle is optional. Absent, one is derived from the address; present, it is used as typed
-	// (lowercased) after the same checks the edit path applies. The form has a field for it, and a
-	// field the server silently ignores is worse than no field at all.
-	Handle string `json:"handle"`
-	Role   string `json:"role"`
+	// Name is the display name. Blank means "derive one from the address", which is what the form's
+	// empty placeholder promises.
+	Name string `json:"name"`
+	Role string `json:"role"`
 }
 
 // Create answers POST /api/v1/members: an administrator makes an account that can sign in now.
@@ -217,28 +217,16 @@ func (h *Members) Create(c *gin.Context) {
 		return
 	}
 
-	handle := strings.ToLower(strings.TrimSpace(req.Handle))
-	if handle != "" {
-		if err := validateHandle(handle); err != nil {
-			fail(c, http.StatusBadRequest, "bad_request", err.Error())
-			return
-		}
-		taken, err := h.store.HandleTaken(handle, "")
-		if err != nil {
-			fail(c, http.StatusInternalServerError, "db_error", "Could not check the handle")
-			return
-		}
-		if taken {
-			fail(c, http.StatusConflict, "handle_taken", "That handle is already in use")
-			return
-		}
-	} else {
-		derived, err := uniqueHandle(h.store, email, "")
-		if err != nil {
-			fail(c, http.StatusInternalServerError, "db_error", "Could not allocate a handle")
-			return
-		}
-		handle = derived
+	// A blank name is derived from the address once, here. Deriving it on read instead would make
+	// the name change when the address does, which is the one thing a name must not do.
+	if name == "" {
+		name = deriveName(email)
+	}
+
+	key, err := newAccountKey(h.store)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "db_error", "Could not allocate an account id")
+		return
 	}
 
 	member := &models.User{
@@ -246,7 +234,7 @@ func (h *Members) Create(c *gin.Context) {
 		Email:        email,
 		PasswordHash: hash,
 		Name:         name,
-		Handle:       handle,
+		AccountKey:   key,
 		Role:         role,
 	}
 	if err := h.store.CreateUser(member); err != nil {
@@ -276,10 +264,12 @@ func parseRole(raw string) (models.Role, error) {
 // Every field is optional and absent means "leave it alone". The edit form sends the whole profile
 // at once, so one request carries the name, the address and the password; a caller that only wants
 // to flip a switch sends only that.
+//
+// There is no field for the account id: it is minted at creation and never changes, which is the
+// whole point of having one.
 type UpdateMemberRequest struct {
 	Name     string `json:"name"`
 	Email    string `json:"email"`
-	Handle   string `json:"handle"`
 	Password string `json:"password"`
 	// CurrentPassword is required when an account changes its own password. Setting a password on
 	// somebody else's account is an administrator action and does not need it: the administrator
@@ -356,24 +346,6 @@ func (h *Members) Update(c *gin.Context) {
 			target.EmailVerifiedAt = nil
 			changed = true
 		}
-	}
-
-	if handle := strings.ToLower(strings.TrimSpace(req.Handle)); handle != "" && handle != target.Handle {
-		if err := validateHandle(handle); err != nil {
-			fail(c, http.StatusBadRequest, "bad_request", err.Error())
-			return
-		}
-		taken, err := h.store.HandleTaken(handle, target.ID)
-		if err != nil {
-			fail(c, http.StatusInternalServerError, "db_error", "Could not check the handle")
-			return
-		}
-		if taken {
-			fail(c, http.StatusConflict, "handle_taken", "That handle is already in use")
-			return
-		}
-		target.Handle = handle
-		changed = true
 	}
 
 	if req.Password != "" {
