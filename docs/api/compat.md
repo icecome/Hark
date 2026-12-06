@@ -42,7 +42,7 @@
 | 400 | 邮箱无效、用了占位地址 `admin@example.com`、或密码少于 8 位 |
 | 409 | 邮箱已被其他账号占用 |
 
-`handle` 由邮箱本地部分派生且列唯一。两个只在 `@` 之后不同的地址（`icecome@qq.com` 与 `icecome@gmail.com`）会派生同一个 handle，因此服务端在插入前用计数器补后缀（`icecome`、`icecome2`…），而不是让唯一索引报错。
+`get-session` 的 `user.handle` 现在返回账号创建时铸造的标识（16 位小写字母与数字），不是从邮箱派生的登录名。渲染层只是把它当字符串展示，形状不变；列名仍是 `handle`，因为 SQLite 不支持改列名，值是可替换的。
 
 `POST /api/setup/enrol` 是首次初始化的唯一入口，请求体 `{token, email, password}`：
 

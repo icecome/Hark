@@ -142,6 +142,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 
 .field{display:flex;flex-direction:column;gap:var(--s-1)}
 .field + .field{margin-top:var(--s-3)}
+.field-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s-3)}
+.field-pair + .field{margin-top:var(--s-3)}
+.field-pair .field + .field{margin-top:0}
+.input[readonly]{color:var(--ink-2);background:var(--surface-2);cursor:text}
+.input[readonly]:focus{border-color:var(--line-2);outline:none}
 .field > label{font-size:var(--t-12);font-weight:550;color:var(--ink-2)}
 .field > .hint{font-size:var(--t-11);color:var(--ink-4)}
 .input{
@@ -405,13 +410,15 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
             </div>
           </div>
 
-          <div class="field">
-            <label for="c-name">昵称</label>
-            <input class="input" id="c-name" placeholder="可留空，回落到邮箱前缀" />
-          </div>
-          <div class="field">
-            <label for="c-handle">用户名</label>
-            <input class="input" id="c-handle" placeholder="小写字母、数字与连字符" />
+          <div class="field-pair">
+            <div class="field">
+              <label for="c-name">昵称</label>
+              <input class="input" id="c-name" placeholder="可留空，回落到邮箱前缀" />
+            </div>
+            <div class="field">
+              <label for="c-account-id">用户 ID</label>
+              <input class="input" id="c-account-id" placeholder="创建后自动生成" readonly />
+            </div>
           </div>
           <div class="field">
             <label for="c-email">邮箱</label>
@@ -448,13 +455,15 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
             </div>
           </div>
 
-          <div class="field">
-            <label for="e-name">昵称</label>
-            <input class="input" id="e-name" value="Wang" />
-          </div>
-          <div class="field">
-            <label for="e-handle">用户名</label>
-            <input class="input" id="e-handle" value="wang" />
+          <div class="field-pair">
+            <div class="field">
+              <label for="e-name">昵称</label>
+              <input class="input" id="e-name" value="Wang" />
+            </div>
+            <div class="field">
+              <label for="e-account-id">用户 ID</label>
+              <input class="input" id="e-account-id" value="k3m7rb2xwjh5npd" readonly />
+            </div>
           </div>
           <div class="field">
             <label for="e-email">邮箱</label>
@@ -462,9 +471,18 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
             <span class="hint">登录名。实例没有配置邮件服务，改完立即生效。</span>
           </div>
           <div class="field">
+            <label for="e-current">当前密码</label>
+            <input class="input" id="e-current" type="password" />
+            <span class="hint">修改自己的密码需要先验证当前密码。</span>
+          </div>
+          <div class="field">
             <label for="e-password">新密码</label>
             <input class="input" id="e-password" type="password" placeholder="留空则不修改" />
             <span class="hint">留空保持不变；填写后这个账号现有的登录会全部失效。</span>
+          </div>
+          <div class="field">
+            <label for="e-confirm">重复密码</label>
+            <input class="input" id="e-confirm" type="password" placeholder="留空则不修改" />
           </div>
           <div class="field only-admin">
             <label>角色</label>
@@ -572,7 +590,7 @@ function syncMemberCopy() {
   const desc = document.getElementById('account-desc')
   desc.textContent =
     root.dataset.role === 'member'
-      ? '这是你在这个实例上的身份。昵称与用户名对其他账号可见，邮箱只有管理员能看到。'
+      ? '这是你在这个实例上的身份。昵称与其他账号可见，邮箱只有管理员能看到。'
       : '这个实例上的全部账号。每个账号有自己独立的订阅与阅读状态，共享的是同一份抓取结果：同一个源只抓一次，所有订阅它的人都读这一份。'
 }
 new MutationObserver(syncMemberCopy).observe(root, { attributes: true, attributeFilter: ['data-role'] })

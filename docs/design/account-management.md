@@ -104,13 +104,13 @@
 | 订阅、退订、改订阅表现、分类、列表 | 是 | 是 | 现有行为 |
 | 已读、星标、OPML 导入导出（自己的） | 是 | 是 | 现有行为 |
 | 刷新自己的源 | 是 | 是 | 现有行为 |
-| 改自己的名称、用户名、邮箱、密码 | 是 | 是 | 现有行为 |
+| 改自己的昵称、邮箱、密码 | 是 | 是 | 现有行为 |
 | 查看并撤销自己的登录会话 | 是 | 是 | **新增** |
 | 查看账号列表（含邮箱、角色、登录数、最近登录） | 是 | 否 | **新增** |
 | 创建账号（直接设密码与角色） | 是 | 否 | 现有接口，补前端 |
 | 停用 / 启用账号 | 是 | 否 | 现有，补前端 |
 | 改账号角色 | 是 | 否 | **新增** |
-| 编辑账号资料与密码 | 是 | 否 | **新增**：一个 PATCH 覆盖昵称、用户名、邮箱、密码 |
+| 编辑账号资料与密码 | 是 | 否 | **新增**：一个 PATCH 覆盖昵称、邮箱、密码 |
 | 删除账号 | 是 | 否 | **新增** |
 | 查看源健康状态、触发全量刷新 | 是 | 否 | 现有 `/admin/feeds` |
 | 对自己停用、降级、删除 | 否 | — | 见 3.4 |
@@ -166,7 +166,7 @@
 | --- | --- | --- | --- | --- |
 | GET | `/api/v1/members` | 账号列表 | — | `{items: Member[]}`，空时 `[]` |
 | POST | `/api/v1/members` | 创建账号 | `{email, password, name?, role?}` | `{member: Member}` |
-| PATCH | `/api/v1/members/:id` | 改资料、密码、角色或启停 | `{name?, handle?, email?, password?, role?, disabled?}` | `{member: Member}` |
+| PATCH | `/api/v1/members/:id` | 改资料、密码、角色或启停 | `{name?, email?, password?, role?, disabled?}` | `{member: Member}` |
 | DELETE | `/api/v1/members/:id` | 删除账号 | — | `{removedSubscriptions: number}` |
 | GET | `/api/v1/sessions` | 自己的登录列表 | — | `{items: SessionView[]}` |
 | DELETE | `/api/v1/sessions` | 撤销自己的其他登录 | — | `{removed: number}` |
@@ -177,9 +177,9 @@
 ```json
 {
   "id": "7f3a...",
+  "accountId": "k3m7rb2xwjh5npd",
   "email": "member@example.com",
   "name": "Member",
-  "handle": "member",
   "role": "user",
   "disabled": false,
   "createdAt": "2026-12-04T10:00:00Z",
@@ -261,11 +261,11 @@
 
 **创建**（点顶部按钮）
 
-表单**替换**列表，不是盖在它上面：六个字段加一个角色选择，套在列表上会遮住它要对齐的那些行，而 720px 高的设置窗口也放不下「表单 + 一张还看得见的表」。左上角一个返回箭头回列表。
+表单**替换**列表，不是盖在它上面：五个字段加一个角色选择，套在列表上会遮住它要对齐的那些行，而 720px 高的设置窗口也放不下「表单 + 一张还看得见的表」。左上角一个返回箭头回列表。
 
 ```
 ← 创建账号
-昵称 / 用户名 / 邮箱 / 初始密码 / 角色          [取消] [创建账号]
+昵称 / 用户 ID / 邮箱 / 初始密码 / 重复密码 / 角色          [取消] [创建账号]
 ```
 
 **编辑**（行尾「更多」→ 编辑）
@@ -356,9 +356,9 @@ PATCH /api/v1/members/:id {role:"admin"}
 ### 6.3 编辑资料与密码
 
 ```
-PATCH /api/v1/members/:id {name?, handle?, email?, password?, role?}
+PATCH /api/v1/members/:id {name?, email?, password?, role?}
   ├─ 邮箱非法 / 占位地址      → 400
-  ├─ 邮箱或用户名已被占用     → 409
+  ├─ 邮箱已被占用             → 409
   ├─ 密码不足 8 位            → 400
   └─ 成功 → 写字段 → 改过密码则清掉该账号会话（目标是自己时保留当前登录）
 ```
@@ -437,7 +437,7 @@ DELETE /api/v1/members/:id
 | 4 | 接口：`/api/v1/sessions` 三个端点 | 已实施 | 单测验证「别人的会话 id 返回 404」；端到端验证 `current` 只有一条 |
 | 5 | 前端：拆账号页，加 `SecurityPane` 与角色读取 | 已实施 | `npm run build` 通过；管理员与普通账号两种身份分别截图核对 |
 | 6 | 前端：`AccountsPane` | 已实施 | 新建账号 → 立即用该密码登录 → 列表出现 → 普通账号只看得到自己的表单，全链路走通 |
-| 7 | 顺手修：`UpdateProfile` 改 `handle` 未查重（撞唯一索引返回 500） | 已实施 | 用 `store.HandleTaken` 判定，重复返回 409 |
+| 7 | 顺手修：`UpdateProfile` 改 `handle` 未查重（撞唯一索引返回 500） | 已被账号标识方案取代 | 该字段不再由用户填写，改由服务端铸造，查重逻辑随之移除 |
 
 实施中与初稿的三处偏差：
 
@@ -447,7 +447,7 @@ DELETE /api/v1/members/:id
 | `idx_user_role` 索引 | 计划新增 | 未加 | `role` 上已有 `index` tag，`CountLoginableAdmins` 是「角色 + 停用 + 有密码」三条件计数，单列索引对它没有帮助 |
 | `sessions` 表的单条撤销 | 计划给所有行加 `id` | 列已加，历史行为空 | SQLite 加列不能回填雪花值；空 `id` 的行仍能鉴权、仍能被「撤销其他设备」清掉，只是没有单条撤销入口 |
 
-第 7 批是本轮核对时发现的现存缺陷，与账号页重做无关，但同属账号路径：`UpdateProfile` 原本直接赋值 `user.Handle` 后 `SaveUser`，唯一索引冲突会以「Could not save the account」500 的形式出现（[auth.go:226-233](../../internal/handlers/auth.go#L226-L233)）。现在用 `store.HandleTaken` 先判，返回 409。
+第 7 批记录的缺陷（`UpdateProfile` 改 `handle` 未查重，撞唯一索引返回 500）已经随账号标识方案消失：`handle` 列不再接受用户输入，改由服务端在创建时铸造，编辑路径根本不碰它。
 
 ---
 

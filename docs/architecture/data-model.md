@@ -50,7 +50,7 @@
 | `email` | 唯一索引，`size:255` | 登录名 |
 | `email_verified_at` | 可空，索引 | 预留字段，M8 才使用 |
 | `password_hash` | `size:255` | 空表示账号尚未完成初始化 |
-| `handle` | 唯一索引，`size:60` | 渲染层展示用 |
+| `handle` | 唯一索引，`size:60` | 账号标识，16 位小写字母与数字，创建时铸造，不可修改 |
 | `role` | `size:16`，默认 `user`，索引 | `admin` 或 `user` |
 | `disabled` | 默认 `false`，索引 | 停用后不能登录 |
 | `last_login_at` | 可空，索引 | 最后一次密码登录成功的时间；空表示从未登录过 |
