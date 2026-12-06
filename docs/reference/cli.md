@@ -4,7 +4,7 @@
 
 ## 覆盖范围与读者
 
-- 覆盖：服务模式、`-health` 探针、六个维护子命令、退出码约定。
+- 覆盖：服务模式、`-health` 探针、七个维护子命令、退出码约定。
 - 读者：要运维或排查数据问题的维护者。
 - 定义位置：`cmd/hark/main.go`、`cmd/hark/subcommands.go`。
 
@@ -171,7 +171,29 @@ healthcheck:
 | 分批 | 每 50 个源一个事务，避免长时间持有写锁 |
 | 输出 | `prune-feeds: deleted N feeds and M entries`；试运行输出 `would be deleted`；没有孤儿时输出 `no orphan feeds` |
 
-## 9. stats
+## 9. backfill-account-keys
+
+```bash
+./hark backfill-account-keys [--dry-run]
+```
+
+| 参数 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `--dry-run` | 布尔 | false | 只报告会改多少行，不写库 |
+
+作用：把 `users.handle` 列里旧的「邮箱前缀派生值」替换成账号标识（16 位小写字母与数字）。
+
+该列过去是从邮箱本地部分派生的展示用 handle，现在是账号创建时铸造的标识，不可修改、不参与登录。老库里的行仍是旧值，界面上会显示成邮箱前缀，与「铸造的标识」这个语义不符。
+
+判定方式是形状：符合 `^[0-9a-z]{16}$` 的行视为已迁移，其余（包括空串、旧的大写 base32 形式）重写。这个判据只看形状，不看来源——一个恰好是 16 位小写字母数字的旧 handle 会被当成已迁移，实际影响是它继续留在库里，无害。
+
+| 项目 | 说明 |
+| --- | --- |
+| 影响范围 | 只改 `users.handle`，不动昵称、邮箱、密码与会话 |
+| 前置条件 | 停服务。设置页正显示这一列，半迁移的表会同时出现两种值 |
+| 输出 | `backfill-account-keys: rewrote N of M accounts`；试运行输出 `would rewrite` |
+
+## 10. stats
 
 ```bash
 ./hark stats
@@ -191,7 +213,7 @@ healthcheck:
 
 用途：修复后的冒烟检查，以及判断是否需要清理或建索引。
 
-## 10. 在容器内执行
+## 11. 在容器内执行
 
 镜像没有 shell，子命令的调用方式是让容器直接运行二进制：
 
@@ -205,6 +227,7 @@ docker compose exec hark /hark backfill-text --dry-run
 ```bash
 docker compose stop hark
 docker compose run --rm hark /hark backfill-ids
+docker compose run --rm hark /hark backfill-account-keys
 docker compose start hark
 ```
 
@@ -227,7 +250,7 @@ HARK_DATA_DIR=./data ./hark icon-reset
 
 服务本身也必须用同一个 `HARK_DATA_DIR`（或从同一个目录启动），否则改的是一个库、跑的是另一个。容器里这个变量由镜像设为 `/data`，与仓库里的 `data/` 无关。
 
-## 11. 退出码
+## 12. 退出码
 
 | 退出码 | 含义 |
 | --- | --- |
@@ -236,7 +259,7 @@ HARK_DATA_DIR=./data ./hark icon-reset
 
 失败信息以 `hark: <错误>` 形式打印到标准错误。配置校验失败的常见原因见 [docs/operations/troubleshooting.md](../operations/troubleshooting.md)。
 
-## 12. 本地调试可执行文件的构建
+## 13. 本地调试可执行文件的构建
 
 ```bash
 go build -o dist/hark.exe ./cmd/hark

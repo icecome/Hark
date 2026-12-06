@@ -11,8 +11,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 
+	"github.com/hark/hark/internal/auth"
 	"github.com/hark/hark/internal/config"
 	"github.com/hark/hark/internal/database"
 	"github.com/hark/hark/internal/feedtext"
@@ -38,6 +40,8 @@ func runSubcommand(name string, args []string) (handled bool, err error) {
 		return true, backfillSourceHost(args)
 	case "prune-feeds":
 		return true, pruneFeeds(args)
+	case "backfill-account-keys":
+		return true, backfillAccountKeys(args)
 	default:
 		return false, nil
 	}
@@ -532,6 +536,64 @@ func pruneFeeds(args []string) error {
 	}
 
 	fmt.Printf("prune-feeds: deleted %d feeds and %d entries\n", deletedFeeds, deletedEntries)
+	return nil
+}
+
+// backfillAccountKeys gives every existing account the minted id the column now holds.
+//
+// The column used to be a login-style handle derived from the address; it is now an opaque
+// identifier minted once per account. Rows written before that change carry the old derived value,
+// which is both guessable and not what the field means.
+//
+// Run it with the service stopped: the pane shows the id, and a half-migrated table shows two kinds
+// of value in the same column.
+func backfillAccountKeys(args []string) error {
+	fs := flag.NewFlagSet("backfill-account-keys", flag.ContinueOnError)
+	dryRun := fs.Bool("dry-run", false, "report what would change without writing")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	_, db, err := openForMaintenance()
+	if err != nil {
+		return err
+	}
+
+	var users []models.User
+	if err := db.Find(&users).Error; err != nil {
+		return fmt.Errorf("load users: %w", err)
+	}
+
+	// A minted key is 16 characters of the lower-case base36 alphabet NewAccountKey uses. Anything
+	// else is an older value: the derived handle, the upper-case base32 form this column briefly
+	// carried, or the empty string.
+	minted := regexp.MustCompile(`^[0-9a-z]{16}$`)
+
+	changed := 0
+	for i := range users {
+		user := &users[i]
+		if minted.MatchString(user.AccountKey) {
+			continue
+		}
+		changed++
+		if *dryRun {
+			continue
+		}
+		key, err := auth.NewAccountKey()
+		if err != nil {
+			return fmt.Errorf("mint account id: %w", err)
+		}
+		if err := db.Model(&models.User{}).Where("id = ?", user.ID).
+			Update("handle", key).Error; err != nil {
+			return fmt.Errorf("update %s: %w", user.ID, err)
+		}
+	}
+
+	verb := "rewrote"
+	if *dryRun {
+		verb = "would rewrite"
+	}
+	fmt.Printf("backfill-account-keys: %s %d of %d accounts\n", verb, changed, len(users))
 	return nil
 }
 
