@@ -27,10 +27,25 @@
 条目图标是另一条路径，与源图标无关：`internal/handlers/api_v1.go` 的 `leadImage` 依次尝试
 
 1. `Entry.Media` 里的第一个 `image/*`（enclosure 或 media:content）
-2. 摘要里的第一个 `<img src>`
-3. 正文里的第一个 `<img src>`
+2. 摘要里第一个**不是装饰字形**的 `<img src>`
+3. 正文里第一个**不是装饰字形**的 `<img src>`
+4. 正文里第一个 `<video poster>`
 
 这是「文章配图」，不是「源图标」，两者在界面上位置也不同。
+
+**社交视图要的是全部图片，不是一张**：`leadImages` 按同样的顺序与同样的跳过规则收集，最多 9 张（微博九宫格的上限），去重后写进 `images` / `imagesFull`。只有 `withImages=true` 的请求才带这两个字段——一条动态的九张图在文章列表里没人读，放在每页 30 条上就是纯字节。
+
+**跳过装饰字形是 2026-12 补上的**：微博把内联卡片写成 `<span class="url-icon"><img style="width:1rem" src="…/timeline_card_small_video_default.png">`，bilibili 把表情写成 `<img alt="[妙啊]" src="…/bfs/emote/…png">`，两者都是句子里的标点而不是文章的图。只取第一个 `<img>` 时，36 条记录的缩略图位是一张 42px 的蓝色摄像机图标——在时间线的单图位置它被放大到整列宽，读起来像渲染错误。判定条件见 `isDecorativeGlyph`：`style` 含 `1rem`、`class` 含 `url-icon`/`icon-link`、或 `alt` 是方括号短名且路径含 `/emote/`。第三组必须同时看路径，因为 58 张真实配图也带 `alt="图片"`。
+
+跳过之后这 36 条里有 32 条取到了正文里的下一张真图或视频封面，4 条落到首字占位。
+
+**尺寸改写**（`thumbImage`）：`sinaimg.cn` 的 `/mw2000/`、`/large/`、`/woriginal/`、`/orj1080/`、`/mw1024/` 统一换成 `/mw690/`，`hdslb.com` 无尺寸后缀的追加 `@480w_1e_1c`。同一张照片 `/large/` 是 6.1MB、`/woriginal/` 1.8MB、`/mw690/` 153KB，而网格里的一格只有 260–320px。接口的 `image` 是缩略、`imageFull` 是原图，全屏查看读后者。
+
+文章配图同样受防盗链限制，所以两个字段的结果都要过一遍 `proxyImageURL`：`sinaimg.cn`、`hdslb.com`、`doubanio.com` 三个主机按 Referer 判定，浏览器直连必然失败（weibo 的图床拒绝非 weibo 来源，bilibili 的图床拒绝阅读器自身的 origin），改写后由 `/api/v1/icon` 带着站点自己的 Referer 去取。名单与判定只有一处（`internal/icon/referer.go`），文章配图与源图标共用，不新增第二份规则。
+
+代理的单图上限是 8MB（`internal/icon/proxy.go` 的 `maxImage`）。早先取 2MB，是按「图标都很小」定的；这个端点后来也服务文章配图，实测 159 张里有 10 张超过 2MB，超限的返回 502，界面是一个空白格。
+
+前端另有一层降级：`EntryImage` 先发 `no-referrer`，失败再发 `origin`，两次都失败才显示占位块。代理地址只发一次——请求由服务端带着发布方的 Referer 发出，浏览器的策略对它没有影响，重试只是把已知的失败再问一遍。
 
 ### 1.2 缺失判定
 
