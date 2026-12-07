@@ -16,6 +16,7 @@
 | `verify.mjs` | 端到端验收，191 项检查 | 已构建的二进制 | 否 |
 | `inspect.mjs` | 用真实浏览器测量界面结构 | 检出目录中的 Playwright | 是（本机服务） |
 | `check-tokens.mjs` | 静态检查 `webapp` 与 `theme/` 两套 token 的未定义引用与死代码 | 无 | 否 |
+| `check-icon-rules.mjs` | 校验服务端 `iconAssetMarkers` 与前端 `ICON_ASSETS` 两张图标标记表逐项一致；不一致则以非零码退出 | 无 | 否 |
 | `design-fixtures.mjs` | 起一个带固定订阅树的临时实例（含文件夹与同站多源），供界面截图使用 | 已构建的二进制 | 否 |
 | `cdp-shot.mjs` | 用本机 Edge 的 CDP 驱动页面并截图，可带会话 cookie、点击与脚本 | 本机 Edge | 否 |
 | `verify-accent.mjs` | 验证强调色 5 套色板的全部对比度门槛；可从任意色相推导一整套 token | 无 | 否 |

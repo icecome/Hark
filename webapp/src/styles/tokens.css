@@ -218,6 +218,8 @@
   --hs-text-17: 17px;
   --hs-text-20: 20px;
   --hs-text-24: 24px;
+  /* @reserved The large title, reserved for the product name on the "about" pane. No surface draws it yet;
+   * it is a rung of the scale, not a leftover. See docs/design/design-system.md §typography. */
   --hs-text-34: 34px;
 
   --hs-leading-tight: 1.24;
@@ -253,6 +255,9 @@
   --hs-space-6: 24px;
   --hs-space-8: 32px;
   --hs-space-10: 40px;
+  /* @reserved An empty state's vertical breathing room. No rule uses it yet; it closes the 4px grid above
+   * 40px so the next surface that needs a large gap takes this rung instead of inventing a value.
+   * Registered as reserved in docs/design/design-system.md §spacing. */
   --hs-space-12: 48px;
 
   /* ---------------------------------------------------------------- layout */
@@ -328,8 +333,12 @@
 
   /* MD3 emphasised decelerate, cubic-bezier(0.05, 0.7, 0.1, 1), in decimal form. Entering elements
    * decelerate; the page never accelerates anything on its own. */
-  --hs-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --hs-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  /* @reserved The symmetric curve: it accelerates away and decelerates back, which is what a state
+   * change that runs both directions needs. Nothing uses it yet — every transition today either
+   * enters or leaves — so it stays as a documented grade. `check-tokens.mjs` lists it under
+   * RESERVED, not UNUSED, and that listing is expected: keep the rung, not the warning. */
+  --hs-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   /* Press feedback. Apple scales the control under the finger by ~2-6% and calls it done; MD3 uses
    * a state layer and no scale. Here both are used, because a 26px icon hit area is too small for

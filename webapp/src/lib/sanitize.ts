@@ -63,12 +63,6 @@ export function sanitizeArticle(html: string, baseUrl: string): string {
     }
   }
 
-  for (const el of Array.from(root.querySelectorAll<HTMLElement>("a[href]"))) {
-    el.setAttribute("target", "_blank")
-    el.setAttribute("rel", "noreferrer noopener")
-  }
-
-
   // A live photo or a video carries its own still. The frame exists to be clicked, and inside an
   // article the <video> does not play — its provider player only runs on the source page — so the
   // still is what represents the post. It is also the one picture a post of nothing but live
@@ -95,9 +89,75 @@ export function sanitizeArticle(html: string, baseUrl: string): string {
     el.replaceWith(frame)
   }
 
+  for (const el of Array.from(root.querySelectorAll<HTMLElement>("a[href]"))) {
+    el.setAttribute("target", "_blank")
+    el.setAttribute("rel", "noreferrer noopener")
+  }
+
+  // Inline icons are removed here for the same reason the server skips them when it picks a lead
+  // picture: they are punctuation inside a sentence, and in a reading column a 1rem camera glyph
+  // is a 16px speck that looks like a broken image. A picture and a live photo's still stay,
+  // because those are the article's content rather than its decoration.
+  for (const el of Array.from(root.querySelectorAll<HTMLElement>("img"))) {
+    if (isInlineIcon(el)) el.remove()
+  }
+
   return root.innerHTML
 }
 
+/**
+ * File-name fragments that mark an image as a UI asset rather than a picture.
+ *
+ * The server holds the same list as `iconAssetMarkers` in `internal/handlers/api_v1.go`. The two
+ * must hold the same strings: the server decides what reaches the list and the picture wall, this
+ * decides what reaches the reading column, and a marker present on one side only makes a glyph
+ * vanish from one surface and survive in the other.
+ */
+const ICON_ASSETS = ["interface_icon", "_icon.", "icon_", "timeline_card"]
+
+/**
+ * Whether an image in the body is a UI glyph.
+ *
+ * Every rule the server applies when it picks a picture is repeated here, because the two decide
+ * the same question about the same bytes and disagreeing rules show up as a picture that appears in
+ * the list and vanishes from the article, or a 16px camera glyph that survives into the body. The
+ * server reads `internal/handlers/api_v1.go` `isDecorativeGlyph`; the two must change together.
+ *
+ *   class      `url-icon` / `icon-link`: Weibo's inline card and its link icon
+ *   path       a CDN file name that states it is an icon
+ *   emote      a short bracketed alt on a `/emote/` path: Bilibili's chat face
+ *
+ * The size is not consulted. The server only treats a small size as a glyph when an icon class or
+ * an icon path also marks it, and replicating a size test in the browser would drop real figures —
+ * an article's own chart can be 16px wide.
+ */
+function isInlineIcon(el: HTMLElement): boolean {
+  if (hasClass(el, "url-icon") || hasClass(el, "icon-link")) return true
+  const src = (el.getAttribute("src") ?? "").toLowerCase()
+  const file = src.slice(src.lastIndexOf("/") + 1)
+  if (ICON_ASSETS.some((marker) => file.includes(marker))) return true
+  return isBracketedAlt(el.getAttribute("alt") ?? "") && src.includes("/emote/")
+}
+
+/**
+ * Matches the short "[大笑]" form a chat emote carries.
+ *
+ * The inner text is a name, not a sentence: eight runes covers every emote while a bracketed
+ * caption like "[图片][图片]" stays longer and is not matched. The bound is the server's, and it
+ * matters here too — without it a real picture that happens to carry a bracketed caption would be
+ * deleted from the body while the server kept it in the list.
+ */
+function isBracketedAlt(alt: string): boolean {
+  const trimmed = alt.trim()
+  if (trimmed.length < 3) return false
+  if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) return false
+  return Array.from(trimmed.slice(1, -1)).length <= 8
+}
+
+/** Whether the class attribute names `name` as a whole word, not as a substring. */
+function hasClass(el: HTMLElement, name: string): boolean {
+  return (el.getAttribute("class") ?? "").toLowerCase().split(/\s+/).includes(name)
+}
 
 /**
  * Whether a poster-less `<video>` is something a browser can actually play.
@@ -130,6 +190,15 @@ function keepVideoPlayer(el: HTMLElement, base: URL | null): void {
 }
 
 function resolve(value: string, base: URL): string {
+  // The body's pictures arrive as `/api/v1/icon?u=…`: the server already rewrote the hosts that
+  // refuse a foreign Referer. Resolving that against the publisher would turn it into
+  // `https://weibo.com/api/v1/icon?u=…`, a 404 on the publisher's own site.
+  //
+  // Only that one prefix is passed through. A bare `/api/` test handed every other API path the
+  // same treatment, so a feed could write `<img src="/api/v1/entries">` and have the reader's own
+  // browser issue a same-origin request to an endpoint that needs a session — a blind probe of
+  // what this instance exposes. Everything else resolves against the article, as it always did.
+  if (value.startsWith("/api/v1/icon?")) return value
   try {
     return new URL(value, base).toString()
   } catch {

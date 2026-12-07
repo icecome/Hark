@@ -16,6 +16,16 @@
  * expected to consume, and the dark-mode block legitimately redefines names already declared
  * in :root. So `unused` warns instead of failing, while `missing` exits non-zero.
  *
+ * A declared-but-unused token has two possible meanings, and the stylesheet states which one:
+ *
+ *   @reserved on the declaration  a grade of the design system that no surface uses yet
+ *                                 -> listed under RESERVED, never fails
+ *   no marker                     a value left behind by a rename or a removed rule
+ *                                 -> listed under UNUSED, fails under --strict
+ *
+ * The marker exists so the answer to "is this dead?" lives next to the declaration instead of
+ * in the design docs, where every reader had to re-derive it.
+ *
  * Usage:
  *   node scripts/check-tokens.mjs                          # scan webapp/src/styles, exit 1 on missing
  *   node scripts/check-tokens.mjs --strict                 # exit 1 on missing or unused
@@ -193,6 +203,21 @@ for (const [name, source] of sources) {
 const missing = [...used.keys()].filter((token) => !defined.has(token)).sort()
 const unused = [...defined].filter((token) => !used.has(token)).sort()
 
+/**
+ * Tokens declared as reserved grades rather than orphaned values.
+ *
+ * A scale rung (a 34px title, a 48px gap, a symmetric easing curve) can be part of the design
+ * system's vocabulary before any surface uses it. Those are marked in tokens.css with
+ * `@reserved` in the comment above the declaration — see the `--hs-text-34` block. They are
+ * listed separately from the truly unused ones so nobody has to re-derive "is this dead?" from
+ * the design docs every time the check runs, and so a real orphan is not hidden among them.
+ */
+const reserved = new Set(
+  [...tokensSource.matchAll(/@reserved[\s\S]{0,400}?(--[a-z0-9-]+)\s*:/gi)].map((match) => match[1]),
+)
+const reservedUnused = unused.filter((token) => reserved.has(token))
+const orphaned = unused.filter((token) => !reserved.has(token))
+
 const line = (token, where) => `  ${token.padEnd(32)} ${where}`
 
 if (renames.size > 0) {
@@ -207,9 +232,14 @@ if (missing.length > 0) {
   console.log(`MISSING  0  every var(--hs-*) resolves to a declaration in ${TOKENS_FILE}`)
 }
 
-if (unused.length > 0) {
-  console.warn(`\nUNUSED  ${unused.length} token(s) defined but never referenced by var():`)
-  for (const token of unused) console.warn(line(token, TOKENS_FILE))
+if (reservedUnused.length > 0) {
+  console.log(`\nRESERVED  ${reservedUnused.length} token(s) declared with @reserved and not yet used:`)
+  for (const token of reservedUnused) console.log(line(token, TOKENS_FILE))
+}
+
+if (orphaned.length > 0) {
+  console.warn(`\nUNUSED  ${orphaned.length} token(s) defined but never referenced by var():`)
+  for (const token of orphaned) console.warn(line(token, TOKENS_FILE))
 } else {
   console.log("UNUSED   0")
 }
@@ -269,7 +299,10 @@ THEME MISSING  ${themeMissingList.length} token(s) referenced but not defined in
 process.exit(
   missing.length > 0 ||
     themeMissingList.length > 0 ||
-    (process.argv.includes("--strict") && unused.length > 0)
+    // Only an undeclared, unused token fails strict mode. A @reserved grade is declared on
+    // purpose and reported as RESERVED; failing on it would push the next person to delete the
+    // rung instead of keeping the scale whole.
+    (process.argv.includes("--strict") && orphaned.length > 0)
     ? 1
     : 0,
 )
