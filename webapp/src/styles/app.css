@@ -1737,6 +1737,16 @@ body.is-resizing * {
   border-radius: var(--hs-radius-sm);
   overflow: hidden;
   cursor: pointer;
+  /* The frame reserves its box before the picture arrives.
+   *
+   * It used to size itself from the image alone, so between the card rendering and the poster
+   * loading the block had zero height: every card below jumped down as soon as one arrived, and a
+   * poster that never loaded (a publisher refusing the proxy, an offline device) left a card whose
+   * live frame collapsed to nothing - the post read as text followed by unexplained empty space.
+   * A minimum box with the same wash the picture grid uses keeps the shape stable either way. */
+  min-width: 240px;
+  min-height: 180px;
+  background-color: var(--hs-surface-3);
 }
 
 .social-live-image {
@@ -1744,6 +1754,9 @@ body.is-resizing * {
   width: auto;
   max-width: 100%;
   max-height: 520px;
+  min-height: 180px;
+  min-width: 240px;
+  object-fit: contain;
   border-radius: var(--hs-radius-sm);
   background-color: var(--hs-surface-3);
 }
