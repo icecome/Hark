@@ -111,6 +111,20 @@ export interface Entry {
   images?: string[]
   /** The same list at the publisher's size, index for index. Absent whenever `images` is. */
   imagesFull?: string[]
+  /**
+   * The poster frame of the article's live photo or video, at tile size; absent when it has none.
+   *
+   * It is kept apart from `images` because it is not an extra picture: it is the still of the
+   * media the post announces. A Weibo live photo is the only case a post has this and no
+   * pictures at all, which is why the frame is drawn on its own card rather than as a ninth shot.
+   */
+  video?: string
+  /** The media behind `video` is a Weibo live photo rather than an ordinary video. */
+  live?: boolean
+  /** What `videoSrc` points at: `livephoto`, `video` or `embed`. */
+  videoKind?: string
+  /** The playable address of that media, absent when there is none. */
+  videoSrc?: string
   content?: string
 }
 

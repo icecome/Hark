@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 
 import type { Entry } from "../api"
 import { absoluteTime, hostOf } from "../lib/format"
-import { playbackOf } from "../lib/media"
+import { mediaOf } from "../lib/media"
 import { useFocusTrap } from "../hooks/useFocusTrap"
 import { getPopoverRoot } from "../lib/overlays"
 import { EntryImage } from "./EntryImage"
@@ -20,13 +20,15 @@ interface VideoPlayerProps {
 /**
  * The player a video tile opens.
  *
- * Three arms, decided by `playbackOf` from the article URL alone:
+ * Four arms, decided by `mediaOf`: the media the article carries first, the article URL second.
  *
  *   file   a `<video>` on the entry's own URL. `controls` is the whole interface: the browser's
  *          player is keyboard reachable, has a volume control and a fullscreen button, and every
  *          hand-rolled alternative is worse at all three.
  *   embed  an iframe on the provider's player, addressed by an id parsed out of the URL. The id is
  *          what is interpolated, so no feed-supplied string reaches the frame's src verbatim.
+ *   media  the article's own player: a Weibo live photo, or a clip the source embedded. Shown in a
+ *          frame with a live-marker badge when the still behind it is a live photo.
  *   page   no in-place player exists; the layer shows the cover, says so, and offers the original
  *          page. Sending the reader to the site is the honest outcome, not a failure state.
  *
@@ -37,7 +39,7 @@ export function VideoPlayer({ entries, index, onIndex, onClose }: VideoPlayerPro
   const entry = entries[index]
   const total = entries.length
   const panelRef = useFocusTrap<HTMLDivElement>()
-  const playback = entry ? playbackOf(entry.url) : { kind: "page" as const }
+  const playback = entry ? mediaOf(entry) : { kind: "page" as const }
 
   const step = useCallback(
     (delta: number) => {
@@ -112,6 +114,36 @@ export function VideoPlayer({ entries, index, onIndex, onClose }: VideoPlayerPro
               <video className="video-element" src={playback.src} poster={entry.imageFull || entry.image} controls playsInline preload="metadata" />
             )}
 
+            {playback.kind === "media" && (
+              <>
+                <iframe
+                  className="video-embed"
+                  src={playback.src}
+                  title={entry.title}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen"
+                  allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  // The address came from a feed. A sandbox keeps whatever runs inside from reaching
+                  // this origin's storage or its session: same-origin is what the provider's player
+                  // needs to load its own assets, and scripts stop there.
+                  sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+                />
+                {playback.live && <span className="video-live-badge">实况</span>}
+                {/* The provider's player is outside this app, and it can refuse to load: a sandbox
+                 *  policy, a region block, a dead clip. The frame then shows nothing and the reader
+                 *  has no way to tell an empty clip from a broken one, so the same way out the
+                 *  `page` arm offers is stated here too. */}
+                <a
+                  className="video-stage-link"
+                  href={playback.src}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  在源站打开
+                </a>
+              </>
+            )}
+
             {playback.kind === "embed" && (
               <iframe
                 className="video-embed"
@@ -157,7 +189,7 @@ export function VideoPlayer({ entries, index, onIndex, onClose }: VideoPlayerPro
           <span className="lightbox-source">{entry.feedTitle}</span>
           <span className="lightbox-sep">·</span>
           <span>{absoluteTime(entry.publishedAt)}</span>
-          {playback.kind === "embed" && (
+          {(playback.kind === "embed" || playback.kind === "media") && (
             <>
               <span className="lightbox-sep">·</span>
               <span>{playback.provider}</span>

@@ -223,7 +223,7 @@ function ListBody({
 }) {
   if (layout === "social") {
     return (
-      <SocialBody {...{ entries, openId, hasMore, loading, scrollRoot, onOpen, onOpenPicture, onLoadMore, onEntryMenu }} />
+      <SocialBody {...{ entries, openId, hasMore, loading, scrollRoot, onOpen, onOpenPicture, onPlayVideo, onLoadMore, onEntryMenu }} />
     )
   }
   if (layout === "wall") {
@@ -322,6 +322,7 @@ function SocialBody({
   scrollRoot,
   onOpen,
   onOpenPicture,
+  onPlayVideo,
   onLoadMore,
   onEntryMenu,
 }: {
@@ -332,6 +333,7 @@ function SocialBody({
   scrollRoot: React.RefObject<HTMLDivElement | null>
   onOpen: (entry: Entry) => void
   onOpenPicture: (entry: Entry, picture: number) => void
+  onPlayVideo: (entry: Entry) => void
   onLoadMore: () => void
   onEntryMenu: (event: React.MouseEvent, entry: Entry) => void
 }) {
@@ -345,6 +347,7 @@ function SocialBody({
             active={entry.id === openId}
             onOpen={onOpen}
             onOpenPicture={onOpenPicture}
+            onPlayVideo={onPlayVideo}
             onEntryMenu={onEntryMenu}
           />
         ))}
@@ -362,12 +365,14 @@ function SocialPost({
   active,
   onOpen,
   onOpenPicture,
+  onPlayVideo,
   onEntryMenu,
 }: {
   entry: Entry
   active: boolean
   onOpen: (entry: Entry) => void
   onOpenPicture: (entry: Entry, picture: number) => void
+  onPlayVideo: (entry: Entry) => void
   onEntryMenu: (event: React.MouseEvent, entry: Entry) => void
 }) {
   // The summary is the post's own text with the markup stripped. The title is the same text plus
@@ -426,6 +431,34 @@ function SocialPost({
           ))}
         </div>
       )}
+
+      {/* The live photo is its own card, not a tenth picture: the still underneath is the frame the
+        * clip plays from, so drawing it in the grid would show the same moment twice. Clicking it
+        * opens the player, which is the only thing that can run it.
+        *
+        * Skipped when the server reported no pictures and the frame is the only thing this post
+        * has: `entry.image` is then the same still, and the card would be a second copy of the
+        * picture the grid above already drew. */}
+      {entry.video && (entry.image !== entry.video || (entry.images?.length ?? 0) > 0) && (
+        <div className="social-live" data-live={entry.live ? "true" : "false"}>
+          <button
+            className="social-live-frame"
+            onClick={() => onPlayVideo(entry)}
+            aria-label={`${entry.live ? "播放实况照片" : "播放视频"}：${entry.title}`}
+          >
+            <EntryImage
+              src={entry.video}
+              className="social-live-image"
+              alt=""
+              fallback={<span className="social-live-empty" />}
+            />
+            <span className="social-live-play" aria-hidden>
+              <IconPlay size={18} />
+            </span>
+            {entry.live && <span className="social-live-badge">实况</span>}
+          </button>
+        </div>
+      )}
     </article>
   )
 }
@@ -460,6 +493,8 @@ function WallBody({
   onLoadMore: () => void
   onEntryMenu: (event: React.MouseEvent, entry: Entry) => void
 }) {
+  // A post whose only picture is the frame of its live photo still has a picture to show: the
+  // server puts that frame in `image` for exactly this reason, and `image` is what the tile draws.
   const pictures = entries.filter((entry) => entry.image)
   return (
     <>
@@ -643,6 +678,9 @@ const EntryRow = memo(function EntryRow({
          * broken image on every text-only row. `EntryImage` handles the host that refuses the
          * request, which would otherwise be the same broken box. */}
         {entry.image && <EntryImage src={entry.image} className="entry-thumb" fallback={null} />}
+        {!entry.image && entry.video && (
+          <EntryImage src={entry.video} className="entry-thumb" fallback={null} />
+        )}
       </button>
       {onMore && (
         <button className="row-more" aria-label={`${entry.title} 的更多操作`} onClick={(event) => onMore(event, entry)}>

@@ -1,3 +1,5 @@
+import type { Entry } from "../api"
+
 /**
  * How a video entry can be played.
  *
@@ -19,6 +21,13 @@
 export type Playback =
   | { kind: "file"; src: string }
   | { kind: "embed"; src: string; provider: string }
+  /**
+   * The article carries its own player — a Weibo live photo or a video file the source embedded.
+   *
+   * `src` is that player's address. A live photo plays from `video.weibo.com/media/play?livephoto=…`,
+   * which is an HTML page, so it is shown in a frame the same way a provider embed is.
+   */
+  | { kind: "media"; src: string; provider: string; live: boolean }
   | { kind: "page" }
 
 /** A path that names a playable file rather than a page. Query and fragment are allowed after it. */
@@ -87,4 +96,51 @@ export function playbackOf(url: string): Playback {
   }
 
   return { kind: "page" }
+}
+
+/**
+ * The same decision, but for media the article itself carries.
+ *
+ * A Weibo live photo is not a page the reader can be sent to: it is a still with a clip behind it,
+ * announced by the entry's own `videoKind` / `videoSrc`. That pair wins over the article URL,
+ * because the URL is the post and the clip is the thing behind the picture.
+ *
+ * `videoSrc` is a string a feed author wrote, and it reaches an iframe or a `<video>` unchanged.
+ * Every arm therefore goes through `playableAddress` first: a scheme this app does not play (or one
+ * it cannot parse) falls back to the article page, which is always a safe destination. The earlier
+ * version put the raw string into the frame, so `embed`'s guarantee that no feed-supplied text
+ * reaches the frame verbatim held only for that one arm.
+ */
+export function mediaOf(entry: Pick<Entry, "url" | "videoKind" | "videoSrc" | "live">): Playback {
+  const address = playableAddress(entry.videoSrc)
+  if (address) {
+    if (entry.videoKind === "livephoto" || entry.live) {
+      return { kind: "media", src: address, provider: "微博实况", live: true }
+    }
+    if (DIRECT_FILE.test(new URL(address).pathname)) {
+      return { kind: "file", src: address }
+    }
+    // An address that is neither a file nor a page: the source's own player is the honest answer.
+    return { kind: "media", src: address, provider: "源站播放器", live: false }
+  }
+  return playbackOf(entry.url)
+}
+
+/**
+ * The absolute http(s) spelling of a media address, or null.
+ *
+ * Only http and https are playable here. `javascript:`, `data:` and `blob:` would all be handed to
+ * an iframe or a media element, so they are refused rather than sanitised. A relative address
+ * resolves against this origin, which is what `data-src="/media/a.mp4"` on a mirrored page means.
+ */
+function playableAddress(raw: string | undefined): string | null {
+  if (!raw) return null
+  let parsed: URL
+  try {
+    parsed = new URL(raw, window.location.origin)
+  } catch {
+    return null
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null
+  return parsed.href
 }
