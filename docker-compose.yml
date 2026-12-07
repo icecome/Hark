@@ -12,7 +12,7 @@ services:
     # 用命名卷（把 ./data 换成 data:/data）则不需要这一步。
     container_name: hark
     ports:
-      - "18082:8080"
+      - "8080:8080"
     volumes:
       # 所有持久状态都在这个目录中：备份时复制它，恢复时用它迁移主机。
       - ./data:/data
