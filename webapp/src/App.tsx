@@ -76,7 +76,7 @@ import {
 import { useAppearance } from "./hooks/useAppearance"
 import { useColumnWidths } from "./hooks/useColumnWidths"
 import { useContextMenu } from "./hooks/useContextMenu"
-import { useRoute } from "./hooks/useRoute"
+import { currentAddress, scopePath, useRoute } from "./hooks/useRoute"
 import type { Selection } from "./lib/selection"
 import { selectionKey } from "./lib/selection"
 import {
@@ -179,7 +179,15 @@ function ReaderShell({
   // for one frame on every reload, which reads as data loss.
   const [sidebarLoading, setSidebarLoading] = useState(true)
 
-  const [selection, setSelection] = useState<Selection>({ kind: "all" })
+  // The address is read before anything else is decided: a refresh has to land on the scope the
+  // reader left, and the view tab is part of that address rather than only of the preferences.
+  // The router is therefore mounted above the two pieces of state it seeds.
+  const { route, navigate, canGoBackToReader, takeHistoryScope } = useRoute()
+  const settingsSection = route.kind === "settings" ? route.section : null
+
+  const [selection, setSelection] = useState<Selection>(() =>
+    route.kind === "reader" ? route.scope : { kind: "all" },
+  )
   const [entries, setEntries] = useState<Entry[]>([])
   const [cursor, setCursor] = useState("")
   const [loadingEntries, setLoadingEntries] = useState(false)
@@ -193,9 +201,13 @@ function ReaderShell({
   // records that the first load has been applied, so a preference saved later in the settings
   // window does not yank the reader back to the default view mid-session.
   const started = useRef(false)
+  /** The address the settings window was opened from, so closing it returns to that scope. */
+  const settingsReturn = useRef("/")
   const [unreadOnly, setUnreadOnly] = useState(false)
   /** The view tab for the aggregate timelines; -1 shows every view. */
-  const [activeView, setActiveView] = useState(ALL_VIEWS)
+  const [activeView, setActiveView] = useState(() =>
+    route.kind === "reader" ? route.view : ALL_VIEWS,
+  )
   /** Unread articles in the current scope, from the server. Not the count of the loaded page. */
   const [scopeUnread, setScopeUnread] = useState(0)
 
@@ -227,17 +239,18 @@ function ReaderShell({
   const [pictureIndex, setPictureIndex] = useState<number | null>(null)
   const [videoIndex, setVideoIndex] = useState<number | null>(null)
 
-  // Settings is a route, not a modal: the address bar keeps the open pane, the back button closes
-  // it, and a refresh lands back in the same place. The reader stays mounted underneath.
-  const { route, navigate, canGoBackToReader } = useRoute()
-  const settingsSection = route.kind === "settings" ? route.section : null
-
-  const openSettings = useCallback(() => navigate("/settings"), [navigate])
+  const openSettings = useCallback(() => {
+    // Remembered before the address changes: closing the window has to put the reader back on the
+    // subscription or folder they were reading, not on the aggregate timeline.
+    settingsReturn.current = currentAddress()
+    navigate("/settings")
+  }, [navigate])
   const closeSettings = useCallback(() => {
     // Back when this app pushed the entry, so the browser history stays symmetric. A reload on
-    // /settings has no such entry, so replacing is the only way to stay inside the app.
+    // /settings has no such entry, so the remembered scope is the only way back - and without it
+    // closing the window would throw away the scope the reader had open.
     if (canGoBackToReader()) window.history.back()
-    else navigate("/", { replace: true })
+    else navigate(settingsReturn.current, { replace: true })
   }, [canGoBackToReader, navigate])
 
   // ---------------------------------------------------------------- sidebar
@@ -269,6 +282,52 @@ function ReaderShell({
     void refreshSidebar()
   }, [refreshSidebar])
 
+  /**
+   * The back and forward buttons put the reader where the address says.
+   *
+   * The router re-parses on `popstate`; this is what turns that answer into the state the screen is
+   * drawn from. It is skipped on the first render because the initializers above already read the
+   * same address - re-applying it would be a no-op with one exception: a scope the reader is
+   * already on would be written back into the address as a `replace`, which is harmless but makes
+   * every load look like a navigation in devtools.
+   */
+  useEffect(() => {
+    // Only a real history traversal may overwrite the screen. `navigate` also updates the route,
+    // and reacting to that would apply the address the reader just left to the selection they just
+    // chose. `takeHistoryScope` hands over the value the popstate handler recorded, once.
+    const onPop = () => {
+      const next = takeHistoryScope()
+      if (!next) return
+      setSelection(next.scope)
+      // A folder carries its own tab; every other address states it in the query or leaves it alone.
+      const tab = next.scope.kind === "category" ? next.scope.view : next.view
+      if (tab !== ALL_VIEWS) setActiveView(tab)
+    }
+    window.addEventListener("popstate", onPop)
+    return () => window.removeEventListener("popstate", onPop)
+  }, [takeHistoryScope])
+
+  /**
+   * Drops a scope the account no longer has.
+   *
+   * An address outlives the data it points at: a subscription is deleted, a folder renamed, a list
+   * removed in another tab, and the bookmark or the refresh still names it. The list would then
+   * load nothing and the rail would highlight no row, which reads as a broken instance rather than
+   * as a removed subscription. Waiting for the first sidebar load is what keeps this from firing on
+   * every cold start: `feeds` is empty until then, and an empty list must not be read as "deleted".
+   */
+  useEffect(() => {
+    if (sidebarLoading) return
+    const missing =
+      (selection.kind === "feed" && !feeds.some((feed) => feed.id === selection.feedId)) ||
+      (selection.kind === "list" && !lists.some((list) => list.id === selection.listId)) ||
+      (selection.kind === "category" &&
+        !feeds.some((feed) => feed.category === selection.name && feed.view === selection.view))
+    if (!missing) return
+    setSelection({ kind: "all" })
+    navigate(scopePath({ kind: "all" }, activeView), { replace: true })
+  }, [sidebarLoading, feeds, lists, selection, navigate, activeView])
+
   // Preferences live on the server so they follow the account; a failure here is not worth a
   // banner, because every field has a working default.
   //
@@ -282,10 +341,22 @@ function ReaderShell({
         setPreferences(next)
         if (started.current) return
         started.current = true
-        setActiveView(next.defaultView)
+        // The address wins. A URL that names a scope is the reader saying where they were, and a
+        // refresh is not an invitation to be moved to the account's default tab. Only an address
+        // with no view of its own (`/`, `/r/feed/x`) falls back to the saved default - and a folder
+        // address already carries its own tab, so it never consults the default either.
+        if (route.kind === "reader" && route.scope.kind === "category") {
+          setActiveView(route.scope.view)
+        } else if (route.kind === "reader" && route.view !== ALL_VIEWS) {
+          setActiveView(route.view)
+        } else {
+          setActiveView(next.defaultView)
+        }
         setUnreadOnly(next.defaultUnreadOnly)
       })
       .catch(() => setPreferences(DEFAULT_PREFERENCES))
+    // Deliberately runs once. The router's first answer already seeded the state above, and later
+    // address changes belong to the popstate effect, not to this one.
   }, [])
 
   const changePreferences = useCallback(
@@ -1272,25 +1343,41 @@ function ReaderShell({
   // Stable callbacks for the three columns. Without them `memo` on Rail and EntryList would never
   // hit: a new arrow per render makes every prop change, and opening a modal would re-render the
   // whole reading screen behind it.
-  const selectSidebar = useCallback((next: Selection) => {
-    setSelection(next)
-    // The view tab filters the rail as well as the aggregate timelines, so picking a row from the
-    // filtered tree must not clear it: the reader chose that tab to narrow the tree, and clearing
-    // it here would repaint every other view's folders under the row they just clicked.
-    setRailOpen(false)
-    setMobileView("list")
-  }, [])
+  const selectSidebar = useCallback(
+    (next: Selection) => {
+      setSelection(next)
+      // The scope is what the address says. Replacing rather than pushing keeps one history entry
+      // per screen: the back button leaves the reader, it does not walk back through every
+      // subscription they looked at.
+      navigate(scopePath(next, activeView), { replace: true })
+      // The view tab filters the rail as well as the aggregate timelines, so picking a row from the
+      // filtered tree must not clear it: the reader chose that tab to narrow the tree, and clearing
+      // it here would repaint every other view's folders under the row they just clicked.
+      setRailOpen(false)
+      setMobileView("list")
+    },
+    [navigate, activeView],
+  )
   const openAddFeed = useCallback(() => setShowAddFeed(true), [])
   const openRail = useCallback(() => setRailOpen(true), [])
   const toggleUnreadOnly = useCallback(() => setUnreadOnly((current) => !current), [])
   // A view narrows both the timeline and the rail, so choosing one from a feed or a folder has to
   // move the reader to the aggregate timeline: that row is not in the tree they just narrowed.
-  const changeView = useCallback((next: number) => {
-    setActiveView(next)
-    setSelection((current) =>
-      current.kind === "all" || current.kind === "unread" ? current : { kind: "all" },
-    )
-  }, [])
+  const changeView = useCallback(
+    (next: number) => {
+      setActiveView(next)
+      // Read from the closure rather than from a setState updater: an updater runs during render,
+      // and writing history from there would run twice under React 19's double render. This
+      // callback is re-created whenever the selection changes, so the closure holds the selection
+      // the reader is looking at.
+      const current = selection
+      const scope =
+        current.kind === "all" || current.kind === "unread" ? current : ({ kind: "all" } as const)
+      if (scope !== current) setSelection(scope)
+      navigate(scopePath(scope, next), { replace: true })
+    },
+    [navigate, selection],
+  )
   const changeFeedSort = useCallback((next: FeedSort) => {
     setFeedSort(next)
     saveFeedSort(next)
