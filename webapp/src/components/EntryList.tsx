@@ -31,6 +31,14 @@ interface EntryListProps {
   openId: string | null
   /** How this view draws the articles. */
   layout: EntryLayout
+  /**
+   * Identifies what the list is showing. A new value scrolls it back to the top.
+   *
+   * The scroll box outlives the subject it is showing: switching from the social timeline to the
+   * picture wall keeps the same element, so its offset carried over and the new view opened halfway
+   * down a page the reader had never seen. The offset belongs to the previous view's rows.
+   */
+  resetKey: string
   onToggleUnreadOnly: () => void
   onRefresh: () => void
   /** Reloads the current page after a failure. Same work as onRefresh, different affordance. */
@@ -71,6 +79,7 @@ export const EntryList = memo(function EntryList({
   unreadOnly,
   openId,
   layout,
+  resetKey,
   onToggleUnreadOnly,
   onRefresh,
   onRetry,
@@ -131,7 +140,12 @@ export const EntryList = memo(function EntryList({
         </div>
       </div>
 
-      <ScrollArea className={`entry-list layout-${layout}`} viewRef={scrollRef} onContextMenu={onAreaMenu}>
+      <ScrollArea
+        className={`entry-list layout-${layout}`}
+        viewRef={scrollRef}
+        resetKey={resetKey}
+        onContextMenu={onAreaMenu}
+      >
         {error && (
           <div className="center-state" style={{ height: "auto", paddingTop: 48 }} role="alert">
             <span className="state-title">列表加载失败</span>

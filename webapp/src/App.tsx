@@ -1719,6 +1719,9 @@ function ReaderShell({
             unreadOnly={unreadOnly}
             openId={openId}
             layout={layout}
+            // The same key the page answers are checked against: a new view is a new subject, and
+            // the scroll offset of the previous one belongs to rows that are no longer on screen.
+            resetKey={guardKey}
             onToggleUnreadOnly={toggleUnreadOnly}
             onRefresh={refreshList}
             onRetry={() => void loadPage()}
