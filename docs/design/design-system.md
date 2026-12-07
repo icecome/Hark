@@ -768,7 +768,7 @@ html[data-theme="dark"] {
 | 3 | 视图行 | 作用于聚合时间线，是「阅读会话的全局筛选」 |
 | 4 | 收藏 | 唯一「不是订阅」的已保存视图，跨源 |
 | 5 | 列表 | 用户自定义编排组（一个源可属多个列表） |
-| 6 | 订阅树 | 最大可变长集合，放在滚动区中段 |
+| 6 | 订阅树 | 最大可变长集合，放在滚动区中段；每个文件夹默认折叠，只画文件夹行（caret + 名称 + 未读数），点 caret 展开该文件夹下的源 |
 | 7 | 账号行 | 身份信息，常驻底部，与品牌行构成「头尾」 |
 
 ### 6.4 响应式四区间
@@ -858,7 +858,7 @@ html[data-theme="dark"] {
 | 项 | 规格 |
 | --- | --- |
 | 焦点环 | `outline: 2px solid var(--hs-focus); outline-offset: 2px`；滚动区内的行级元素用 `outline-offset: -2px`（否则首末行环被 `overflow` 裁掉） |
-| 键盘顺序 | 品牌 → 搜索 → 视图 → 列表 → 订阅树 → 账号；与视觉顺序一致 |
+| 键盘顺序 | 品牌 → 搜索 → 视图 → 收藏 → 视图标题与排序 → 列表 → 文件夹行 → 站内行 → 订阅树下方的空白区 → 账号；与视觉顺序一致 |
 | 菜单键盘 | 焦点管理（面板 `tabIndex=-1` + 方向键 + Home/End + Esc + Enter）；`Tab` 不外溢；关闭后焦点归还触发元素 |
 | 右键菜单入口 | **必须补行尾「更多」按钮**（见 9.4） |
 | `prefers-reduced-motion` | 见 5.9 |
@@ -911,7 +911,9 @@ html[data-theme="dark"] {
 | **语义色空壳** | `--hs-success`、`--hs-success-container`、`--hs-success-text`、`--hs-warning-container` | **删除**——定义了却零引用，说明成功/警告态从未实现；留着会让人以为界面有这套色 |
 | 已废弃 | `--hs-glass-strong`、`--hs-state-hover`、`--hs-state-press`、`--hs-rail-bg`、`--hs-rail-filter`、`--hs-glass`、`--hs-highlight`、`--hs-surface-4`、`--hs-icon-h` | 删除 |
 | 已改名 | `--hs-ease-std` | 删旧名 |
-| **保留（已定义待用）** | `--hs-leading-tight`、`--hs-space-12`、`--hs-text-14`、`--hs-text-34` | **保留**，登记为待用档位，不许混进废弃项 |
+| **保留（已定义待用）** | `--hs-leading-tight`、`--hs-space-12`、`--hs-text-14`、`--hs-text-34`、`--hs-ease-standard` | **保留**，登记为待用档位，不许混进废弃项 |
+
+待用档位在 `tokens.css` 里用 `@reserved` 标注，`check-tokens.mjs` 据此把它们归入 `RESERVED` 而不是 `UNUSED`，`--strict` 也只在出现**未标注的**孤儿 token 时失败。这样「这档是设计系统的一部分」与「这个值是删剩下的」在机械检查里分得开，不必每次回头翻本节。新增待用档位时两处一起改：本文登记，`tokens.css` 该行上方加 `@reserved`。
 
 ### 9.4 连带改动的 CSS 规则（E1–E15 + 白名单）
 
