@@ -127,7 +127,12 @@ export const Rail = memo(function Rail({
   onCategoryMenu,
   onListMenu,
 }: RailProps) {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  // Every folder opens folded. What the reader needs first is the shape of their library - which
+  // folders exist and how much is left in each - and a folder that starts open buries the next
+  // folder's row under its own sources, so the tree's top level cannot be scanned without
+  // collapsing eight folders by hand. The record holds the exceptions: a folder the reader opened,
+  // and a folder they folded back up that was opened once in this session. Absent means folded.
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [collapsedSites, setCollapsedSites] = useState<Record<string, boolean>>({})
 
   // The preference only applies while the reader is looking at unread: hiding a feed that still
@@ -381,10 +386,13 @@ export const Rail = memo(function Rail({
           {/* Folders are always the top level, whether or not site grouping is on. A folder is a
            * structure the reader built by hand; the preference is about the sources they never
            * filed, which otherwise sit in one flat list of unrelated hosts. So the tree keeps its
-           * folders and only the loose feeds below them fold into site rows. */}
+           * folders and only the loose feeds below them fold into site rows.
+           *
+           * Every folder opens folded: the top level is the library's shape, and one open folder
+           * would push the next folder's row down past its own sources. */}
           {folderRows.map((folder) => {
             const children = grouped.get(folder.key) ?? []
-            const open = collapsed[folder.key] !== true
+            const open = expanded[folder.key] === true
             const active =
               selection.kind === "category" &&
               selection.name === folder.name &&
@@ -397,7 +405,8 @@ export const Rail = memo(function Rail({
                   <button
                     className="nav-caret-btn"
                     data-open={open ? "true" : "false"}
-                    onClick={() => setCollapsed((current) => ({ ...current, [folder.key]: open }))}
+                    aria-expanded={open}
+                    onClick={() => setExpanded((current) => ({ ...current, [folder.key]: !open }))}
                     aria-label={open ? `折叠 ${folder.name}` : `展开 ${folder.name}`}
                   >
                     <IconChevronRight size={12} />
@@ -466,20 +475,59 @@ export const Rail = memo(function Rail({
             />
           )}
 
+          {/* An empty library offers the one action that fills it, rather than a sentence telling
+           * the reader where a button is. The button here is the same handler the header's plus
+           * calls; what changes is that the reader does not have to look for it. */}
           {!loading && feeds.length === 0 && (
-            <p className="hint" style={{ padding: "8px 8px 0" }}>
-              还没有订阅源。可用右上角的加号添加，或在设置中导入 OPML。
-            </p>
+            <div className="rail-empty">
+              <p className="rail-empty-title">还没有订阅源</p>
+              <button className="btn btn-sm" onClick={onAddFeed}>
+                添加订阅
+              </button>
+            </div>
           )}
 
           {/* An empty tree is a legitimate state - a view tab with nothing filed under it, or the
            * "hide read feeds" preference with every feed read - and a blank column with no
-           * explanation reads as a failed load. */}
+           * explanation reads as a failed load. It states which of the two it is and offers the way
+           * back to the whole timeline, which is the same target the blank space below serves. */}
           {!loading && feeds.length > 0 && visibleFeeds.length === 0 && (
-            <p className="hint" style={{ padding: "8px 8px 0" }}>
-              {view === ALL_VIEWS ? "没有符合当前筛选条件的订阅源。" : "该视图下还没有订阅源。"}
-            </p>
+            <div className="rail-empty">
+              <p className="rail-empty-title">
+                {view === ALL_VIEWS ? "没有符合筛选条件的订阅源" : "该视图下还没有订阅源"}
+              </p>
+              <button className="btn btn-sm" onClick={() => onSelect({ kind: "all" })}>
+                查看全部视图
+              </button>
+            </div>
           )}
+
+          {/* The blank space under the tree is the way back out to the whole view.
+           *
+           * Every row in the tree narrows the list to itself: a folder shows its sources, a source
+           * shows its articles. This block is what the reader aims at to undo that narrowing
+           * without hunting for the view row at the top of the column. It fills whatever height is
+           * left in the rail (`flex: 1`), so "the empty part of the sidebar" is a real target
+           * rather than a few pixels that may or may not be under the last row.
+           *
+           * A button, not a click handler on the container: the target has to be tabbable and
+           * named, and a handler on the container cannot tell a gap from a row without inspecting
+           * every event's origin - which is how pressing a feed's own avatar once jumped to the
+           * whole view instead of opening the feed.
+           *
+           * It paints nothing and its accessible name is the only thing it states. The view row
+           * above already shows the same action with a visible control, so this is a convenience
+           * on space that was already there, not a second button competing for the eye. */}
+          <button
+            className="rail-blank"
+            onClick={() => onSelect({ kind: "all" })}
+            // Out of the tab order on purpose. Every keyboard user already has the same action in
+            // the view row above, with a visible control and a name; a second, invisible stop that
+            // does the same thing only costs them two more Tab presses.
+            tabIndex={-1}
+            aria-label={`查看${viewLabel(view)}的全部时间线`}
+            title={`查看${viewLabel(view)}的全部时间线`}
+          />
         </div>
       </ScrollArea>
 

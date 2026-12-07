@@ -609,6 +609,29 @@ body.is-resizing * {
   min-height: 0;
 }
 
+/* The scroll content is a column, so the tree below can take the height that is left.
+ *
+ * Everything above the tree is a fixed band - the star, the view header, the saved lists - and the
+ * tree is the only block that varies. Stretching it means the empty part of the column belongs to
+ * the tree rather than to the scroll box, which is what lets a click on that empty part mean "show
+ * everything in this view": a scroll box is not clickable, a block that fills it is. */
+.rail-body .scroll-view {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A flex column shrinks its children by default, which squeezes the fixed bands above the tree as
+ * the library grows. Only the blank block below is meant to give way, so the others hold their
+ * height and `.rail-blank` keeps its own `flex: 1`. */
+.rail-body .scroll-view > * {
+  flex-shrink: 0;
+}
+
+.rail-body .scroll-view > .rail-blank {
+  flex: 1;
+  flex-shrink: 1;
+}
+
 /* The padding belongs to the scrolling content, not to the box: padding on the box would let the
  * thumb sit outside the column's own gutter.
  *
@@ -643,6 +666,54 @@ body.is-resizing * {
 
 .nav-group + .nav-group {
   margin-top: var(--hs-space-3);
+}
+
+/* The subscription tree is followed by the blank space that returns to the whole view.
+ *
+ * The block takes the height left in the column and never shrinks below one row: a library long
+ * enough to fill the rail leaves the blank block at zero height, and a target that disappears as
+ * the library grows is not a target. It paints nothing until hovered, and then only a wash with no
+ * text and no glyph - the space stays space, and the accessible name carries the meaning.
+ *
+ * No cursor change on the resting block: the column already has rows under the pointer, and a
+ * crosshair or pointer over empty space reads as a layout bug rather than an affordance. The
+ * hover wash is the feedback. */
+.rail-blank {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 24px;
+  margin-top: var(--hs-space-2);
+  padding: 0;
+  border-radius: var(--hs-radius-sm);
+  transition: background-color var(--hs-dur-1) var(--hs-ease-enter);
+}
+
+.rail-blank:hover {
+  background-color: var(--hs-row-hover);
+}
+
+/* An empty tree, drawn as a state rather than as a paragraph.
+ *
+ * A hint line under an empty column reads as body copy and leaves the reader to find the control
+ * that fixes it. This block states the state and carries the action that leaves it, in the place
+ * the rows would have been.
+ *
+ * `flex-shrink: 0` is what keeps it at its own height in the flex column the rail body became: a
+ * shrinking block would squeeze the button as the list grows. */
+.rail-empty {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--hs-space-2);
+  padding: var(--hs-space-3) var(--hs-plate-pad);
+}
+
+.rail-empty-title {
+  margin: 0;
+  font-size: var(--hs-text-12);
+  color: var(--hs-ink-4);
 }
 
 /* The view header: the name of the view the tree below is drawn from, how much is left in it, and
