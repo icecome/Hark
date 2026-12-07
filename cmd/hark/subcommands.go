@@ -17,6 +17,7 @@ import (
 	"github.com/hark/hark/internal/auth"
 	"github.com/hark/hark/internal/config"
 	"github.com/hark/hark/internal/database"
+	"github.com/hark/hark/internal/feed"
 	"github.com/hark/hark/internal/feedtext"
 	"github.com/hark/hark/internal/icon"
 	"github.com/hark/hark/internal/models"
@@ -40,6 +41,8 @@ func runSubcommand(name string, args []string) (handled bool, err error) {
 		return true, backfillSourceHost(args)
 	case "prune-feeds":
 		return true, pruneFeeds(args)
+	case "backfill-media":
+		return true, backfillMedia(args)
 	case "backfill-account-keys":
 		return true, backfillAccountKeys(args)
 	default:
@@ -113,6 +116,59 @@ func backfillText(args []string) error {
 		fmt.Printf("backfill-text: %d of %d entries would be rewritten (dry run)\n", changed, len(rows))
 	} else {
 		fmt.Printf("backfill-text: rewrote %d of %d entries\n", changed, len(rows))
+	}
+	return nil
+}
+
+// backfillMedia writes body pictures into rows ingested before the scan existed.
+//
+// The parser reads a feed's inline <img> tags at ingest time. Everything stored before that rule
+// carries an empty media list while its body holds the pictures, so those rows kept paying for the
+// scan on every list request - and a feed with no enclosure showed no picture at all. The command
+// applies the parser's own rules (feed.BodyImages / feed.MergeMedia), not a copy of them, so the
+// two cannot drift. Re-running is harmless: MergeMedia drops duplicates.
+func backfillMedia(args []string) error {
+	fs := flag.NewFlagSet("backfill-media", flag.ContinueOnError)
+	dryRun := fs.Bool("dry-run", false, "report what would change without writing")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	_, db, err := openForMaintenance()
+	if err != nil {
+		return err
+	}
+
+	var rows []models.Entry
+	if err := db.Select("id", "media", "content").Find(&rows).Error; err != nil {
+		return fmt.Errorf("load entries: %w", err)
+	}
+
+	changed := 0
+	for i := range rows {
+		row := &rows[i]
+		body := feed.BodyImages(row.Content)
+		if len(body) == 0 {
+			continue
+		}
+		merged := feed.MergeMedia(row.Media, body)
+		if merged == row.Media {
+			continue
+		}
+		changed++
+		if *dryRun {
+			continue
+		}
+		if err := db.Model(&models.Entry{}).Where("id = ?", row.ID).
+			Update("media", merged).Error; err != nil {
+			return fmt.Errorf("update %s: %w", row.ID, err)
+		}
+	}
+
+	if *dryRun {
+		fmt.Printf("backfill-media: %d of %d entries would gain body pictures (dry run)\n", changed, len(rows))
+	} else {
+		fmt.Printf("backfill-media: %d of %d entries gained body pictures\n", changed, len(rows))
 	}
 	return nil
 }

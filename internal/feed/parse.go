@@ -13,6 +13,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"golang.org/x/net/html"
 )
 
 // ErrUnsupported is returned when the body is recognisable HTML or an unknown format.
@@ -267,7 +269,7 @@ func parseRSS(body []byte) (*Feed, error) {
 			}
 		}
 
-		media := collectMedia(it.Enclosures, it.Media, it.Group.Contents)
+		media := mergeMedia(collectMedia(it.Enclosures, it.Media, it.Group.Contents), collectBodyImages(content, bodyImageLimit))
 
 		out.Items = append(out.Items, Item{
 			GUID:        guid,
@@ -387,7 +389,7 @@ func parseAtom(body []byte) (*Feed, error) {
 			Description: e.Summary,
 			Author:      author,
 			Published:   parseTime(firstNonEmpty(e.Published, e.Updated)),
-			Media:       collectMedia(nil, e.Media.Contents, nil),
+			Media:       mergeMedia(collectMedia(nil, e.Media.Contents, nil), collectBodyImages(content, bodyImageLimit)),
 			Categories:  jsonArray(cats),
 			Language:    out.Language,
 		})
@@ -498,7 +500,7 @@ func parseJSONFeed(body []byte) (*Feed, error) {
 			Description: description,
 			Author:      author,
 			Published:   parseTime(firstNonEmpty(it.DatePublished, it.DateModified)),
-			Media:       marshalMedia(media),
+			Media:       mergeMedia(marshalMedia(media), collectBodyImages(content, bodyImageLimit)),
 			Categories:  jsonArray(it.Tags),
 			Language:    out.Language,
 		})
@@ -513,7 +515,114 @@ type mediaItem struct {
 	Type string `json:"type,omitempty"`
 }
 
-// collectMedia merges the three places RSS-family feeds put attachments.
+// bodyImageLimit caps how many pictures one article contributes from its own body.
+//
+// Nine is the social timeline's grid maximum, so a tenth would be a picture nothing draws. The cap
+// also bounds the work: a long Weibo thread can carry dozens of <img> tags, and every one of them
+// costs a tokenizer step at ingest time instead of on every list request.
+const bodyImageLimit = 9
+
+// collectBodyImages reads the pictures out of an article's own HTML.
+//
+// Feeds state their attachments in three ways and this is the fourth: a great many publishers
+// put the pictures inline in `content:encoded` and name them nowhere else. Weibo and Bilibili
+// posts are the case that forced it — their enclosure lists are empty while the body holds a full
+// <img src="…sinaimg.cn/…">, so every list request re-tokenised the same HTML to find the
+// thumbnail. Reading it once at ingest puts the picture where the other attachments already live.
+//
+// Decorative glyphs are skipped for the reason the handler's lead-image scan skips them: a Weibo
+// inline card and a Bilibili emote are punctuation inside a sentence, not pictures of the article.
+// The rules match that scan deliberately — two different definitions of "a picture of this post"
+// in one codebase would drift the moment either is tuned.
+func collectBodyImages(content string, limit int) []string {
+	if limit <= 0 || !strings.Contains(strings.ToLower(content), "<img") {
+		return nil
+	}
+
+	out := make([]string, 0, limit)
+	seen := make(map[string]bool, limit)
+
+	z := html.NewTokenizer(strings.NewReader(content))
+	for len(out) < limit {
+		if z.Next() == html.ErrorToken {
+			break
+		}
+		name, hasAttr := z.TagName()
+		if string(name) != "img" || !hasAttr {
+			continue
+		}
+		var src, dataSrc, alt, width string
+		for {
+			key, val, more := z.TagAttr()
+			switch string(key) {
+			case "src":
+				src = strings.TrimSpace(string(val))
+			case "data-src":
+				// The lazy-loading spelling; a browser reads it the same way once in view.
+				dataSrc = strings.TrimSpace(string(val))
+			case "alt":
+				alt = string(val)
+			case "width":
+				width = strings.TrimSpace(string(val))
+			}
+			if !more {
+				break
+			}
+		}
+		// A data URI is inlined in the document, not a picture this server can proxy.
+		if src == "" {
+			src = dataSrc
+		}
+		if src == "" || strings.HasPrefix(src, "data:") {
+			continue
+		}
+		if isDecorativeGlyph(alt, width) || seen[src] {
+			continue
+		}
+		seen[src] = true
+		out = append(out, src)
+	}
+	return out
+}
+
+// isDecorativeGlyph reports the inline marks that sit inside a sentence.
+//
+// Two shapes: an emote alt (`[妙啊]`) on any host, and Weibo's timeline card, which is a 1rem-wide
+// <img> that stands in for a link. Taking either as the article's picture put a 42px blue camera in
+// the thumbnail slot of thirty entries and, in the timeline's grid, blew it up to column width.
+func isDecorativeGlyph(alt, width string) bool {
+	if len(alt) >= 3 && strings.HasPrefix(alt, "[") && strings.HasSuffix(alt, "]") {
+		// Eight runes covers every emote the fixtures carry; a caption like "[图片][图片]" is
+		// longer and is not matched, so it stays available as a picture.
+		if len([]rune(alt[1:len(alt)-1])) <= 8 {
+			return true
+		}
+	}
+	// A declared width under 48px is punctuation, never a photograph.
+	if width != "" {
+		if n := parseLeadingInt(width); n > 0 && n < 48 {
+			return true
+		}
+	}
+	return false
+}
+
+// parseLeadingInt reads the leading digits of a dimension such as "16" or "16px".
+func parseLeadingInt(value string) int {
+	n := 0
+	for _, r := range value {
+		if r < '0' || r > '9' {
+			break
+		}
+		n = n*10 + int(r-'0')
+		if n > 1_000_000 {
+			return 0
+		}
+	}
+	return n
+}
+
+// collectMedia merges the places RSS-family feeds put attachments.
 func collectMedia(enclosures []rssEnc, contents []rssMedia, group []rssMedia) string {
 	out := make([]mediaItem, 0, len(enclosures)+len(contents)+len(group))
 	seen := map[string]bool{}
@@ -534,6 +643,48 @@ func collectMedia(enclosures []rssEnc, contents []rssMedia, group []rssMedia) st
 		add(g.URL, g.Type)
 	}
 	return marshalMedia(out)
+}
+
+// BodyImages exposes the body-picture scan for maintenance commands.
+//
+// Stored rows carry the media they were ingested with. A row written before the scan existed has
+// an empty list even though its body holds the pictures, so the backfill needs the same rules the
+// parser now applies - not a second copy of them.
+func BodyImages(content string) []string {
+	return collectBodyImages(content, bodyImageLimit)
+}
+
+// MergeMedia exposes the merge for maintenance commands. `stated` is the JSON already stored.
+func MergeMedia(stated string, body []string) string {
+	return mergeMedia(stated, body)
+}
+
+// mergeMedia appends body pictures to a feed's stated attachments, dropping duplicates.
+//
+// Order matters: an enclosure or media:content is the feed naming its own lead image, so it stays
+// first and the body's pictures follow in document order.
+func mergeMedia(stated string, body []string) string {
+	var items []mediaItem
+	if stated != "" && json.Unmarshal([]byte(stated), &items) != nil {
+		items = nil
+	}
+	seen := make(map[string]bool, len(items)+len(body))
+	kept := make([]mediaItem, 0, len(items)+len(body))
+	for _, item := range items {
+		if item.URL == "" || seen[item.URL] {
+			continue
+		}
+		seen[item.URL] = true
+		kept = append(kept, item)
+	}
+	for _, url := range body {
+		if url == "" || seen[url] {
+			continue
+		}
+		seen[url] = true
+		kept = append(kept, mediaItem{URL: url, Type: "image"})
+	}
+	return marshalMedia(kept)
 }
 
 func marshalMedia(items []mediaItem) string {
