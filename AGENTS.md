@@ -76,6 +76,7 @@ HARK_ADDR=":8099" HARK_DATA_DIR="./.testdata/a" ./dist/hark.exe
 ./dist/hark.exe icon-reset --dry-run
 ./dist/hark.exe backfill-source-host --dry-run
 ./dist/hark.exe backfill-text --dry-run
+./dist/hark.exe backfill-media --dry-run
 ./dist/hark.exe backfill-ids --dry-run
 ```
 
@@ -204,6 +205,7 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 | 验收脚本断言前端产物内容，干净克隆必然失败 | 只断言本仓库拥有的东西：主题文件可达、页面路由返回 HTML。产物内容不在验收范围内 |
 | 旧数据带十六进制 ID，点开文章报 not found | `./hark backfill-ids --dry-run` 确认后执行，需先停服务 |
 | `description` 里存 HTML，列表显示字面标签 | `./hark backfill-text --dry-run` 确认后执行 |
+| 旧数据 `media` 为空，社交与图片视图没有配图 | `./hark backfill-media --dry-run` 确认后执行，需先停服务；重复执行幂等 |
 | 开发服务器代理只覆盖固定前缀 | 新增根级接口路径时同步改 `webapp/vite.config.ts` 的 `server.proxy` |
 | 改了 `HARK_ADDR` 后 `-health` 探不通 | 探针从 `HARK_ADDR` 取端口，`:` 开头的地址会替换成回环地址 |
 | Playwright 只装在 `repo/` 里 | `scripts/inspect.mjs` 通过 `PLAYWRIGHT_HOME` 默认指向 `repo/` |

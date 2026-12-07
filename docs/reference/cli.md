@@ -82,6 +82,26 @@ healthcheck:
 | 前置条件 | 建议先停服务，避免与抓取写入并发 |
 | 输出 | `backfill-text: rewrote N of M entries`，试运行输出 `would be rewritten` |
 
+## 4b. backfill-media
+
+```bash
+./hark backfill-media [--dry-run]
+```
+
+| 参数 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `--dry-run` | 布尔 | false | 只统计将要改写的行数，不写库 |
+
+作用：把正文内嵌的 `<img>` 写进 `entries.media`。微博、B 站一类源的 enclosure 与 media:content 都是空的，配图只存在于 `content:encoded` 里。解析器现在在入库时读这些图，但这个命令用于回填此前写入的行。
+
+| 项目 | 说明 |
+| --- | --- |
+| 影响范围 | 只改 `media`，不动 `content` |
+| 提取规则 | 与解析器共用 `feed.BodyImages` / `feed.MergeMedia`，跳过表情与内联卡片、去重、上限 9 张 |
+| 幂等 | 重复执行不会重复写入；第二次试运行应为 0 |
+| 前置条件 | 建议先停服务，避免与抓取写入并发 |
+| 输出 | `backfill-media: N of M entries gained body pictures`，试运行输出 `would gain` |
+
 ## 5. backfill-ids
 
 ```bash
