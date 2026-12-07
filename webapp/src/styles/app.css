@@ -604,6 +604,16 @@ body.is-resizing * {
   letter-spacing: 0.01em;
 }
 
+/* The column's three bands - head, scrolling tree, account bar - as a flex column that fills the
+ * grid track. The height is what makes "the empty part of the rail" a region rather than a line: the
+ * background click is handled on this box, so it has to cover the whole column. */
+.rail-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
 .rail-body {
   flex: 1;
   min-height: 0;
@@ -668,29 +678,22 @@ body.is-resizing * {
   margin-top: var(--hs-space-3);
 }
 
-/* The subscription tree is followed by the blank space that returns to the whole view.
+/* The block under the subscription tree is a volume anchor, not a target.
  *
- * The block takes the height left in the column and never shrinks below one row: a library long
- * enough to fill the rail leaves the blank block at zero height, and a target that disappears as
- * the library grows is not a target. It paints nothing until hovered, and then only a wash with no
- * text and no glyph - the space stays space, and the accessible name carries the meaning.
- *
- * No cursor change on the resting block: the column already has rows under the pointer, and a
- * crosshair or pointer over empty space reads as a layout bug rather than an affordance. The
- * hover wash is the feedback. */
+ * It keeps a short library from collapsing the tree to its own height, and it states where the tree
+ * ends on a long one. Clicks belong to `.rail-shell`, which sees every empty pixel of the column:
+ * once the tree overflows this block is only one spacing step tall, so a target scoped to it was the
+ * single row the reader kept hitting instead of the background. `pointer-events: none` keeps one
+ * pixel from having two meanings. `min-height` is a spacing token rather than a literal so it
+ * follows the scale. */
 .rail-blank {
   display: block;
   flex: 1;
   width: 100%;
-  min-height: 24px;
+  min-height: var(--hs-space-4);
   margin-top: var(--hs-space-2);
   padding: 0;
-  border-radius: var(--hs-radius-sm);
-  transition: background-color var(--hs-dur-1) var(--hs-ease-enter);
-}
-
-.rail-blank:hover {
-  background-color: var(--hs-row-hover);
+  pointer-events: none;
 }
 
 /* An empty tree, drawn as a state rather than as a paragraph.

@@ -221,6 +221,26 @@ export const Rail = memo(function Rail({
     [],
   )
 
+  /**
+   * The way back out to the whole view, from any empty pixel of the rail.
+   *
+   * Bound on the column, not on a block at the end of the tree. That block only has height while the
+   * library is shorter than the column, so on a long library the only clickable empty space was the
+   * one row under the last subscription - which reads as one more row rather than as the column's
+   * background. The guard is the event's origin, not the container: every control that owns a click
+   * carries `data-rail-hit`, so a press on a row, the view row, the search field or the account
+   * button stays with that control and only the space between them reaches here.
+   */
+  const onRailClick = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      if ((event.target as Element).closest("[data-rail-hit]")) return
+      // A drag that selected text and released over empty space is not a click on the background.
+      if (window.getSelection()?.toString()) return
+      onSelect({ kind: "all" })
+    },
+    [onSelect],
+  )
+
   // "Group by site" folds the subscriptions that are *not* in a folder. It is not a replacement for
   // folders: a reader who organised part of their tree wants that structure kept, and the sources
   // they never filed are the ones with nothing to group by. So the top level stays the folder list,
@@ -238,7 +258,7 @@ export const Rail = memo(function Rail({
   }, [loose, groupFeedsBySite, sort])
 
   return (
-    <>
+    <div className="rail-shell" onClick={onRailClick}>
       <div className="rail-head">
         <div className="brand">
           <span className="brand-mark" aria-hidden>
@@ -246,7 +266,7 @@ export const Rail = memo(function Rail({
           </span>
           <span className="brand-name">Hark</span>
         </div>
-        <button className="icon-btn" onClick={onAddFeed} title="添加订阅" aria-label="添加订阅">
+        <button className="icon-btn" data-rail-hit onClick={onAddFeed} title="添加订阅" aria-label="添加订阅">
           <IconPlus size={17} />
         </button>
       </div>
@@ -258,13 +278,14 @@ export const Rail = memo(function Rail({
           <IconSearch size={14} />
         </span>
         <input
+          data-rail-hit
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder="搜索文章"
           aria-label="搜索全部订阅的文章"
         />
         {query && (
-          <button className="rail-search-clear" onClick={() => onQueryChange("")} aria-label="清除搜索">
+          <button className="rail-search-clear" data-rail-hit onClick={() => onQueryChange("")} aria-label="清除搜索">
             <IconX size={12} />
           </button>
         )}
@@ -285,6 +306,7 @@ export const Rail = memo(function Rail({
       <div className="view-row" role="group" aria-label="视图筛选">
         <button
           className="view-btn"
+          data-rail-hit
           aria-pressed={view === ALL_VIEWS}
           title="全部视图"
           aria-label="全部视图"
@@ -297,6 +319,7 @@ export const Rail = memo(function Rail({
           <button
             key={item.value}
             className="view-btn"
+            data-rail-hit
             aria-pressed={view === item.value}
             title={item.label}
             aria-label={item.label}
@@ -334,6 +357,7 @@ export const Rail = memo(function Rail({
             </span>
             <button
               className="view-sort"
+              data-rail-hit
               onClick={onSortMenu}
               aria-haspopup="menu"
               aria-label={`排序方式：${sortDescription(sort)}。打开后可选择排序字段与方向`}
@@ -404,6 +428,7 @@ export const Rail = memo(function Rail({
                 <div className="nav-row" aria-current={active ? "true" : undefined}>
                   <button
                     className="nav-caret-btn"
+                    data-rail-hit
                     data-open={open ? "true" : "false"}
                     aria-expanded={open}
                     onClick={() => setExpanded((current) => ({ ...current, [folder.key]: !open }))}
@@ -413,6 +438,7 @@ export const Rail = memo(function Rail({
                   </button>
                   <button
                     className="nav-row-label"
+                    data-rail-hit
                     onClick={() =>
                       onSelect({ kind: "category", name: folder.name, view: folder.view })
                     }
@@ -426,6 +452,7 @@ export const Rail = memo(function Rail({
                   </button>
                   <button
                     className="row-more"
+                    data-rail-hit
                     aria-label={`${folder.name} 的更多操作`}
                     onClick={(event) => onCategoryMenu(event, folder.name, folder.view)}
                   >
@@ -481,7 +508,7 @@ export const Rail = memo(function Rail({
           {!loading && feeds.length === 0 && (
             <div className="rail-empty">
               <p className="rail-empty-title">还没有订阅源</p>
-              <button className="btn btn-sm" onClick={onAddFeed}>
+              <button className="btn btn-sm" data-rail-hit onClick={onAddFeed}>
                 添加订阅
               </button>
             </div>
@@ -496,7 +523,7 @@ export const Rail = memo(function Rail({
               <p className="rail-empty-title">
                 {view === ALL_VIEWS ? "没有符合筛选条件的订阅源" : "该视图下还没有订阅源"}
               </p>
-              <button className="btn btn-sm" onClick={() => onSelect({ kind: "all" })}>
+              <button className="btn btn-sm" data-rail-hit onClick={() => onSelect({ kind: "all" })}>
                 查看全部视图
               </button>
             </div>
@@ -532,13 +559,13 @@ export const Rail = memo(function Rail({
       </ScrollArea>
 
       <div className="rail-foot">
-        <button className="account" onClick={onOpenSettings}>
+        <button className="account" data-rail-hit onClick={onOpenSettings}>
           <span className="avatar">{initialOf(displayName(userName, userEmail))}</span>
           <span className="account-name">{displayName(userName, userEmail)}</span>
           <IconSettings size={15} />
         </button>
       </div>
-    </>
+    </div>
   )
 })
 
@@ -672,6 +699,7 @@ function NavItem({
     <div className="nav-row">
       <button
         className={`nav-item${className ? ` ${className}` : ""}`}
+        data-rail-hit
         aria-current={active ? "true" : undefined}
         onClick={onClick}
         onContextMenu={onContextMenu}
@@ -698,7 +726,7 @@ function NavItem({
         {typeof count === "number" && count > 0 && <span className="nav-count">{count}</span>}
       </button>
       {onMore && (
-        <button className="row-more" aria-label={`${label} 的更多操作`} onClick={onMore}>
+        <button className="row-more" data-rail-hit aria-label={`${label} 的更多操作`} onClick={onMore}>
           <IconMore size={14} />
         </button>
       )}

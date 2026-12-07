@@ -20,6 +20,7 @@
 | `design-fixtures.mjs` | 起一个带固定订阅树的临时实例（含文件夹与同站多源），供界面截图使用 | 已构建的二进制 | 否 |
 | `cdp-shot.mjs` | 用本机 Edge 的 CDP 驱动页面并截图，可带会话 cookie、点击与脚本 | 本机 Edge | 否 |
 | `verify-accent.mjs` | 验证强调色 5 套色板的全部对比度门槛；可从任意色相推导一整套 token | 无 | 否 |
+| `verify-rail-and-views.mjs` | 验收「视图切换不串台」与「侧栏任意空白回到全部时间线」两项；用 CDP 驱动本机 Edge，按需限速并记录各方框实际画出的形状 | 本机 Edge、一个运行中的实例 | 否 |
 | `icons.mjs` 等 | 图标集生成与对照预览（`icons-preview.mjs`、`icons-shot.mjs`、`icons-verify.mjs`、`icon-gallery.mjs`）；一次性判据工具，用完即删，需要复现时从 Git 取 | 无 | 否 |
 
 ## 1b. start.ps1 / start.sh
@@ -56,6 +57,33 @@ pwsh -File scripts/start.ps1 -Port 8100 -Rebuild      # 换端口、强制重建
 **为什么产物判定用 mtime 而不是哈希**：改一行业务代码不该触发前端重新打包，而全量哈希每次启动都要扫一遍 `node_modules` 之外的所有源文件。mtime 的失效场景是「改回旧内容但时间戳变新」，那只会多构建一次，代价可以接受。
 
 **为什么端口冲突不自动换**：脚本若在 8099 被占用时悄悄改用 8100，用户会对着浏览器里的旧实例调试新代码。
+
+## 1c. verify-rail-and-views.mjs
+
+前置条件：已构建的前端产物（`webapp/dist`）与一个运行中的实例，且手上有该实例的一条有效 `hark_session` 令牌。
+
+```powershell
+node scripts/verify-rail-and-views.mjs --url http://127.0.0.1:8099 --token <HEX>
+```
+
+参数：
+
+| 参数 | 必填 | 说明 |
+| --- | --- | --- |
+| `--url` | 是 | 实例地址，不带路径 |
+| `--token` | 是 | `hark_session` 的明文值，脚本用 `Network.setCookie` 注入 |
+
+覆盖项：
+
+| 项 | 判据 |
+| --- | --- |
+| 视图串台 | 在「全部视图」起步，依次点社交、图片、视频（三个请求同时在路上），最终中间栏必须画视频格；`layout` 与 DOM 里的 `.social-post`、`.wall-image`、`.video-cell` 计数一致 |
+| 侧栏行间空白 | 选中一行后点两行之间的空隙，列表标题必须回到「全部」 |
+| 侧栏末行下方空白 | 选中一行后点树尾留白，列表标题必须回到「全部」 |
+| 行内点击不被吞 | 点订阅源行，列表标题必须变成该源名 |
+| 视图行点击不被吞 | 点「图片」视图按钮，必须停在图片视图 |
+
+退出码：全部通过为 0，任一失败为 1。脚本自带 900ms 延迟限速；改动视图请求链路后重跑，可复现请求乱序下的覆盖问题。
 
 ## 2. verify.mjs
 
