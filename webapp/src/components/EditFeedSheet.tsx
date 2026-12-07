@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { type Category, type Feed, feedErrorText, friendlyError, updateSubscription } from "../api"
 import { useFocusTrap } from "../hooks/useFocusTrap"
 import { VIEWS } from "../lib/views"
-import { CategoryPicker } from "./CategoryPicker"
+import { CategoryPicker, FOLDER_HINT, FOLDER_PLACEHOLDER } from "./CategoryPicker"
 import { FeedAvatar } from "./FeedAvatar"
 import { SwitchRow } from "./SwitchRow"
 import { ViewIcon } from "./ViewIcons"
@@ -195,7 +195,7 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
 
             <div className="field">
               <label htmlFor="edit-feed-title">标题</label>
-              <p className="hint">该订阅源的自定义标题。留空则使用订阅源自带的标题。</p>
+              <p className="hint">留空使用源站标题。</p>
               <div className="field-row">
                 <input
                   id="edit-feed-title"
@@ -222,8 +222,8 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
               <label htmlFor="edit-feed-url">订阅地址</label>
               <p className="hint">
                 {changingAddress
-                  ? "更换地址会把该订阅源指向新的地址；原订阅源下已下载的文章不会随之迁移。"
-                  : "支持以 rsshub:// 开头的路径。修改后服务端会先抓取验证，再保存。"}
+                  ? "换址后已下载的文章不会迁移。"
+                  : "支持 rsshub:// 路径。"}
               </p>
               <input
                 id="edit-feed-url"
@@ -237,12 +237,12 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
 
             <div className="field">
               <label htmlFor="edit-feed-category">文件夹</label>
-              <p className="hint">留空表示不归入文件夹。可以输入新名称，也可以从已有文件夹中选择。</p>
+              <p className="hint">{FOLDER_HINT}</p>
               <CategoryPicker
                 id="edit-feed-category"
                 value={category}
                 options={categoryOptions}
-                placeholder="例如：技术、设计"
+                placeholder={FOLDER_PLACEHOLDER}
                 disabled={busy}
                 onChange={setCategory}
               />

@@ -89,43 +89,16 @@ export function normalizeSection(raw: string): SettingsSection {
   return found ? found.id : "general"
 }
 
-const SECTION_COPY: Record<SettingsSection, { title: string; desc: string }> = {
-  general: {
-    title: "通用",
-    desc: "侧栏订阅列表的结构，以及每次打开时的默认状态。这些设置保存在账号中，换设备登录后依然生效。",
-  },
-  appearance: {
-    title: "外观",
-    desc: "主题、字体与字号。这些选择只保存在当前设备，不会同步到其他设备。",
-  },
-  feeds: {
-    title: "订阅源",
-    desc: "全部订阅源排在一张表里，文件夹是其中一列。可以逐行重命名、更换文件夹、调整视图、设为私密；勾选多行后可以批量移动或取消订阅。",
-  },
-  lists: {
-    title: "列表",
-    desc: "列表把几个订阅源编成一组。一个订阅源可以同时属于多个列表，这是它与文件夹的区别。",
-  },
-  opml: {
-    title: "导入与导出",
-    desc: "OPML 是各类阅读器通用的订阅清单格式，可用于备份，也可用于从其他阅读器迁移。",
-  },
-  shortcuts: {
-    title: "快捷键",
-    desc: "在阅读界面直接按这些键。输入框获得焦点时不生效。",
-  },
-  account: {
-    title: "账号",
-    desc: "本实例上的全部账号。每个账号有独立的订阅与阅读状态，抓取结果共享：同一个订阅源只抓取一次，所有订阅它的人读同一份内容。",
-  },
-  signin: {
-    title: "登录",
-    desc: "当前账号已在哪些设备上登录。撤销后该设备下次请求即返回登录页。",
-  },
-  about: {
-    title: "关于",
-    desc: "本实例的版本与运行方式。",
-  },
+const SECTION_COPY: Record<SettingsSection, { title: string }> = {
+  general: { title: "通用" },
+  appearance: { title: "外观" },
+  feeds: { title: "订阅源" },
+  lists: { title: "列表" },
+  opml: { title: "导入与导出" },
+  shortcuts: { title: "快捷键" },
+  account: { title: "账号" },
+  signin: { title: "登录" },
+  about: { title: "关于" },
 }
 
 interface SettingsPageProps {
@@ -176,12 +149,9 @@ export function SettingsPage({
   onEditFeed,
 }: SettingsPageProps) {
   // The account pane is two different pages depending on who is looking: an administrator gets
-  // every login on the instance, an ordinary account gets its own form. The heading has to say
-  // which one this is, or a member reads "这个实例上的全部账号" above a form holding one.
-  const copy =
-    section === "account" && role !== "admin"
-      ? { title: "账号", desc: "这是当前账号在本实例上的身份。昵称对其他账号可见，邮箱仅管理员可见。" }
-      : SECTION_COPY[section]
+  // every login on the instance, an ordinary account gets its own form. Both are headed "账号"
+  // so the heading needs no branch; which page it is shows in the body.
+  const copy = SECTION_COPY[section]
   const mainRef = useRef<HTMLDivElement | null>(null)
   const panelRef = useFocusTrap<HTMLDivElement>()
 
@@ -251,7 +221,6 @@ export function SettingsPage({
              * swapping text in place under the previous pane's scroll offset. */}
             <div className="settings-content" key={section}>
               <h2 className="settings-pane-title">{copy.title}</h2>
-              <p className="settings-pane-desc">{copy.desc}</p>
 
               {section === "general" && (
                 <GeneralPane preferences={preferences} onPreferences={onPreferences} />
@@ -872,7 +841,7 @@ function FeedsPane({
     return (
       <div className="card">
         <div className="feed-row">
-          <span className="hint">还没有订阅源。返回阅读界面，用右上角的加号添加。</span>
+          <span className="hint">还没有订阅源</span>
         </div>
       </div>
     )

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react"
 import { friendlyError, subscribe } from "../api"
 import { useFocusTrap } from "../hooks/useFocusTrap"
 import { VIEWS } from "../lib/views"
-import { CategoryPicker } from "./CategoryPicker"
+import { CategoryPicker, FOLDER_HINT, FOLDER_PLACEHOLDER } from "./CategoryPicker"
 import { useToast } from "./Toast"
 import { ViewIcon } from "./ViewIcons"
 import { IconPlus, IconRss, IconX } from "./icons"
@@ -128,23 +128,24 @@ export function AddFeedSheet({ categories, defaultView, onClose, onAdded }: AddF
 
             <div className="field">
               <label htmlFor="feed-title">显示名称（可选）</label>
+              <p className="hint" id="feed-title-hint">留空则使用订阅源自带的标题。</p>
               <input
                 id="feed-title"
                 className="input"
+                aria-describedby="feed-title-hint"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder="留空则使用订阅源自带的标题"
               />
             </div>
 
             <div className="field">
               <label htmlFor="feed-category">文件夹（可选）</label>
-              <p className="hint">留空表示不归入文件夹。可以输入新名称，也可以从已有文件夹中选择。</p>
+              <p className="hint">{FOLDER_HINT}</p>
               <CategoryPicker
                 id="feed-category"
                 value={category}
                 options={categories}
-                placeholder="例如：技术、设计"
+                placeholder={FOLDER_PLACEHOLDER}
                 disabled={busy}
                 onChange={setCategory}
               />
@@ -152,7 +153,7 @@ export function AddFeedSheet({ categories, defaultView, onClose, onAdded }: AddF
 
             <div className="field">
               <label id="feed-view-label">视图</label>
-              <p className="hint">决定该订阅源出现在哪个视图的时间线中，默认归入「文章」。</p>
+              <p className="hint">默认归入「文章」。</p>
               <div className="card view-choice" role="group" aria-labelledby="feed-view-label">
                 {VIEWS.map((item) => (
                   <button

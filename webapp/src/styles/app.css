@@ -3497,13 +3497,6 @@ textarea.input {
   letter-spacing: var(--hs-tracking-title);
 }
 
-.settings-pane-desc {
-  margin: var(--hs-space-1) 0 var(--hs-space-6);
-  font-size: var(--hs-text-13);
-  color: var(--hs-ink-3);
-  line-height: var(--hs-leading-snug);
-}
-
 /* A switch, not a checkbox: the setting is applied immediately, so the control that describes
  * "on or off right now" fits better than one that describes "include this on submit". */
 /* Track 40×24 with a 1px border and border-box sizing → padding box is 38×22. A 16px knob at

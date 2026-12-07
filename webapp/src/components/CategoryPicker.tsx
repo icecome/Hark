@@ -27,6 +27,17 @@ const SEPARATOR_H = 11
 const MARGIN = 8
 
 /**
+ * The hint under the folder field.
+ *
+ * Add and edit both draw this field, and both carried their own copy of the sentence, which drifted
+ * the moment one of them was reworded. It lives beside the control it describes.
+ */
+export const FOLDER_HINT = "留空则不归档。可输入新名称或从已有文件夹选择。"
+
+/** The example text in the empty field. A format sample, not a substitute for the label. */
+export const FOLDER_PLACEHOLDER = "例如：技术、设计"
+
+/**
  * The folder field: a text input that suggests the folders that already exist.
  *
  * A native `<datalist>` was the previous control, and it was the one place the interface handed its

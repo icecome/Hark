@@ -435,11 +435,12 @@ function AccountForm({
       <div className="field-pair">
         <div className="field">
           <label htmlFor={`${uid}-name`}>昵称</label>
+          <p className="hint" id={`${uid}-name-hint`}>可留空，默认使用邮箱前缀。</p>
           <input
             id={`${uid}-name`}
             className="input"
+            aria-describedby={`${uid}-name-hint`}
             value={name}
-            placeholder="可留空，默认使用邮箱前缀"
             onChange={(event) => setName(event.target.value)}
           />
         </div>
@@ -493,12 +494,12 @@ function AccountForm({
           type="password"
           autoComplete="new-password"
           value={password}
-          placeholder={creating ? "至少 8 个字符" : "留空则不修改"}
+          aria-describedby={`${uid}-password-note`}
           onChange={(event) => setPassword(event.target.value)}
         />
-        <span className="row-sub">
+        <span className="row-sub" id={`${uid}-password-note`}>
           {creating
-            ? "创建后可随时在此重设，无需账号持有人操作。"
+            ? "至少 8 个字符。创建后可随时在此重设，无需账号持有人操作。"
             : isSelf
               ? "留空则保持不变；填写后除当前设备外的登录都会失效。"
               : "留空则保持不变；填写后该账号现有的登录会全部失效。"}
@@ -513,7 +514,7 @@ function AccountForm({
           type="password"
           autoComplete="new-password"
           value={confirmPassword}
-          placeholder={creating ? "再输入一次" : "留空则不修改"}
+          aria-describedby={`${uid}-password-note`}
           onChange={(event) => setConfirmPassword(event.target.value)}
         />
         {mismatch && (
