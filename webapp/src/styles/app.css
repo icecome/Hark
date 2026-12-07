@@ -1717,6 +1717,103 @@ body.is-resizing * {
   background-color: var(--hs-surface-3);
 }
 
+/* The live photo's card. One frame, its own row under the pictures, capped the way a single
+ * picture is: the still is a photograph, so it keeps its own ratio instead of being cropped to a
+ * square. The badge is what tells the reader the frame moves when it is opened. */
+.social-live {
+  margin-top: 4px;
+  max-width: 512px;
+}
+
+.social-live-frame {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: var(--hs-radius-sm);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.social-live-image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 520px;
+  border-radius: var(--hs-radius-sm);
+  background-color: var(--hs-surface-3);
+}
+
+.social-post[data-read="true"] .social-live-image {
+  opacity: 0.9;
+}
+
+.social-live-empty {
+  display: block;
+  width: 240px;
+  aspect-ratio: 4 / 3;
+  background-color: var(--hs-surface-3);
+}
+
+.social-live-play {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #fff;
+  background-color: rgb(0 0 0 / 0.55);
+  pointer-events: none;
+}
+
+.social-live-badge {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: var(--hs-text-11);
+  letter-spacing: 0.04em;
+  color: #fff;
+  background-color: rgb(0 0 0 / 0.55);
+  pointer-events: none;
+}
+
+/* The same badge inside the player, where the frame is the whole screen. */
+.video-live-badge {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: var(--hs-text-12);
+  letter-spacing: 0.04em;
+  color: #fff;
+  background-color: rgb(0 0 0 / 0.55);
+  pointer-events: none;
+}
+
+/* The way out of a player this app cannot vouch for.
+ *
+ * A provider frame can refuse to load, and inside the frame there is no control this app draws, so
+ * a reader looking at an empty rectangle cannot tell a dead clip from a broken one. The link sits
+ * on the frame's own corner, out of the play area, and states where it goes. */
+.video-stage-link {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: var(--hs-text-12);
+  color: var(--hs-ink-1);
+  background-color: var(--hs-surface);
+  text-decoration: none;
+}
+
 /* ---------------------------------------------------------------- picture wall */
 
 /* The wall's floor is capped at 30% of the column.
@@ -2446,6 +2543,8 @@ body.is-resizing * {
   margin: 1.4em 0;
 }
 
+/* A live photo's still, after the <video> is replaced by it. The small mark is the only thing that
+ * says the picture moves on the source page; without it the frame reads as an ordinary photo. */
 .article-body figcaption {
   margin-top: var(--hs-space-2);
   font-family: var(--hs-font-ui);
