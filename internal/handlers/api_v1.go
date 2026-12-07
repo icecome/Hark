@@ -98,7 +98,24 @@ type APIEntry struct {
 	// ImagesFull is the same list at the publisher's size, index for index. Empty whenever Images
 	// is, and each element is identical to its `Images` counterpart when no smaller copy exists.
 	ImagesFull []string `json:"imagesFull,omitempty"`
-	Content    string   `json:"content,omitempty"`
+	// Video is the poster frame of a live photo or a video post: the still the source shows
+	// before playback. Empty when the article carries no moving media.
+	//
+	// It is separate from Images on purpose. A live photo is one object that happens to have a
+	// still, so listing the poster among the pictures draws the same moment twice — once as a
+	// photograph, once as a video the timeline cannot play. It is also the only picture a post of
+	// nothing but live photos has, which is why the wall and the row thumbnails fall back to it.
+	Video string `json:"video,omitempty"`
+	// Live reports that the media behind Video is a Weibo live photo rather than an ordinary
+	// video. The client labels the frame differently for the two.
+	Live bool `json:"live,omitempty"`
+	// VideoKind is "livephoto", "video", "embed" or "" — what the player should expect when a
+	// reader clicks the frame.
+	VideoKind string `json:"videoKind,omitempty"`
+	// VideoSrc is the playable address of that media. For a live photo the source page is what it
+	// plays from; for a direct video file it is the file itself.
+	VideoSrc string `json:"videoSrc,omitempty"`
+	Content  string `json:"content,omitempty"`
 }
 
 // APIEntryDetail is one article with its full text.
@@ -633,21 +650,33 @@ func (h *APIServer) assemble(userID string, rows []models.Entry, opts assembleOp
 		// through the proxy rewrite, so a hotlink-protected host is served the same way in both.
 		var lead string
 		var pics []string
+		// The poster frame of a live photo or a video post is the still the source shows, and it
+		// is never part of the picture list: it belongs to the media it announces.
+		moving := movingMediaOf(e.Content)
 		if opts.withImages {
 			// One scan answers both questions: the timeline needs the list, and the list starts
 			// with the same picture the single-image views use.
 			pics = leadImages(e.Media, e.Description, e.Content, maxEntryImages)
-			if len(pics) == 0 {
-				if poster := videoPoster(e.Content); poster != "" {
-					pics = []string{poster}
-				}
-			}
 			if len(pics) > 0 {
 				lead = pics[0]
 			}
 		} else {
 			lead = leadImage(e.Media, e.Description, e.Content)
 		}
+		// A post made only of live photos has no <img> at all, and a video post usually has none
+		// either; its poster is the one picture it has, so every caller gets the same fallback.
+		// Before this sat inside the `withImages` arm, so `/api/v1/entries` (which asks for no
+		// list) and the search results reported an empty `image` for exactly the posts that have
+		// nothing but a poster.
+		if moving.Poster != "" && (len(pics) == 0 || lead == "") {
+			lead = moving.Poster
+			if opts.withImages && len(pics) == 0 {
+				pics = []string{moving.Poster}
+			}
+		}
+		// A poster that also appears in pictures is the same post's only picture when pictures is
+		// just the poster itself; that one stays, and `video` beside it is what the client draws.
+		videoPosterURL := moving.Poster
 		item := APIEntry{
 			ID:          e.ID,
 			FeedID:      e.FeedID,
@@ -666,6 +695,14 @@ func (h *APIServer) assemble(userID string, rows []models.Entry, opts assembleOp
 			ImageFull:   proxyImageURL(lead),
 		}
 		if len(pics) > 0 {
+			// A post whose only picture is the poster of its own live photo draws that frame with
+			// the live marker on it. Listing it again as a picture would draw the same moment
+			// twice: once as a still the reader can open, once as the frame of a video.
+			if videoPosterURL != "" && len(pics) == 1 && pics[0] == videoPosterURL {
+				pics = nil
+			}
+		}
+		if len(pics) > 0 {
 			item.Images = make([]string, len(pics))
 			item.ImagesFull = make([]string, len(pics))
 			for j, src := range pics {
@@ -673,6 +710,10 @@ func (h *APIServer) assemble(userID string, rows []models.Entry, opts assembleOp
 				item.ImagesFull[j] = proxyImageURL(src)
 			}
 		}
+		item.Video = proxyImageURL(thumbImage(videoPosterURL))
+		item.Live = moving.Live
+		item.VideoKind = moving.Kind
+		item.VideoSrc = moving.Src
 		// An untitled entry is better identified by its link than by an empty row.
 		if item.Title == "" {
 			item.Title = e.URL
@@ -682,6 +723,11 @@ func (h *APIServer) assemble(userID string, rows []models.Entry, opts assembleOp
 			if item.Content == "" {
 				item.Content = e.ReadabilityContent
 			}
+			// The body's pictures get the same proxy rewrite as the lead picture. A reading pane
+			// loads them from the browser, and the hosts that refuse a foreign Referer refuse the
+			// READER's Referer just as readily as the publisher's — a Weibo body would open as a
+			// column of broken boxes, one per picture, in a pane that otherwise renders fine.
+			item.Content = proxyInlineImages(item.Content)
 		}
 		out = append(out, item)
 	}
@@ -775,14 +821,15 @@ func leadImages(media, description, content string, limit int) []string {
 
 // imageSrcs returns up to `limit` picture sources from a fragment, in order.
 //
-// The scan starts at the first "<img" rather than at the beginning of the document: a feed body is
-// mostly markup this does not care about, and skipping ahead is what keeps the cost proportional to
-// the pictures rather than to the article.
+// The scan starts at the first "<" rather than at the first "<img": the fragment below the cut is
+// what follows it, and a picture written as `<a><img>` would still be found either way, but a body
+// whose first tag is a `<div>` used to be skipped in its entirety by a marker that assumed the
+// first picture opens the string. The tokenizer visits every tag from the cut; only img ones count.
 func imageSrcs(fragment string, limit int) []string {
 	if limit <= 0 {
 		return nil
 	}
-	at := strings.Index(strings.ToLower(fragment), "<img")
+	at := strings.Index(fragment, "<")
 	if at < 0 {
 		return nil
 	}
@@ -848,14 +895,140 @@ func firstImageSrc(fragment string) string {
 // them carry "图片"), and an entry whose only image is a picture with a bracketed alt should keep
 // it. The bracket plus the emote path is what identifies the glyph.
 func isDecorativeGlyph(src, style, class, alt string) bool {
-	if strings.Contains(strings.ToLower(style), "1rem") {
+	// Weibo's card icon and Bilibili's emote are the same thing in two spellings: a picture that
+	// sits inside a sentence at the size of that sentence's type. The size is a second signal, not
+	// the first one, because a caption thumbnail in a real article can be 20px too. What separates
+	// them is what the tag *is*: an icon is written with an icon class or on an icon-sized CDN path,
+	// and a 1rem image is only treated as an icon when it is one of those. A picture sized 16px
+	// with no other mark keeps its place, which is what an article's own figure does.
+	lowered := strings.ToLower(class)
+	if hasClass(lowered, "url-icon") || hasClass(lowered, "icon-link") {
 		return true
 	}
-	lowered := strings.ToLower(class)
-	if strings.Contains(lowered, "url-icon") || strings.Contains(lowered, "icon-link") {
+	if isSmallFixedSize(style) && (hasClass(lowered, "icon") || isIconAsset(src)) {
 		return true
 	}
 	return isBracketedAlt(alt) && strings.Contains(strings.ToLower(src), "/emote/")
+}
+
+// hasClass reports whether a class attribute contains exact word `name`. Substring matching hid
+// every picture under a wrapper called `link-icon-card`, which is not a class the source ever wrote.
+func hasClass(class, name string) bool {
+	for _, word := range strings.Fields(class) {
+		if word == name {
+			return true
+		}
+	}
+	return false
+}
+
+// iconAssetMarkers name the pictures that are UI furniture rather than content.
+//
+// The same list lives in `webapp/src/lib/sanitize.ts` as `ICON_ASSETS`. The two must hold the same
+// strings: the server decides what reaches the list and the picture wall, the client decides what
+// reaches the reading column, and a marker present on one side only makes a glyph disappear from
+// one surface and survive in the other. Change both together.
+var iconAssetMarkers = []string{"interface_icon", "_icon.", "icon_", "timeline_card"}
+
+// isIconAsset reports a CDN path whose file name states it is a UI icon. Sources name these
+// explicitly and consistently: `timeline_card_small_video_default.png`, `_icon.png`, `icon_*.gif`.
+func isIconAsset(src string) bool {
+	lowered := strings.ToLower(src)
+	slash := strings.LastIndexByte(lowered, '/')
+	if slash >= 0 {
+		lowered = lowered[slash+1:]
+	}
+	for _, marker := range iconAssetMarkers {
+		if strings.Contains(lowered, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+// isSmallFixedSize reports whether an inline style pins the picture to a text-sized box.
+//
+// The answer is the small side, read as a CSS length in pixels and capped a little above one line
+// of text. Two earlier shapes of this test were wrong in opposite directions, and the fixture
+// database has entries on both sides:
+//
+//	strings.Contains(style, "1rem")   a substring test. A real picture written as
+//	                                  `width: 1.5rem` has "1rem" inside "1.5rem" and vanished from
+//	                                  every list, picture wall and timeline; so did `10rem` and
+//	                                  `21rem`, which is the width of a full-width photo.
+//	first declared length only        `max-width: 21rem; width: auto` reports 21rem and hides a
+//	                                  picture that has no small dimension at all.
+//
+// So every declared length is read, and a picture is a glyph when *some* side of it is a unit
+// length at or below the cap. Properties that only bound a side (max-width, min-width) count as
+// well: `max-height: 1rem` still keeps the picture inside one line. A bare number is not a CSS
+// length and is ignored, because no feed writes one and `width: 1` would read as one pixel.
+func isSmallFixedSize(style string) bool {
+	const textBox = 80.0
+	smallest := 0.0
+	for _, decl := range strings.Split(style, ";") {
+		name, value, found := strings.Cut(decl, ":")
+		if !found {
+			continue
+		}
+		name = strings.TrimSpace(strings.ToLower(name))
+		if !strings.HasSuffix(name, "width") && !strings.HasSuffix(name, "height") {
+			continue
+		}
+		for _, part := range strings.Fields(strings.ToLower(value)) {
+			pixels, declared, ok := cssPixels(part)
+			if !ok || !declared {
+				continue
+			}
+			if pixels < smallest || smallest == 0 {
+				smallest = pixels
+			}
+		}
+	}
+	return smallest > 0 && smallest <= textBox
+}
+
+// cssPixels converts one CSS length to pixels, reporting false for anything that is not a fixed
+// length. Percentages, `auto` and `calc(...)` are reported false: none of them is smaller than a
+// sentence by definition, and guessing would hide real pictures. The viewport units are false for
+// the same reason. The font units (`rem`, `em`, `ex`, `ch`) are true, read at the default body size
+// — see the table below for why relative does not mean unknowable.
+//
+// The unit is matched longest-first and must be the only one: `1.5rem` ends in both "rem" and "em",
+// and taking the shorter suffix parsed "1.5r" as the number, rejected it, and let the 1.5rem branch
+// fall through to "not a length".
+func cssPixels(value string) (pixels float64, declared bool, ok bool) {
+	units := []struct {
+		suffix string
+		scale  float64
+	}{
+		// Font-relative units are read at the default 16px body size. They are relative to the
+		// element's inherited font size, which this code cannot know, but a glyph declared in `em`
+		// is a glyph at any plausible body size: `width: 1.5em` is 24px on a 16px page and 36px on
+		// a 24px one, and neither is a picture across a column. Reading them as non-lengths hidden
+		// every em-sized icon the sources write in that spelling.
+		{"px", 1}, {"rem", 16}, {"em", 16}, {"ex", 8}, {"ch", 8.8},
+		{"pt", 4.0 / 3.0}, {"pc", 16}, {"in", 96}, {"cm", 96 / 2.54}, {"mm", 96 / 25.4},
+	}
+	value = strings.ToLower(strings.Trim(strings.TrimSpace(value), `"'!`))
+	if value == "0" || value == "0px" || value == "0rem" || value == "0em" {
+		return 0, true, true
+	}
+	for _, unit := range units {
+		if !strings.HasSuffix(value, unit.suffix) {
+			continue
+		}
+		number, err := strconv.ParseFloat(strings.TrimSuffix(value, unit.suffix), 64)
+		if err != nil {
+			return 0, false, false
+		}
+		return number * unit.scale, true, true
+	}
+	// A bare number is a unitless length in quirks mode: declared, but not measurable.
+	if _, err := strconv.ParseFloat(value, 64); err == nil {
+		return 0, true, false
+	}
+	return 0, false, false
 }
 
 // isBracketedAlt matches the short "[大笑]" form a chat emote carries.
@@ -869,36 +1042,114 @@ func isBracketedAlt(alt string) bool {
 	return len([]rune(alt[1:len(alt)-1])) <= 8
 }
 
-// videoPoster returns the poster frame of the first <video> in a fragment, or "".
-func videoPoster(fragment string) string {
+// movingMedia is the first <video> of a fragment: its poster frame and its source.
+//
+// A Weibo live photo is written as `<video src="https://video.weibo.com/media/play?livephoto=…"
+// poster="…jpg">`: the still the post shows and the clip behind it, in one tag. The poster is a
+// real picture but not an extra one — it is the same moment the timeline already draws — so the
+// caller keeps it out of `images` and reports it as `video` instead.
+type movingMedia struct {
+	Poster string
+	Src    string
+	// Live reports a Weibo live photo, which is a still that plays a clip, as opposed to a video
+	// file or an embedded player.
+	Live bool
+	// Kind is the playback family: "livephoto", "video" or "embed".
+	Kind string
+}
+
+// livePhotoMarker appears in the query string of every Weibo live photo's src.
+const livePhotoMarker = "livephoto="
+
+// movingMediaOf reads the first <video> of a fragment. An empty result means the article has none.
+func movingMediaOf(fragment string) movingMedia {
 	lower := strings.ToLower(fragment)
 	at := strings.Index(lower, "<video")
 	if at < 0 {
-		return ""
+		return movingMedia{}
 	}
 
+	var media movingMedia
+	sawVideo := false
 	z := html.NewTokenizer(strings.NewReader(fragment[at:]))
 	for {
 		switch z.Next() {
 		case html.ErrorToken:
-			return ""
+			return finishMovingMedia(media)
 		case html.StartTagToken, html.SelfClosingTagToken:
 			name, hasAttr := z.TagName()
-			if string(name) != "video" || !hasAttr {
-				continue
-			}
-			for {
-				key, val, more := z.TagAttr()
-				if string(key) == "poster" {
-					return strings.TrimSpace(string(val))
+			switch string(name) {
+			case "video":
+				if sawVideo {
+					continue
 				}
-				if !more {
-					break
+				sawVideo = true
+				if hasAttr {
+					for {
+						key, val, more := z.TagAttr()
+						switch string(key) {
+						case "poster":
+							media.Poster = strings.TrimSpace(string(val))
+						case "src", "data-src":
+							// `data-src` is the lazy-loading spelling; a browser reads it the same
+							// way it reads `src` once the element is in view.
+							if media.Src == "" {
+								media.Src = strings.TrimSpace(string(val))
+							}
+						}
+						if !more {
+							break
+						}
+					}
+				}
+			case "source":
+				// A `<video>` whose address sits in a child `<source>` has no `src` of its own, so
+				// reading the opening tag alone reported an embed where a file was meant. Only a
+				// source that belongs to the video just seen counts: an unrelated `<source>` before
+				// it is a different element.
+				if !sawVideo || media.Src != "" || !hasAttr {
+					continue
+				}
+				for {
+					key, val, more := z.TagAttr()
+					if string(key) == "src" {
+						media.Src = strings.TrimSpace(string(val))
+					}
+					if !more {
+						break
+					}
 				}
 			}
-			return ""
 		}
 	}
+}
+
+// finishMovingMedia settles the two derived fields from the address that was found.
+func finishMovingMedia(media movingMedia) movingMedia {
+	media.Live = strings.Contains(strings.ToLower(media.Src), livePhotoMarker)
+	switch {
+	case media.Live:
+		media.Kind = "livephoto"
+	case media.Src != "":
+		media.Kind = "video"
+	default:
+		media.Kind = "embed"
+	}
+	return media
+}
+
+// videoPoster returns the poster frame of the first <video> in a fragment, or "".
+func videoPoster(fragment string) string {
+	return movingMediaOf(fragment).Poster
+}
+
+// proxyInlineURL is proxyImageURL with no special-case for already-relative addresses: a body may
+// hold any string, and an empty or relative one is returned untouched.
+func proxyInlineURL(raw string) string {
+	if raw == "" || !strings.HasPrefix(raw, "http") {
+		return raw
+	}
+	return proxyImageURL(raw)
 }
 
 // Entry answers GET /api/v1/entries/:id with one article and its stored full text.
@@ -926,8 +1177,26 @@ func (h *APIServer) Entry(c *gin.Context) {
 	detail := APIEntryDetail{Content: entry.Content, FullText: entry.ReadabilityContent}
 	if len(items) > 0 {
 		detail.Entry = items[0]
+		// `assemble` already rewrote this same body: `detail.Content` is read from the same column
+		// the item's copy came from, so it holds the same bytes. Rewriting a second time cost a
+		// full tokenizer pass per request and changed nothing — the rewrite is idempotent because
+		// a proxied address no longer looks like one that needs proxying.
+		detail.Content = itemContent(detail.Content, items[0])
 	}
 	c.JSON(http.StatusOK, detail)
+}
+
+// itemContent returns the assembled body for a detail response, falling back to rewriting the raw
+// one only when the two are not the same article.
+//
+// The fallback is what keeps this correct rather than merely faster: `assemble` drops an empty body
+// in favour of the extracted full text, so the item's copy can differ from the column this handler
+// read. In that case the raw copy has not been rewritten yet and still needs the pass.
+func itemContent(raw string, item APIEntry) string {
+	if item.Content != "" && (item.Content == raw || raw == "") {
+		return item.Content
+	}
+	return proxyInlineImages(raw)
 }
 
 // MarkRead answers POST /api/v1/entries/:id/read and DELETE for unread.
