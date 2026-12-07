@@ -455,13 +455,24 @@ function ReaderShell({
     "feedIds" in baseQuery && (baseQuery.feedIds?.length ?? 0) === 0
 
   const key = selectionKey(selection)
-  const selectionRef = useRef(key)
+  /**
+   * The guard a page's answer is checked against.
+   *
+   * `key` names the column; the view tab names what is drawn in it, and two view tabs load
+   * different data into the same column. Keying the guard on the column alone let a slow social
+   * page land on top of the picture wall — both answers carried the same column key, so whichever
+   * arrived last won, and the first tab clicked was the one every other tab showed. It also has to
+   * carry the unread filter, which is the other value that changes the query without changing the
+   * column.
+   */
+  const guardKey = `${key}|view:${activeView}|unread:${unreadOnly ? 1 : 0}`
+  const selectionRef = useRef(guardKey)
   // Written in an effect rather than during render: React 19 may render a component more than
   // once for one commit, and a ref assigned mid-render keeps the last attempt rather than the
   // committed result.
   useEffect(() => {
-    selectionRef.current = key
-  }, [key])
+    selectionRef.current = guardKey
+  }, [guardKey])
 
   /** Re-reads the header count without touching the list. Used after a read-state change. */
   const refreshScopeUnread = useCallback(async () => {
@@ -496,12 +507,12 @@ function ReaderShell({
           limit: preferences.pageSize,
           before,
         })
-        // A slow answer for a selection the reader already left must not overwrite the new one.
-        if (selectionRef.current !== key) return
+        // A slow answer for a view the reader already left must not overwrite the new one.
+        if (selectionRef.current !== guardKey) return
         setEntries((current) => (before ? [...current, ...page.items] : page.items))
         setCursor(page.nextCursor)
       } catch (err) {
-        if (selectionRef.current !== key) return
+        if (selectionRef.current !== guardKey) return
         if (err instanceof ApiError && err.status === 403) {
           window.location.assign("/setup/profile")
           return
@@ -515,13 +526,13 @@ function ReaderShell({
       // fetched alongside the page so the two can never be showing different filters.
       try {
         const unread = await countUnread(scoped)
-        if (selectionRef.current !== key) return
+        if (selectionRef.current !== guardKey) return
         setScopeUnread(unread)
       } catch {
         // A count is decoration next to the list; a failure here must not replace the list's error.
       }
     },
-    [baseQuery, emptySelection, key, preferences.pageSize, unreadOnly],
+    [baseQuery, emptySelection, guardKey, preferences.pageSize, unreadOnly],
   )
 
   // Switching what the column shows resets everything tied to the old selection: the open article,
@@ -539,7 +550,9 @@ function ReaderShell({
     // selection change would open whatever article happens to occupy that slot in the new list.
     setPictureIndex(null)
     setVideoIndex(null)
-  }, [key])
+    // Keyed on the view too: two view tabs draw the same column from different data, so the rows of
+    // the tab the reader left must not stay on screen while the new tab's page is still loading.
+  }, [guardKey])
 
   // loadPage changes identity when the selection or the unread filter changes, which is exactly
   // when the list must be refetched.
