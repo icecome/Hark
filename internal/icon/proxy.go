@@ -46,6 +46,13 @@ func (r *Resolver) FetchImage(ctx context.Context, rawURL string) (*Image, error
 		return nil, fmt.Errorf("%w: this host does not need a proxy", ErrNotImage)
 	}
 
+	// Queued behind the other pictures of the same screen, never rejected outright: the caller gets
+	// a slot as soon as one frees up, or an error when its own deadline passes.
+	if err := acquireProxySlot(ctx); err != nil {
+		return nil, err
+	}
+	defer releaseProxySlot()
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
@@ -92,6 +99,41 @@ type limitedBody struct {
 	io.Closer
 }
 
-// ProxyTimeout bounds one proxied image request. Shorter than a page fetch: the browser is waiting
-// on a picture, and a stalled CDN should give up rather than hold the connection.
-const ProxyTimeout = 15 * time.Second
+// ProxyTimeout bounds one proxied image request.
+//
+// It used to be 15s, which is long enough for a stalled CDN to hold a connection until the browser
+// gives up on the whole page instead. A picture that has not started arriving in five seconds is
+// not going to arrive in fifteen, and the tile already has a plate to fall back to. Five seconds is
+// also well under the browser's own per-connection budget, so the failure is reported as a missing
+// picture rather than as a hung timeline.
+const ProxyTimeout = 5 * time.Second
+
+// proxyConcurrency caps simultaneous upstream image fetches.
+//
+// A social timeline asks for twenty pictures at once. Sending all twenty upstream in parallel does
+// not make them arrive twenty times faster: the CDN rate-limits a burst from one client, and the
+// instance is a single core whose TLS handshakes then compete with everything else. Four keeps a
+// screen filling steadily without ever looking idle. The browser itself opens about six
+// connections per origin, so this is the point above which more requests only add queueing.
+const proxyConcurrency = 4
+
+// proxySlots is the limiter. A semaphore rather than a worker pool: the callers are already
+// concurrent (one goroutine per HTTP request) and only need their fan-out bounded.
+var proxySlots = make(chan struct{}, proxyConcurrency)
+
+// acquireProxySlot takes one fetch slot, or gives up when the caller's context is done.
+//
+// The wait is bounded by the same timeout as the fetch: a request that queued behind four slow
+// pictures must still fail on time, or the queue itself becomes the stall it was meant to prevent.
+func acquireProxySlot(ctx context.Context) error {
+	select {
+	case proxySlots <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func releaseProxySlot() {
+	<-proxySlots
+}
