@@ -28,12 +28,15 @@ import (
 // IconProxy serves GET /api/v1/icon?u=<encoded image URL>.
 type IconProxy struct {
 	icons *icon.Resolver
+	// cache holds recently served pictures, so a second request for the same address does not pay
+	// the round trip to the CDN again. See imagecache.go for why it exists and what it costs.
+	cache *imageCache
 }
 
 // NewIconProxy wires the proxy. A nil resolver makes every request answer 503, which is what an
 // instance with icon probing disabled should do.
 func NewIconProxy(icons *icon.Resolver) *IconProxy {
-	return &IconProxy{icons: icons}
+	return &IconProxy{icons: icons, cache: newImageCache(imageCacheBudget)}
 }
 
 // Serve streams one image.
@@ -57,6 +60,13 @@ func (h *IconProxy) Serve(c *gin.Context) {
 	// this route does not serve is more useful to a client than a generic fetch failure.
 	if !icon.NeedsProxy(target) {
 		fail(c, http.StatusBadRequest, "not_proxied", "This address does not need the proxy")
+		return
+	}
+
+	// A hit answers without touching the network at all, which is the whole point on a link whose
+	// round trip to this server is the slowest hop in the path.
+	if hit, ok := h.cache.get(target); ok {
+		writeCachedImage(c, hit)
 		return
 	}
 
@@ -88,7 +98,27 @@ func (h *IconProxy) Serve(c *gin.Context) {
 	c.Status(http.StatusOK)
 	// A write error means the client went away mid-transfer. The response is already committed, so
 	// there is nothing to report and nothing to retry.
-	_, _ = io.Copy(c.Writer, image.Body)
+	//
+	// The bytes are buffered so the next request for this address is answered from memory. The
+	// body is already capped by the fetch limit, so a picture truncated on the way in is not cached
+	// as if it were whole: only a clean read is stored.
+	cached, readErr := io.ReadAll(image.Body)
+	if readErr == nil && len(cached) > 0 {
+		h.cache.put(target, image.ContentType, cached)
+	}
+	_, _ = c.Writer.Write(cached)
+}
+
+// writeCachedImage answers from memory with the same headers a fresh fetch would set.
+func writeCachedImage(c *gin.Context, hit imageCacheEntry) {
+	c.Header("Cache-Control", "public, max-age=86400")
+	c.Header("Content-Type", hit.contentType)
+	c.Header("Content-Length", strconv.Itoa(len(hit.data)))
+	c.Header("X-Content-Type-Options", "nosniff")
+	// Lets a probe tell a served copy from a fetched one without reading the body.
+	c.Header("X-Hark-Cache", "hit")
+	c.Status(http.StatusOK)
+	_, _ = c.Writer.Write(hit.data)
 }
 
 // proxyImageURL rewrites an icon address the browser cannot load into one this server serves.
