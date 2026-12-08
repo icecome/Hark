@@ -466,6 +466,7 @@ export const Rail = memo(function Rail({
                       feed,
                     }))}
                     selection={selection}
+                    view={view}
                     collapsedSites={collapsedSites}
                     onToggleSite={toggleSite}
                     onSelect={onSelect}
@@ -484,6 +485,7 @@ export const Rail = memo(function Rail({
             <FeedRows
               rows={looseRows}
               selection={selection}
+              view={view}
               collapsedSites={collapsedSites}
               onToggleSite={toggleSite}
               onSelect={onSelect}
@@ -494,6 +496,7 @@ export const Rail = memo(function Rail({
             <FeedRows
               rows={sortFeeds(loose, sort).map((feed) => ({ kind: "feed" as const, feed }))}
               selection={selection}
+              view={view}
               collapsedSites={collapsedSites}
               onToggleSite={toggleSite}
               onSelect={onSelect}
@@ -573,6 +576,7 @@ export const Rail = memo(function Rail({
 function FeedRows({
   rows,
   selection,
+  view,
   collapsedSites,
   onToggleSite,
   onSelect,
@@ -582,6 +586,8 @@ function FeedRows({
 }: {
   rows: TreeRow[]
   selection: Selection
+  /** The active view tab, so a selected site row matches only the tab it was filed under. */
+  view: number
   collapsedSites: Record<string, boolean>
   onToggleSite: (host: string) => void
   onSelect: (next: Selection) => void
@@ -614,21 +620,38 @@ function FeedRows({
 
         const open = collapsedSites[row.host] !== true
         const unread = row.feeds.reduce((sum, feed) => sum + feed.unread, 0)
+        // The group is selectable, the way a folder row is. Its label used to be a bare span, so a
+        // click on it fell through to the rail background and showed every article in the view:
+        // the one row stating "these sources belong together" was the one row that could not be
+        // opened. The caret still folds and the label still selects, the same split a folder uses.
+        const siteActive =
+          selection.kind === "site" &&
+          selection.host === row.host &&
+          (view === ALL_VIEWS || selection.view === view)
         return (
           <div key={`site:${row.host}`}>
-            <div className={`nav-row${child ? " is-child" : ""}`}>
+            <div
+              className={`nav-row${child ? " is-child" : ""}`}
+              aria-current={siteActive ? "true" : undefined}
+            >
               <button
                 className="nav-caret-btn"
+                data-rail-hit
                 data-open={open ? "true" : "false"}
                 onClick={() => onToggleSite(row.host)}
                 aria-label={open ? `折叠 ${row.host}` : `展开 ${row.host}`}
               >
                 <IconChevronRight size={12} />
               </button>
-              <span className="nav-row-label" title={row.host}>
+              <button
+                className="nav-row-label"
+                data-rail-hit
+                title={row.host}
+                onClick={() => onSelect({ kind: "site", host: row.host, view })}
+              >
                 <span className="nav-text">{row.host}</span>
                 {unread > 0 && <span className="nav-count">{unread}</span>}
-              </span>
+              </button>
             </div>
             {open &&
               sortFeeds(row.feeds, sort).map((feed) => (

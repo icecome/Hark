@@ -93,6 +93,19 @@ function parse(pathname: string, search: string): Route {
     }
   }
 
+  // A site group is a query for the same reason a folder is: the host is not a safe path segment
+  // (it carries dots) and the view has to travel with it.
+  if (/^\/r\/site\/?$/.test(pathname)) {
+    const host = params.get("host") ?? ""
+    if (host) {
+      return {
+        kind: "reader",
+        scope: { kind: "site", host, view },
+        view,
+      }
+    }
+  }
+
   return { kind: "reader", scope: { kind: "all" }, view }
 }
 
@@ -122,6 +135,10 @@ export function scopePath(scope: Selection, view: number): string {
     case "category":
       // The folder's own view is its identity; the query carries it and nothing else.
       return `/r/folder?name=${encodeURIComponent(scope.name)}&view=${scope.view}`
+    case "site":
+      // Same shape as a folder: the host and its view are the identity, and a refresh has to land
+      // back on the group rather than on the whole timeline.
+      return `/r/site?host=${encodeURIComponent(scope.host)}&view=${scope.view}`
     case "starred":
       return `/r/starred${only}`
     case "unread":

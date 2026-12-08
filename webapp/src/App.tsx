@@ -77,6 +77,7 @@ import { useAppearance } from "./hooks/useAppearance"
 import { useColumnWidths } from "./hooks/useColumnWidths"
 import { useContextMenu } from "./hooks/useContextMenu"
 import { currentAddress, scopePath, useRoute } from "./hooks/useRoute"
+import { hostOf } from "./lib/format"
 import type { Selection } from "./lib/selection"
 import { selectionKey } from "./lib/selection"
 import {
@@ -157,6 +158,27 @@ function Root() {
 }
 
 // ---------------------------------------------------------------- reader shell
+
+/**
+ * The host a feed groups under, or "" when it has none.
+ *
+ * A site row is built from the same value in the rail, so this has to read the same two fields in
+ * the same order: the site address when the feed states one, its feed address otherwise. Reading
+ * only `url` here would put a feed under a group the rail never drew.
+ */
+function feedSiteHost(feed: Feed): string {
+  return hostOf(feed.siteUrl || feed.url)
+}
+
+/** The feeds a site row stands for: unfiled, that host, that view tab when one is given. */
+function siteMembers(feeds: Feed[], host: string, view: number): Feed[] {
+  return feeds.filter(
+    (feed) =>
+      !feed.category &&
+      feedSiteHost(feed) === host &&
+      (view === ALL_VIEWS || feed.view === view),
+  )
+}
 
 function ReaderShell({
   user,
@@ -299,8 +321,10 @@ function ReaderShell({
       const next = takeHistoryScope()
       if (!next) return
       setSelection(next.scope)
-      // A folder carries its own tab; every other address states it in the query or leaves it alone.
-      const tab = next.scope.kind === "category" ? next.scope.view : next.view
+      // A folder and a site group carry their own tab; every other address states it in the query
+      // or leaves it alone.
+      const tab =
+        next.scope.kind === "category" || next.scope.kind === "site" ? next.scope.view : next.view
       if (tab !== ALL_VIEWS) setActiveView(tab)
     }
     window.addEventListener("popstate", onPop)
@@ -322,7 +346,13 @@ function ReaderShell({
       (selection.kind === "feed" && !feeds.some((feed) => feed.id === selection.feedId)) ||
       (selection.kind === "list" && !lists.some((list) => list.id === selection.listId)) ||
       (selection.kind === "category" &&
-        !feeds.some((feed) => feed.category === selection.name && feed.view === selection.view))
+        !feeds.some((feed) => feed.category === selection.name && feed.view === selection.view)) ||
+      // A site group outlives its sources: unfiling or deleting the last one leaves the address
+      // naming a group with nothing under it, which would draw an empty list as if it were empty
+      // data rather than a removed group.
+      (selection.kind === "site" &&
+        !feeds.some((feed) => !feed.category && feedSiteHost(feed) === selection.host &&
+          (selection.view === ALL_VIEWS || feed.view === selection.view)))
     if (!missing) return
     setSelection({ kind: "all" })
     navigate(scopePath({ kind: "all" }, activeView), { replace: true })
@@ -345,7 +375,10 @@ function ReaderShell({
         // refresh is not an invitation to be moved to the account's default tab. Only an address
         // with no view of its own (`/`, `/r/feed/x`) falls back to the saved default - and a folder
         // address already carries its own tab, so it never consults the default either.
-        if (route.kind === "reader" && route.scope.kind === "category") {
+        if (
+          route.kind === "reader" &&
+          (route.scope.kind === "category" || route.scope.kind === "site")
+        ) {
           setActiveView(route.scope.view)
         } else if (route.kind === "reader" && route.view !== ALL_VIEWS) {
           setActiveView(route.view)
@@ -395,6 +428,7 @@ function ReaderShell({
       case "feed":
         return layoutOf(feeds.find((feed) => feed.id === selection.feedId)?.view ?? ALL_VIEWS)
       case "category":
+      case "site":
         return layoutOf(selection.view)
       case "list":
         return layoutOf(lists.find((list) => list.id === selection.listId)?.view ?? ALL_VIEWS)
@@ -429,6 +463,15 @@ function ReaderShell({
           ...images,
           feedIds: feeds
             .filter((feed) => feed.category === selection.name && feed.view === selection.view)
+            .map((feed) => feed.id)
+            .sort(),
+        }
+      case "site":
+        // A site row folds the feeds that have no folder, so its members are exactly the rows the
+        // rail drew under that host: unfiled, same host, same view tab.
+        return {
+          ...images,
+          feedIds: siteMembers(feeds, selection.host, selection.view)
             .map((feed) => feed.id)
             .sort(),
         }
@@ -1338,6 +1381,8 @@ function ReaderShell({
         return feeds.find((feed) => feed.id === selection.feedId)?.title ?? "订阅源"
       case "category":
         return selection.name
+      case "site":
+        return selection.host
       case "list":
         return lists.find((list) => list.id === selection.listId)?.title ?? "列表"
     }
