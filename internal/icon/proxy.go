@@ -53,6 +53,15 @@ func (r *Resolver) FetchImage(ctx context.Context, rawURL string) (*Image, error
 	}
 	defer releaseProxySlot()
 
+	// The address rule runs before the request is built, not only on the dial. A redirect chain is
+	// followed by the client, so this check alone would be bypassed by an open redirector; the
+	// transport's dial control covers every hop. Both are needed: a `file:` or `gopher:` target
+	// never dials at all, and a port outside the public set would be covered by the dial only after
+	// the request was already sent.
+	if err := r.guard.CheckURL(rawURL); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrNotImage, err)
+	}
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
