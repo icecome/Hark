@@ -31,10 +31,11 @@ func (h *Status) Configs(c *gin.Context) {
 
 // Health is the container probe. It never touches the database: a health check that depends on the
 // database turns a slow migration into a restart loop.
+//
+// The body is one field on purpose. The probe is reachable from the internet and needs nothing
+// else; the fetch interval and the RSSHub address are operational facts an anonymous caller has no
+// use for and an attacker does read (polling window, dependency to attack). An operator who needs
+// them has `hark stats`, the log, and the configuration file.
 func (h *Status) Health(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{
-		"status":         "ok",
-		"fetchInterval":  h.cfg.FetchInterval.String(),
-		"rsshubInstance": h.cfg.RSSHubInstance,
-	})
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }

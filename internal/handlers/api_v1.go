@@ -153,6 +153,7 @@ func fail(c *gin.Context, status int, code, message string) {
 	var body APIError
 	body.Error.Code = code
 	body.Error.Message = message
+	cspForData(c)
 	c.JSON(status, body)
 }
 
