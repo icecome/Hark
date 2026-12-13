@@ -19,74 +19,7 @@ var setupTemplate = template.Must(template.New("setup").Parse(`<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title>
-<style>
-  :root {
-    --canvas: #f7f7f7; --surface: #fff; --text: #0a0a0a; --text-2: #737373;
-    --border: #ebebeb; --accent: #3b82f6; --danger: #dc2626;
-    --radius-card: 16px; --radius-control: 10px;
-    --shadow-card: 0 1px 2px rgb(0 0 0 / .06), 0 1px 3px rgb(0 0 0 / .1);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --canvas: #121212; --surface: #262626; --text: #fafafa; --text-2: #737373;
-      --border: #404040; --accent: #3b82f6;
-      --shadow-card: 0 1px 2px rgb(0 0 0 / .2), 0 1px 3px rgb(0 0 0 / .3);
-    }
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; min-height: 100vh; display: grid; place-items: center;
-    background: var(--canvas); color: var(--text);
-    font: 15px/1.55 -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
-  }
-  .card {
-    width: min(440px, calc(100vw - 32px)); background: var(--surface);
-    border: 1px solid var(--border); border-radius: var(--radius-card);
-    padding: 28px; box-shadow: var(--shadow-card);
-  }
-  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
-  .sub { margin: 0 0 22px; color: var(--text-2); font-size: 13.5px; }
-  label { display: block; margin: 14px 0 6px; font-size: 13px; font-weight: 500; }
-  .field-hint { margin: 6px 0 0; color: var(--text-2); font-size: 12.5px; }
-  input {
-    width: 100%; padding: 10px 12px; font: inherit; color: var(--text);
-    background: var(--canvas); border: 1px solid var(--border);
-    border-radius: var(--radius-control); outline: none;
-  }
-  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(59 130 246 / .18); }
-  input[readonly] { color: var(--text-2); }
-  button {
-    width: 100%; margin-top: 22px; padding: 11px 16px; font: inherit; font-weight: 550;
-    color: #fff; background: var(--accent); border: 0;
-    border-radius: var(--radius-control); cursor: pointer;
-  }
-  button:disabled { opacity: .55; cursor: default; }
-  /* The alternative credential is a second way in, not a second primary action: two accent buttons
-   * stacked read as a choice of equal weight, which is exactly the ambiguity this page has to
-   * remove. Same box, quieter fill. */
-  button.secondary {
-    color: var(--text); background: var(--canvas); border: 1px solid var(--border);
-  }
-  .msg { margin-top: 14px; padding: 10px 12px; border-radius: var(--radius-control); font-size: 13px; }
-  .msg.err { background: rgb(220 38 38 / .1); color: var(--danger); }
-  .msg.ok { background: rgb(59 130 246 / .1); color: var(--accent); }
-  .hint { margin-top: 18px; color: var(--text-2); font-size: 12.5px; }
-  /* The setup page has no navigation; a link here is always an escape hatch, so it carries the
-   * accent the primary button uses rather than the browser's default visited-purple. */
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  /* The alternative credential is a section of its own, separated from the form above it so the
-   * two never read as one form with two submit buttons. */
-  h2 {
-    margin: 26px 0 0; padding-top: 20px; border-top: 1px solid var(--border);
-    font-size: 15px; font-weight: 600; letter-spacing: -.005em;
-  }
-  h2 + .sub { margin-bottom: 0; }
-  code {
-    padding: 1px 5px; border-radius: 5px; background: var(--canvas);
-    font: 12px ui-monospace, "Cascadia Mono", monospace;
-  }
-</style>
+<link rel="stylesheet" href="/assets/admin-setup.css">
 </head>
 <body>
 <div class="card">
@@ -138,7 +71,7 @@ var setupTemplate = template.Must(template.New("setup").Parse(`<!doctype html>
 {{end}}
 <div class="msg" id="msg" hidden></div>
 </div>
-<script>
+<script nonce="{{.Nonce}}">
 const PLACEHOLDER_EMAIL = 'admin@example.com';
 
 // The API answers in English so both clients can share one contract; this page is the only
@@ -232,68 +165,7 @@ var usersTemplate = template.Must(template.New("users").Parse(`<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>账号 · 踪声</title>
-<style>
-  :root {
-    --canvas: #f7f7f7; --surface: #fff; --text: #0a0a0a; --text-2: #737373;
-    --border: #ebebeb; --accent: #3b82f6; --danger: #dc2626;
-    --radius-card: 16px; --radius-control: 10px;
-    --shadow-card: 0 1px 2px rgb(0 0 0 / .06), 0 1px 3px rgb(0 0 0 / .1);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --canvas: #121212; --surface: #262626; --text: #fafafa; --text-2: #737373;
-      --border: #404040; --accent: #3b82f6;
-      --shadow-card: 0 1px 2px rgb(0 0 0 / .2), 0 1px 3px rgb(0 0 0 / .3);
-    }
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 40px 24px; background: var(--canvas); color: var(--text);
-    font: 15px/1.55 -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
-  }
-  .wrap { max-width: 940px; margin: 0 auto; }
-  h1 { margin: 0 0 4px; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
-  .sub { margin: 0 0 24px; color: var(--text-2); font-size: 13.5px; }
-  .card {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden;
-  }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th {
-    text-align: left; padding: 12px 16px; font-size: 12px; font-weight: 600;
-    letter-spacing: .04em; color: var(--text-2);
-    border-bottom: 1px solid var(--border);
-  }
-  td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-  tr:last-child td { border-bottom: 0; }
-  .tag {
-    display: inline-block; padding: 2px 8px; border-radius: 6px;
-    font-size: 11.5px; font-weight: 550;
-  }
-  .tag.admin { background: rgb(59 130 246 / .14); color: var(--accent); }
-  .tag.user { background: var(--canvas); color: var(--text-2); }
-  .tag.off { background: rgb(220 38 38 / .12); color: var(--danger); }
-  input {
-    padding: 8px 11px; font: inherit; font-size: 14px; color: var(--text);
-    background: var(--canvas); border: 1px solid var(--border);
-    border-radius: var(--radius-control); outline: none;
-  }
-  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(59 130 246 / .18); }
-  button {
-    padding: 8px 14px; font: inherit; font-size: 13.5px; font-weight: 550;
-    color: var(--text); background: var(--canvas); border: 1px solid var(--border);
-    border-radius: var(--radius-control); cursor: pointer;
-  }
-  button.primary { color: #fff; background: var(--accent); border-color: var(--accent); }
-  button.danger { color: var(--danger); }
-  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .add { padding: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .out {
-    margin-top: 20px; padding: 14px 16px; border-radius: var(--radius-control);
-    background: var(--surface); border: 1px solid var(--border);
-    font: 12.5px ui-monospace, "Cascadia Mono", monospace; white-space: pre-wrap; word-break: break-all;
-  }
-</style>
+<link rel="stylesheet" href="/assets/admin-users.css">
 </head>
 <body>
 <div class="wrap">
@@ -332,15 +204,15 @@ var usersTemplate = template.Must(template.New("users").Parse(`<!doctype html>
       </tbody>
     </table>
     <div class="add">
-      <input id="new-email" type="email" placeholder="reader@example.com" style="flex:1;min-width:220px">
-      <input id="new-name" placeholder="显示名称" style="width:150px">
-      <input id="new-password" type="password" placeholder="初始密码（必填）" style="width:200px" autocomplete="new-password">
+      <input id="new-email" class="new-email" type="email" placeholder="reader@example.com">
+      <input id="new-name" class="new-name" placeholder="显示名称">
+      <input id="new-password" class="new-password" type="password" placeholder="初始密码（必填）" autocomplete="new-password">
       <button class="primary" id="create">创建账号</button>
     </div>
   </div>
   <div class="out" id="out" hidden></div>
 </div>
-<script>
+<script nonce="{{.Nonce}}">
 const out = document.getElementById('out');
 function show(text) { out.textContent = text; out.hidden = false; }
 async function call(url, method, body) {
@@ -399,60 +271,7 @@ var feedsTemplate = template.Must(template.New("feeds").Parse(`<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="30">
 <title>订阅源 · 踪声</title>
-<style>
-  :root {
-    --canvas: #f7f7f7; --surface: #fff; --text: #0a0a0a; --text-2: #737373;
-    --border: #ebebeb; --accent: #3b82f6; --danger: #dc2626; --ok: #16a34a;
-    --radius-card: 16px; --radius-control: 10px;
-    --shadow-card: 0 1px 2px rgb(0 0 0 / .06), 0 1px 3px rgb(0 0 0 / .1);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --canvas: #121212; --surface: #262626; --text: #fafafa; --text-2: #737373;
-      --border: #404040; --accent: #3b82f6; --danger: #dc2626; --ok: #16a34a;
-      --shadow-card: 0 1px 2px rgb(0 0 0 / .2), 0 1px 3px rgb(0 0 0 / .3);
-    }
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 40px 24px; background: var(--canvas); color: var(--text);
-    font: 15px/1.55 -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
-  }
-  .wrap { max-width: 1180px; margin: 0 auto; }
-  h1 { margin: 0 0 4px; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
-  .sub { margin: 0 0 24px; color: var(--text-2); font-size: 13.5px; }
-  .card {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius-card); box-shadow: var(--shadow-card); overflow: hidden;
-  }
-  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-  th {
-    text-align: left; padding: 11px 14px; font-size: 11.5px; font-weight: 600;
-    letter-spacing: .04em; color: var(--text-2);
-    border-bottom: 1px solid var(--border); white-space: nowrap;
-  }
-  td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
-  tr:last-child td { border-bottom: 0; }
-  .num { font-variant-numeric: tabular-nums; text-align: right; }
-  .url {
-    color: var(--text-2); font: 11.5px ui-monospace, "Cascadia Mono", monospace;
-    max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .tag {
-    display: inline-block; padding: 1px 7px; border-radius: 6px;
-    font-size: 11px; font-weight: 550; white-space: nowrap;
-  }
-  .tag.ok { background: rgb(22 163 74 / .12); color: var(--ok); }
-  .tag.err { background: rgb(220 38 38 / .12); color: var(--danger); }
-  .tag.wait { background: rgb(217 119 6 / .12); color: #d97706; }
-  .err-msg {
-    margin-top: 4px; color: var(--danger); font-size: 11.5px;
-    max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .nav { margin-bottom: 18px; display: flex; gap: 14px; font-size: 13.5px; }
-  .nav a { color: var(--accent); text-decoration: none; font-weight: 550; }
-  .empty { padding: 40px; text-align: center; color: var(--text-2); }
-</style>
+<link rel="stylesheet" href="/assets/admin-feeds.css">
 </head>
 <body>
 <div class="wrap">

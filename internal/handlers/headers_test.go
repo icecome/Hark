@@ -11,6 +11,23 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// `style-src` must not carry 'unsafe-inline'. The frontend was rewritten so that no component
+// declares an ordinary style property, and this is the assertion that keeps it that way: a policy
+// that quietly regained the keyword would stop blocking injected `<style>` elements, and a feed
+// article's own `<style>` block would restyle the whole reader.
+func TestDocumentPolicyBlocksInlineStyles(t *testing.T) {
+	if strings.Contains(documentPolicy, "'unsafe-inline'") {
+		t.Fatalf("document policy allows inline styles: %s", documentPolicy)
+	}
+	// The keyword is per directive, so it must not appear with a style-src in any spelling.
+	for _, directive := range strings.Split(documentPolicy, ";") {
+		directive = strings.TrimSpace(directive)
+		if strings.HasPrefix(directive, "style-src") && strings.Contains(directive, "unsafe") {
+			t.Errorf("style-src relaxes the policy: %q", directive)
+		}
+	}
+}
+
 // The document policy is what a page needs and what a data answer is allowed to keep: it must name
 // every directive the report found missing. The two strings are constants, so this is the one place
 // their content is pinned.
@@ -259,5 +276,45 @@ func TestMissingBuildFileHasNoTimestamp(t *testing.T) {
 	}
 	if got := rec.Header().Get("Last-Modified"); got != "" {
 		t.Errorf("Last-Modified = %q, want it dropped", got)
+	}
+}
+
+// The administrator pages carry one inline script each and nothing else. Their policy must name
+// that script's nonce and must not relax script-src in any other way.
+func TestNoncePolicyAllowsOnlyThatScript(t *testing.T) {
+	nonce := "b7Jx0dFq3sT1yLmA"
+	policy := documentPolicyWithNonce(nonce)
+
+	if !strings.Contains(policy, "script-src 'self' 'nonce-"+nonce+"';") {
+		t.Fatalf("policy does not name the nonce: %s", policy)
+	}
+	for _, forbidden := range []string{"'unsafe-inline'", "'unsafe-eval'", "script-src *", "'strict-dynamic'"} {
+		if strings.Contains(policy, forbidden) {
+			t.Errorf("policy relaxes script-src with %q", forbidden)
+		}
+	}
+	if strings.Contains(policy, "style-src 'self' 'nonce") {
+		t.Error("a nonce was added to style-src; the pages have no inline styles to allow")
+	}
+}
+
+// A nonce is per response and unpredictable: two pages must never receive the same one, or an
+// injected script from one would be allowed on the other.
+func TestFreshNonceIsUnpredictable(t *testing.T) {
+	seen := make(map[string]bool, 64)
+	for i := 0; i < 64; i++ {
+		nonce := freshNonce()
+		if len(nonce) < 20 {
+			t.Fatalf("nonce %q is too short", nonce)
+		}
+		if seen[nonce] {
+			t.Fatalf("nonce repeated: %q", nonce)
+		}
+		seen[nonce] = true
+		// A nonce reaches the page through an HTML template, which escapes `+` and `/`. URL-safe
+		// base64 is what keeps the header value and the attribute byte-identical.
+		if strings.ContainsAny(nonce, "+/=") {
+			t.Fatalf("nonce %q carries a character the template would escape", nonce)
+		}
 	}
 }

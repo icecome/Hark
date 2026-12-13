@@ -218,7 +218,9 @@ func (h *Setup) Page(c *gin.Context) {
 	if user != nil {
 		data["Email"] = user.Email
 	}
+	cspForNonce(c, freshNonce())
 	c.Header("Content-Type", "text/html; charset=utf-8")
+	data["Nonce"] = c.GetString(nonceContextKey)
 	c.Status(http.StatusOK)
 	_ = setupTemplate.Execute(c.Writer, data)
 }
@@ -257,8 +259,11 @@ func (h *Admin) UsersPage(c *gin.Context) {
 			"CreatedAt":   u.CreatedAt.Format("2006-01-02 15:04"),
 		})
 	}
+	cspForNonce(c, freshNonce())
 	c.Header("Content-Type", "text/html; charset=utf-8")
+	nonce := c.GetString(nonceContextKey)
 	_ = usersTemplate.Execute(c.Writer, gin.H{
+		"Nonce":     nonce,
 		"Users":     view,
 		"CurrentID": middleware.CurrentUser(c).ID,
 	})

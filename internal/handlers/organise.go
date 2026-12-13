@@ -661,6 +661,7 @@ func (h *Organise) FeedsPage(c *gin.Context) {
 		view = append(view, row)
 	}
 
+	cspForData(c)
 	c.Header("Content-Type", "text/html; charset=utf-8")
 	_ = feedsTemplate.Execute(c.Writer, gin.H{"Feeds": view, "Now": now.Format("2006-01-02 15:04 UTC")})
 }

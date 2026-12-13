@@ -2,6 +2,9 @@ package handlers
 
 import (
 	"compress/gzip"
+	"crypto/rand"
+	"embed"
+	"encoding/base64"
 	"io"
 	"net/http"
 	"os"
@@ -59,6 +62,7 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 
 	// The shell is mounted next because it is the fallback for everything registered later: the
 	// theme route answers a missing file by calling it.
+	mountAdminAssets(r)
 	mountShell(r, cfg)
 	mountTheme(r, cfg)
 
@@ -313,6 +317,38 @@ func cspForData(c *gin.Context) {
 	c.Header("Content-Security-Policy", dataPolicy)
 }
 
+// nonceContextKey holds the per-response nonce the administrator pages put on their own script.
+const nonceContextKey = "hark.nonce"
+
+// freshNonce mints the value a page's inline script is allowed to carry.
+//
+// 128 bits from crypto/rand. A nonce is per response and never reused: the point of the value is
+// that an injected `<script>` cannot predict it, so a fixed string or a timestamp would defeat it.
+func freshNonce() string {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return ""
+	}
+	return base64.RawURLEncoding.EncodeToString(raw[:])
+}
+
+// cspForNonce gives the server-rendered pages a policy whose script-src names exactly one nonce.
+//
+// Those pages carry one inline script each — they are plain Go templates with no build step, and
+// the script is the whole point of the page. `script-src 'self'` would block it, and
+// 'unsafe-inline' would reopen the hole this policy exists to close, so the script is allowed by
+// nonce instead: nothing else in the page can execute, including anything an administrator's
+// browser might have injected through a field.
+func cspForNonce(c *gin.Context, nonce string) {
+	c.Set(nonceContextKey, nonce)
+	c.Header("Content-Security-Policy", documentPolicyWithNonce(nonce))
+}
+
+// documentPolicyWithNonce is the document policy with the script directive narrowed to one nonce.
+func documentPolicyWithNonce(nonce string) string {
+	return strings.Replace(documentPolicy, "script-src 'self';", "script-src 'self' 'nonce-"+nonce+"';", 1)
+}
+
 // noStaleTimestamps drops Last-Modified from a non-2xx answer before the header is flushed.
 func noStaleTimestamps() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -339,9 +375,19 @@ func staticCacheRule() gin.HandlerFunc {
 }
 
 // documentPolicy is the policy for answers a browser renders as markup.
+//
+// `style-src` carries no 'unsafe-inline'. Everything the interface used to write as a `style`
+// attribute is declared in the stylesheet now, and the values that really change at runtime — the
+// accent palette, the measured position of a floating panel, the scroll thumb's geometry — travel
+// as custom properties in a style attribute. React refuses to apply a style attribute a policy
+// blocks, and silently: one leftover `style` prop is an element that loses its sizes with no error
+// anywhere. Lifting 'unsafe-inline' therefore has one hard prerequisite, and the test in
+// headers_test.go pins it: no component may carry a style prop that declares anything but a
+// custom property. Inline `<style>` elements in article HTML are refused for the same reason the
+// policy exists — a feed's `<style>` would restyle the whole document, not just its own article.
 const documentPolicy = "default-src 'self'; " +
 	"script-src 'self'; " +
-	"style-src 'self' 'unsafe-inline'; " +
+	"style-src 'self'; " +
 	"img-src 'self' data: blob: https:; " +
 	"media-src 'self' https:; " +
 	"font-src 'self' data:; " +
@@ -388,6 +434,38 @@ func contentSecurityPolicy(contentType string) string {
 // and never see new entries.
 func syncAbsent(c *gin.Context) {
 	c.JSON(http.StatusNotFound, gin.H{"code": 1404, "message": "No sync endpoints on this instance"})
+}
+
+// adminAssets are the stylesheets the server-rendered pages load.
+//
+// They are compiled in rather than read from disk: these three pages ship inside the binary, and a
+// binary whose pages 404 their own stylesheet in the container would be a deployment that looks
+// fine until someone opens /setup.
+//
+//go:embed assets/*.css
+var adminAssets embed.FS
+
+// mountAdminAssets serves the stylesheets of the server-rendered pages.
+//
+// The path is the same /assets/ prefix the app bundle uses, so the cache rule and the compression
+// middleware reach them without a second rule; `admin-` in every name is what keeps the two sets
+// apart.
+func mountAdminAssets(r *gin.Engine) {
+	admin := serverStatic(r.Group("/"))
+	for _, name := range []string{"admin-setup.css", "admin-users.css", "admin-feeds.css"} {
+		body, err := adminAssets.ReadFile("assets/" + name)
+		if err != nil {
+			// A missing file here is a build problem, not a runtime one: embedding failed to
+			// include something the templates reference, and the page would be unstyled.
+			continue
+		}
+		css := body
+		admin.GET("/assets/"+name, func(c *gin.Context) {
+			c.Header("Content-Type", "text/css; charset=utf-8")
+			c.Status(http.StatusOK)
+			_, _ = c.Writer.Write(css)
+		})
+	}
 }
 
 // mountTheme serves the standalone theme package.
