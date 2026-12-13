@@ -15,7 +15,7 @@
 | 顺序 | 中间件 | 作用 |
 | --- | --- | --- |
 | 1 | `securityHeaders` | `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin` |
-| 2 | `responsePolicy` | 响应前先写 `Content-Security-Policy: default-src 'self' …`；数据响应由写出方改用 `frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'` |
+| 2 | `responsePolicy` | 响应前先写 `Content-Security-Policy: default-src 'self' …`（`style-src 'self'`，不含 `unsafe-inline`）；数据响应由写出方改用 `frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'` |
 | 3 | `noStaleTimestamps` | 非 2xx 响应删掉 `Last-Modified`，避免 404 泄露构建时间 |
 | 4 | `staticCacheRule` | `/assets/` 下带哈希的产物为 `public, max-age=31536000, immutable`，其余仍是 `no-store` |
 | 5 | `gzipStatic` | `/assets/` 与 `/theme/` 下可压缩类型（JS、CSS、SVG、JSON 等，且正文不小于 1 KB）按 `Accept-Encoding` 做 gzip |
@@ -27,6 +27,8 @@
 前五个中间件必须在任何路由注册之前挂上：gin 在注册路由时就固定了该路由的处理器链，晚一步注册的中间件不会作用于已注册的路由。两套前端都通过 NoRoute 兜底，首屏与静态资源同样走这五个中间件。
 
 `responsePolicy` 在处理器运行**之前**就写入 `Content-Security-Policy`，需要数据策略的处理器（JSON、图片、文件）在自己的写出点把它改成数据策略并立即写出。原因不是风格：`net/http` 在状态被逻辑写出后会用头 map 的副本回答 `Header()`，处理器返回之后再改头不会到达客户端。这一条在 httptest 的 recorder 上不复现，只有真实连接受影响，所以回归测试用 `httptest.NewServer` 而不是 recorder 断言。
+
+`style-src` 不含 `'unsafe-inline'`：界面里需要随数据变化的值（强调色、浮动面板的测量位置、滚动条滑块）一律以自定义属性写在 `style` 属性里，由样式表读取；其余样式全部在样式表里。改动前端样式时先跑 `node scripts/check-inline-styles.mjs`，普通内联样式会被浏览器拒绝且不报错。`/setup` 与 `/admin/users` 是服务端模板页，各自带一个内联脚本，因此单独签发一次性 nonce（`cspForNonce`，`script-src 'self' 'nonce-…'`）；`/admin/feeds` 没有脚本，沿用数据策略。
 
 ## 2. 公开路由
 
