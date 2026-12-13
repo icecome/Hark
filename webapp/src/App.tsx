@@ -142,11 +142,11 @@ function Root() {
   if (booting) {
     return (
       <div className="signin">
-        <div className="signin-card" style={{ display: "grid", gap: 10 }}>
-          <div className="skeleton" style={{ width: 120, height: 14 }} />
-          <div className="skeleton" style={{ width: 200, height: 22 }} />
-          <div className="skeleton" style={{ width: "100%", height: 34 }} />
-          <div className="skeleton" style={{ width: "100%", height: 34 }} />
+        <div className="signin-card signin-skeleton">
+          <div className="skeleton signin-skeleton-bar-1" />
+          <div className="skeleton signin-skeleton-bar-2" />
+          <div className="skeleton signin-skeleton-bar-3" />
+          <div className="skeleton signin-skeleton-bar-3" />
         </div>
       </div>
     )
@@ -1723,7 +1723,7 @@ function ReaderShell({
 
       <section className="pane">
         {sidebarError && (
-          <p className="error-text" style={{ padding: "8px 16px 0" }}>
+          <p className="error-text sidebar-error">
             {sidebarError}
           </p>
         )}

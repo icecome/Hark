@@ -25,7 +25,11 @@ export function SwitchRow({ title, desc, checked, onChange, disabled }: SwitchRo
 
   return (
     <div className="row-between">
-      <div className="row-main" style={{ cursor: disabled ? "default" : "pointer" }} onClick={toggle}>
+      <div
+        className="row-main row-toggle"
+        data-disabled={disabled}
+        onClick={toggle}
+      >
         <div className="row-title">{title}</div>
         <div className="row-sub" id={descId}>
           {desc}

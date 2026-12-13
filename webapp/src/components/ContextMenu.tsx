@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
 import { createPortal } from "react-dom"
 
 import { getPopoverRoot } from "../lib/overlays"
@@ -258,11 +258,18 @@ function MenuPanel({
         className={`ctx-menu${compact ? " ctx-menu-compact" : ""}${tight ? " ctx-menu-tight" : ""}`}
         role="menu"
         tabIndex={-1}
-        style={{
-          left: placed?.left ?? x,
-          top: placed?.top ?? y,
-          visibility: placed ? "visible" : "hidden",
-        }}
+        data-placed={placed ? "true" : "false"}
+        // The measured spot reaches the stylesheet as custom properties; `left`, `top` and the
+        // visible/hidden state are declared in CSS. A style attribute would be refused by the
+        // document policy, and React drops it without a word — the menu would then open pinned to
+        // the top-left corner with no hint why.
+        style={
+          {
+            "--ctx-x": `${placed?.left ?? x}px`,
+            "--ctx-y": `${placed?.top ?? y}px`,
+            "--ctx-visibility": placed ? "visible" : "hidden",
+          } as CSSProperties
+        }
         onKeyDown={onKeyDown}
         onContextMenu={(event) => event.preventDefault()}
       >

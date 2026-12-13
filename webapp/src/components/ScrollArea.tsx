@@ -68,8 +68,8 @@ export function ScrollArea({ className, children, viewRef, resetKey, onContextMe
     const height = Math.max(32, (visible / content) * track)
     const maxTop = Math.max(0, track - height)
     const ratio = view.scrollTop / (content - visible)
-    thumb.style.height = `${height}px`
-    thumb.style.transform = `translateY(${ratio * maxTop}px)`
+    thumb.style.setProperty("--thumb-h", `${height}px`)
+    thumb.style.setProperty("--thumb-y", `translateY(${ratio * maxTop}px)`)
   }, [])
 
   // Content grows and shrinks without a scroll event — a page of articles arrives, a filter

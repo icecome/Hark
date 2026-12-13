@@ -265,11 +265,20 @@ export function CategoryPicker({
             className="picker-menu"
             role="listbox"
             aria-label="已有文件夹"
-            style={{
-              left: placement.left,
-              top: placement.top,
-              width: placement.width,
-              maxHeight: placement.maxHeight,
+            data-placed={placement ? "true" : "false"}
+            ref={(element: HTMLDivElement | null) => {
+              // The measured geometry is handed over as custom properties: the stylesheet is what
+              // declares `left`, `top`, `width` and `max-height`, so nothing here can turn into a
+              // style attribute the policy would refuse.
+              if (!element) return
+              if (!placement) {
+                element.removeAttribute("style")
+                return
+              }
+              element.style.setProperty("--picker-x", `${placement.left}px`)
+              element.style.setProperty("--picker-y", `${placement.top}px`)
+              element.style.setProperty("--picker-w", `${placement.width}px`)
+              element.style.setProperty("--picker-max-h", `${placement.maxHeight}px`)
             }}
           >
             {rows.map((row, index) => (

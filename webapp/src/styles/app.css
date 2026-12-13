@@ -143,7 +143,8 @@ a:hover {
 .scroll-thumb {
   position: absolute;
   inset: 0 3px auto 3px;
-  height: 40px;
+  height: var(--thumb-h, 40px);
+  transform: var(--thumb-y, translateY(0));
   border-radius: var(--hs-radius-pill);
   background-color: var(--hs-line-strong);
   opacity: 0;
@@ -2975,6 +2976,10 @@ textarea.input {
   z-index: 80;
   padding: 5px;
   overflow-y: auto;
+  left: var(--picker-x, 0px);
+  top: var(--picker-y, 0px);
+  width: var(--picker-w, auto);
+  max-height: var(--picker-max-h, none);
   border: 1px solid var(--hs-line);
   border-radius: var(--hs-radius-lg);
   background-color: var(--hs-surface);
@@ -3044,6 +3049,9 @@ textarea.input {
   min-width: 224px;
   max-width: 320px;
   padding: 5px;
+  left: var(--ctx-x, 0px);
+  top: var(--ctx-y, 0px);
+  visibility: var(--ctx-visibility, visible);
   border: 1px solid var(--hs-line);
   border-radius: var(--hs-radius-lg);
   background-color: var(--hs-surface);
@@ -4261,6 +4269,10 @@ textarea.input {
   box-sizing: border-box;
   width: 272px;
   max-width: min(272px, calc(100vw - 32px));
+  /* Placed by the picker after measuring the trigger; the fallback keeps the panel inside the
+   * viewport for the one frame before that measurement runs. */
+  top: var(--spectrum-top, 0px);
+  left: var(--spectrum-left, 0px);
   padding: var(--hs-space-4);
   border-radius: 12px;
   background-color: var(--hs-surface);
@@ -5287,4 +5299,336 @@ textarea.input {
  * rule reads as a gap in a line rather than as a divider between groups. */
 .ctx-menu-tight .ctx-sep {
   margin: 4px 0;
+}
+
+/* ---------------------------------------------------------------- layout utilities
+ *
+ * These replace `style={{…}}` attributes on elements whose values never change.
+ *
+ * The reason is the policy, not tidiness: the document's Content-Security-Policy names
+ * `style-src 'self'` with no `'unsafe-inline'`, and a React `style` prop is serialised into a
+ * `style="…"` attribute, which that policy refuses. React silently drops an inline style block it
+ * cannot apply, so one leftover `style` prop is an element that loses its sizes with no error
+ * anywhere — a skeleton with no height, a swatch with no colour.
+ *
+ * Only the values that really vary at runtime keep a `style` prop, and those set a CSS custom
+ * property (see `--x` usage in AccentPicker) which the browser treats as a declaration to be read
+ * by a stylesheet rule rather than as styling in its own right.
+ */
+
+/* The subscription form: two panes, the identity card at the top and a scroll area below it. */
+.add-feed-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+}
+
+.add-feed-mark {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+.add-feed-note {
+  margin: 0;
+  font-size: var(--hs-text-12);
+  color: var(--hs-ink-3);
+  line-height: 1.5;
+}
+
+/* Sign-in placeholders. The four bars are a title, a subtitle and two fields, so they differ in
+ * width on purpose: equal bars read as a table rather than as a page still loading. */
+.signin-skeleton {
+  display: grid;
+  gap: 10px;
+}
+
+.signin-skeleton-bar-1,
+.signin-skeleton-bar-2,
+.signin-skeleton-bar-3 {
+  height: 14px;
+}
+
+.signin-skeleton-bar-1 {
+  width: 120px;
+}
+
+.signin-skeleton-bar-2 {
+  width: 200px;
+  height: 22px;
+}
+
+.signin-skeleton-bar-3 {
+  height: 34px;
+}
+
+/* One placeholder line of a feed row. The widths are the shape of a headline, not constants to be
+ * tuned: a full-width line would read as a filled row. */
+.skeleton-line {
+  height: 13px;
+}
+
+.skeleton-line-short {
+  width: 38%;
+  height: 10px;
+}
+
+.skeleton-line-92 {
+  width: 92%;
+  height: 15px;
+  margin-top: 2px;
+}
+
+.skeleton-line-70 {
+  width: 70%;
+  height: 12px;
+  margin-top: 4px;
+}
+
+.skeleton-line-title {
+  width: 30%;
+  height: 11px;
+}
+
+.skeleton-line-heading {
+  width: 88%;
+  height: 30px;
+}
+
+.skeleton-line-heading-short {
+  width: 60%;
+  height: 30px;
+}
+
+.skeleton-line-author {
+  width: 84px;
+  height: 11px;
+}
+
+.skeleton-line-social-1 {
+  width: 88%;
+  height: 13px;
+  margin-bottom: 6px;
+}
+
+.skeleton-line-social-2 {
+  width: 62%;
+  height: 13px;
+  margin-bottom: 10px;
+}
+
+.skeleton-gap {
+  height: 12px;
+}
+
+/* The list skeleton is inset by 6px so its rows sit on the same edge as a real row's content. */
+.entrylist-skeleton {
+  padding: 0 6px;
+}
+
+.skeleton-social-shot-tall {
+  aspect-ratio: 4 / 3;
+}
+
+.skeleton-social-shot-square {
+  aspect-ratio: 1;
+}
+
+/* An empty or error state inside a scrolling column: the column already has the height, so the
+ * state must not claim it again, and it sits at the top rather than centred on an empty pane. */
+.center-state-flush {
+  height: auto;
+  padding-top: var(--hs-space-8);
+}
+
+.center-state-flush-lg {
+  padding-top: 64px;
+}
+
+/* The retry button under a state body, separated from it by the body's line height. */
+.state-retry {
+  margin-top: 12px;
+}
+
+.card-spaced {
+  margin-top: var(--hs-space-3);
+}
+
+.sidebar-error {
+  padding: var(--hs-space-2) var(--hs-space-4) 0;
+}
+
+.article-extract-error {
+  margin-top: 12px;
+}
+
+.article-empty {
+  color: var(--hs-ink-3);
+}
+
+.article-skeleton {
+  display: grid;
+  gap: 12px;
+}
+
+/* The reading column already sets --hs-space-10 above and below; the skeleton needs the same
+ * rhythm as the real article so the title does not jump when the text arrives. */
+.article-skeleton-bar-1 {
+  width: 30%;
+  height: 11px;
+}
+
+.article-skeleton-bar-2 {
+  width: 88%;
+  height: 30px;
+}
+
+.article-skeleton-bar-3 {
+  width: 60%;
+  height: 30px;
+}
+
+/* Six body lines in a fixed, irregular pattern. `nth-child` from a list rather than a data
+ * attribute, because the widths belong to the placeholder and never to the content. */
+.article-skeleton-line {
+  height: 13px;
+}
+
+.article-skeleton-line:nth-of-type(1) { width: 92%; }
+.article-skeleton-line:nth-of-type(2) { width: 100%; }
+.article-skeleton-line:nth-of-type(3) { width: 96%; }
+.article-skeleton-line:nth-of-type(4) { width: 84%; }
+.article-skeleton-line:nth-of-type(5) { width: 98%; }
+.article-skeleton-line:nth-of-type(6) { width: 72%; }
+
+.error-actions {
+  display: flex;
+  gap: var(--hs-space-2);
+}
+
+/* The import bar's label is a button-shaped control, so it needs the button's pointer. */
+.import-label {
+  cursor: pointer;
+}
+
+.import-label[data-busy="true"] {
+  cursor: default;
+}
+
+.sr-file-input {
+  display: none;
+}
+
+.row-tall {
+  align-items: flex-start;
+}
+
+.row-grow {
+  flex: 1;
+}
+
+/* A row whose whole body toggles: the click target spans the title and description only. */
+.row-toggle {
+  cursor: pointer;
+}
+
+.row-toggle[data-disabled="true"] {
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- new-list dialog */
+
+.list-form {
+  padding: var(--hs-space-4);
+  display: grid;
+  gap: var(--hs-space-3);
+}
+
+.list-members {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--hs-line);
+  border-radius: var(--hs-radius-sm);
+}
+
+.list-members-empty {
+  padding: 10px;
+}
+
+.list-member {
+  display: flex;
+  align-items: center;
+  gap: var(--hs-space-2);
+  padding: 6px 10px;
+  font-size: var(--hs-text-12);
+  cursor: pointer;
+}
+
+.list-member-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------- segmented control */
+
+.segmented-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---------------------------------------------------------------- floating panels
+ *
+ * The context menu, the folder picker and the accent spectrum place themselves at measured
+ * coordinates. The measurement is JavaScript's because the panel has to know the height of its
+ * own content and the edges of the window; the position is handed over as custom properties, so
+ * the CSS is what declares `position`, `left`, `top` and the visible/hidden state, and an
+ * attacker-supplied string can only ever land in a property the stylesheet reads as a length.
+ */
+
+.picker-menu {
+  left: var(--picker-x, 0px);
+  top: var(--picker-y, 0px);
+  width: var(--picker-w, auto);
+  max-height: var(--picker-max-h, none);
+}
+
+/* The two slider handles are positioned on their tracks by the spectrum CSS; the plane uses the
+ * track's own box, so the handle's offset is a fraction there rather than of the viewport. */
+.accent-hue-handle {
+  left: var(--hue-x, 0%);
+}
+
+.accent-plane-handle {
+  left: var(--plane-x, 0%);
+  top: var(--plane-y, 0%);
+}
+
+/* Swatches read their colour from the palette name, so the picker passes a slug instead of a hex. */
+.accent-swatch[data-preset="blue"] { background-color: #0075db; }
+.accent-swatch[data-preset="violet"] { background-color: #ab45de; }
+.accent-swatch[data-preset="red"] { background-color: #b8281e; }
+.accent-swatch[data-preset="green"] { background-color: #36835c; }
+.accent-swatch[data-preset="amber"] { background-color: #c2550c; }
+
+/* The dark surface swap is the same five names: dark rows carry a lighter swatch than the light
+ * fill, and `--hs-accent-swatch` is the same value the current-accent dot already reads. */
+:root[data-theme="dark"] .accent-swatch[data-preset="blue"] { background-color: #1492ff; }
+:root[data-theme="dark"] .accent-swatch[data-preset="violet"] { background-color: #be70e6; }
+:root[data-theme="dark"] .accent-swatch[data-preset="red"] { background-color: #e66e65; }
+:root[data-theme="dark"] .accent-swatch[data-preset="green"] { background-color: #6ec499; }
+:root[data-theme="dark"] .accent-swatch[data-preset="amber"] { background-color: #f3873f; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .accent-swatch[data-preset="blue"] { background-color: #1492ff; }
+  :root:not([data-theme="light"]) .accent-swatch[data-preset="violet"] { background-color: #be70e6; }
+  :root:not([data-theme="light"]) .accent-swatch[data-preset="red"] { background-color: #e66e65; }
+  :root:not([data-theme="light"]) .accent-swatch[data-preset="green"] { background-color: #6ec499; }
+  :root:not([data-theme="light"]) .accent-swatch[data-preset="amber"] { background-color: #f3873f; }
+}
+
+.add-feed-sheet {
+  width: min(480px, 100%);
 }

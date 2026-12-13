@@ -56,7 +56,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (!error) return this.props.children
 
     return (
-      <div className="center-state" style={{ height: "100%" }}>
+      <div className="center-state">
         <span className="state-mark">
           <IconRss size={20} />
         </span>
@@ -64,7 +64,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <span className="state-body">
           刷新通常可以恢复。若反复出现，可清除本机的外观偏好后重试。
         </span>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div className="error-actions">
           <button className="btn btn-primary btn-sm" onClick={this.reload}>
             刷新
           </button>

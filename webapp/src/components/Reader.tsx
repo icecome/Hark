@@ -156,20 +156,20 @@ export const Reader = memo(function Reader({
         {/* The failure branch comes first: with an empty detail the reader used to show "pick an
             article", which reads as "your click did nothing" rather than "the load failed". */}
         {!loading && !detail && loadError && (
-          <div className="center-state" style={{ height: "100%" }} role="alert">
+          <div className="center-state" role="alert">
             <span className="state-mark">
               <IconRss size={20} />
             </span>
             <span className="state-title">文章打开失败</span>
             <span className="state-body">{loadError}</span>
-            <button className="btn btn-sm" onClick={onRetry} style={{ marginTop: 12 }}>
+            <button className="btn btn-sm state-retry" onClick={onRetry}>
               重试
             </button>
           </div>
         )}
 
         {!loading && !detail && !loadError && (
-          <div className="center-state" style={{ height: "100%" }}>
+          <div className="center-state">
             <span className="state-mark">
               <IconRss size={20} />
             </span>
@@ -207,7 +207,7 @@ export const Reader = memo(function Reader({
             </div>
 
             {extractError && (
-              <p className="error-text" style={{ marginTop: 12 }}>
+              <p className="error-text article-extract-error">
                 {extractError}
               </p>
             )}
@@ -215,7 +215,7 @@ export const Reader = memo(function Reader({
             {html ? (
               <div className="article-body" dangerouslySetInnerHTML={{ __html: html }} />
             ) : (
-              <p className="article-body" style={{ color: "var(--hs-ink-3)" }}>
+              <p className="article-body article-empty">
                 这篇文章没有正文内容。可以尝试标题栏的「提取全文」，或直接阅读原文。
               </p>
             )}
@@ -228,13 +228,14 @@ export const Reader = memo(function Reader({
 
 function ArticleSkeleton() {
   return (
-    <div className="article" style={{ display: "grid", gap: 12 }}>
-      <div className="skeleton" style={{ width: "30%", height: 11 }} />
-      <div className="skeleton" style={{ width: "88%", height: 30 }} />
-      <div className="skeleton" style={{ width: "60%", height: 30 }} />
-      <div style={{ height: 12 }} />
-      {[92, 100, 96, 84, 98, 72].map((width, index) => (
-        <div key={index} className="skeleton" style={{ width: `${width}%`, height: 13 }} />
+    <div className="article article-skeleton">
+      <div className="skeleton article-skeleton-bar-1" />
+      <div className="skeleton article-skeleton-bar-2" />
+      <div className="skeleton article-skeleton-bar-3" />
+      <div className="skeleton-gap" />
+      {/* Six bars, in a fixed irregular width pattern, so this is markup rather than data. */}
+      {[0, 1, 2, 3, 4, 5].map((index) => (
+        <div key={index} className="skeleton article-skeleton-line" />
       ))}
     </div>
   )
