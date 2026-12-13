@@ -46,7 +46,7 @@ main()
 | `internal/readability/` | 全文提取 | go-readability | 数据库访问 |
 | `internal/icon/` | 从站点 HTML 解析图标地址；为防盗链图床取图 | `golang.org/x/net/html` | 数据库访问、调度 |
 | `internal/snowflake/` | 时间有序 ID 生成 | 标准库 | 业务判断 |
-| `internal/netguard/` | 出站目标地址校验：拒绝回环、私网与链路本地地址 | 解析与拨号校验 | 业务判断 |
+| `internal/netguard/` | 出站目标地址校验：只放行 http/https、公开端口与公网地址，覆盖 `IsPrivate` 之外的 100.64.0.0/10、198.18.0.0/15、2002::/16 等段 | 解析与拨号校验 | 业务判断 |
 | `internal/ratelimit/` | 登录失败计数的固定窗口限速 | 计数与窗口 | 业务分支 |
 
 ## 3. 依赖方向
@@ -64,7 +64,7 @@ cmd/hark
    │      └─► snowflake            │
    └───────────────────────────────┘
 
-出站请求另经 `internal/netguard`：fetch、icon、readability 在解析后与拨号时各校验一次。
+出站请求另经 `internal/netguard`：fetch、icon、readability 在解析后与拨号时各校验一次。`CheckURL` 是唯一能拒绝非 http/https 协议的地方——`file:` 目标根本不会建立套接字，拨号校验看不到它。
 ```
 
 规则：

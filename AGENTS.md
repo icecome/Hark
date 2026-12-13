@@ -58,7 +58,7 @@
 # 后端
 go build -o dist/hark.exe ./cmd/hark    # 退出码 0，产物约 28 MB
 go vet ./...                              # 无输出
-go test ./...                             # 8 个包，141 个测试函数，全部 ok
+go test ./...                             # 9 个包有测试，203 个测试函数，全部 ok
 
 # 端到端验收（自带本地假源，不访问外网）
 node scripts/verify.mjs                   # verified — 191 checks passed
@@ -176,7 +176,7 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 依据：解析是手写在 `encoding/xml` 与 `encoding/json` 上的，引入库会让 `feed` 包的字段语义与兼容前端的模型漂移。
 
 **R11 出站请求必须经 `internal/netguard`。**
-依据：订阅地址、文章地址与站点地址都来自用户输入；不校验时任何已登录账号都能借服务端探测本机与内网。测试用 `netguard.AllowAll()`，生产用 `netguard.Default()`。
+依据：订阅地址、文章地址与站点地址都来自用户输入；不校验时任何已登录账号都能借服务端探测本机与内网。测试用 `netguard.AllowAll()`，生产用 `netguard.Default()`。`Policy.CheckURL` 同时限制协议（只有 http/https）与端口（80、443、8080、8443），并覆盖 `IsPrivate` 不管的 `100.64.0.0/10`、`198.18.0.0/15`、`2002::/16` 等段；`DialControl` 在拨号时再校验一次，防 DNS rebinding。两处都要留着：`file:`、`gopher:` 目标根本不会拨号。
 
 **R12 入站请求体有上限，读接口必须做归属校验。**
 依据：`router.go` 的中间件把 body 限制在 256 KB（OPML 导入 4 MB）；`entries` 是共享表，按 id 取行必须同时校验调用者订阅了该源。
@@ -209,6 +209,9 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 | 开发服务器代理只覆盖固定前缀 | 新增根级接口路径时同步改 `webapp/vite.config.ts` 的 `server.proxy` |
 | 改了 `HARK_ADDR` 后 `-health` 探不通 | 探针从 `HARK_ADDR` 取端口，`:` 开头的地址会替换成回环地址 |
 | Playwright 只装在 `repo/` 里 | `scripts/inspect.mjs` 通过 `PLAYWRIGHT_HOME` 默认指向 `repo/` |
+| 处理器返回之后再设置响应头，测试通过、线上丢头 | `net/http` 在状态逻辑写出后让 `Header()` 返回头 map 的副本，之后的修改到不了客户端。响应头要么在中间件里提前设好，要么由写出方在写 body 前设置。回归测试用 `httptest.NewServer`，不要用 recorder：recorder 的头 map 在状态之后仍可写，会掩盖这个差异 |
+| gin 在注册路由时就固定处理器链，晚注册的中间件不生效 | 全局中间件必须在任何 `r.Use`/路由之前挂上；`NoRoute` 与静态挂载也走链头那批中间件 |
+| Node 原生 `fetch` 遇到 `content-encoding: gzip` 不解压 | `scripts/verify.mjs` 统一带 `accept-encoding: identity`；否则断言文件内容会去读 gzip 字节流 |
 
 ## 9. 文档体系入口
 
