@@ -3,13 +3,13 @@ import type { ReactNode } from "react"
 /**
  * One glyph shape. Either a single path, or two states of the same silhouette on the same grid:
  *
- *   `solid`    weight-400 filled form. This is the default.
- *   `outline`  weight-500 contour. Used where a fill would hide the state it shows, or when a
- *              caller explicitly asks for the lighter arm.
+ *   `solid`    weight-400 filled form. This is what every component renders.
+ *   `outline`  weight-500 contour. Kept in the vendored data because two glyphs are exported as a
+ *              state pair of two components rather than one component with a switch: `MSStar` +
+ *              `MSStarFill` (saved or not) and `MSCircle` + `MSCircleFill` (the read/unread dot).
  *
- * Both are the same drawing at the same grid, so switching never nudges the layout or changes the
- * bounding box. The outline is the heavier of the two available contours, not the thinner: a
- * hairline outline was the reason the set read as weightless at 13-16px.
+ * Both arms are the same drawing at the same grid, so a pair never nudges the layout or changes the
+ * bounding box when the state flips.
  */
 export interface GlyphShape {
   outline: string
@@ -21,15 +21,6 @@ export type GlyphSource = string | GlyphShape
 export interface GlyphProps {
   size?: number
   className?: string
-  /**
-   * Draws the outline arm instead of the solid one. Everything defaults to solid: at the sizes this
-   * interface uses (13-20px) a contour looks thin next to the text, and the visual weight has to
-   * match the label it sits beside.
-   *
-   * The state of a control (selected row, chosen theme, starred) is carried by the container — the
-   * accent plate and the accent ink — not by switching arms, so both states are the same mass.
-   */
-  outlined?: boolean
   "aria-hidden"?: boolean
 }
 
@@ -45,21 +36,19 @@ export interface GlyphProps {
  * glyph keeps its silhouette.
  *
  * Sizing is the icon size, not a scaled bounding box: the path is not scaled, so a 16px box renders
- * a glyph whose optical size is 16px. Sizes stay on the 4px grid where the container allows it.
+ * a glyph whose optical size is 16px.
  *
  * Icons are decorative. A control that needs a name gets it from `aria-label` on the button, so the
  * glyph is hidden from assistive technology.
+ *
+ * There is deliberately no `outlined` prop. It used to exist and it lied: on a single-path source it
+ * did nothing at all, so the one caller that passed it (`<IconCircle outlined />`) was asking for a
+ * change it never got, while the star ignored the state prop it did have. A glyph either renders one
+ * arm, or it is exported as a pair of components whose names say which state they draw.
  */
 export function createGlyph(displayName: string, source: GlyphSource | GlyphShape) {
-  function Icon({ size = 16, className, outlined = false }: GlyphProps) {
-    let d: string
-    if (typeof source === "string") {
-      d = source
-    } else if ("outline" in source && "solid" in source) {
-      d = outlined ? source.outline : source.solid
-    } else {
-      d = (source as GlyphShape).solid
-    }
+  function Icon({ size = 16, className }: GlyphProps) {
+    const d = typeof source === "string" ? source : source.solid
 
     const children: ReactNode = <path d={d} />
 

@@ -6,7 +6,7 @@
  *   Colour     MD3 roles. Every surface is a named tone of one neutral ramp, and the accent is a
  *              single hue with container / on-container pairs. Components ask for a role
  *              (`--hs-surface-2`, `--hs-on-accent`), never for a hex.
- *   Structure  Apple HIG. Hairline separators instead of boxes, generous radii, a 4px grid, and
+ *   Structure  Apple HIG. Hairline separators instead of boxes, generous radii, an 8px grid, and
  *              chrome that stays quiet so the article is the only loud thing on screen.
  *   Type       Apple's optical scale for the interface, a serif for the reading column. The reader
  *              is the product, so body copy gets its own family, measure and line-height.
@@ -172,24 +172,28 @@
   /* ---------------------------------------------------------------- elevation
    *
    * MD3 says elevation is a tonal step, and only uses a shadow when the surface needs protection
-   * from a busy background. Both appear here, doing different jobs:
+   * from a busy background. Three levels, one name each — a level with two names is a level that
+   * drifts, and the two spellings had already diverged (`shadow-3` and `elevation-1` were the same
+   * intent with different numbers, `shadow-4` and `elevation-2` were byte-identical):
    *
-   *   shadow-1  a raised chip inside a column (the pressed half of a segmented control)
-   *   shadow-3  a floating layer: menu, toast, popover
-   *   shadow-4  a modal window (settings, dialog)
+   *   shadow-1     a raised chip inside a column (the pressed half of a segmented control)
+   *   elevation-1  a floating layer: menu, toast, popover, picker
+   *   elevation-2  a modal window: settings, dialog, sheet, drawer
    *
    * The scroll edge is its own value: a 14px penumbra that only appears while content is under a
    * header, which is the Fluent answer to "the header and the content are the same tone".
    */
   --hs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.05);
-  --hs-shadow-2: 0 2px 6px -1px rgb(0 0 0 / 0.08);
-  --hs-shadow-3: 0 10px 30px -12px rgb(0 0 0 / 0.22), 0 2px 6px -2px rgb(0 0 0 / 0.08);
-  --hs-shadow-4: 0 24px 64px -16px rgb(0 0 0 / 0.28), 0 8px 20px -8px rgb(0 0 0 / 0.12);
-  --hs-scroll-edge: 0 1px 0 var(--hs-line), 0 8px 14px -12px rgb(0 0 0 / 0.35);
-  /* Floating layers: menu, toast, popover. Kept separate from shadow weight — z-index is the
-   * stacking dimension, elevation is the paper-lifting dimension. */
   --hs-elevation-1: 0 8px 24px -8px rgb(0 0 0 / 0.24), 0 2px 6px -2px rgb(0 0 0 / 0.10);
   --hs-elevation-2: 0 24px 64px -16px rgb(0 0 0 / 0.28), 0 8px 20px -8px rgb(0 0 0 / 0.12);
+  --hs-scroll-edge: 0 1px 0 var(--hs-line), 0 8px 14px -12px rgb(0 0 0 / 0.35);
+  /* A handle that sits on a saturated gradient (the accent picker's hue strip and plane). The 1px
+   * ring is what separates it from the colour under it; the 3px drop is what makes it read as a
+   * handle rather than as a dot. */
+  --hs-shadow-handle: 0 0 0 1px rgb(0 0 0 / 0.55), 0 1px 3px rgb(0 0 0 / 0.3);
+  /* A hairline drawn on a picture that sits on the near-black lightbox scrim: the app's own
+   * --hs-line is black-alpha, which is invisible there. */
+  --hs-scrim-line: rgb(255 255 255 / 0.14);
 
   /* MD3 state layers: the interaction overlay for any control. */
 
@@ -204,12 +208,16 @@
 
   /* The scale is Apple's text styles snapped to whole pixels, because that is what the optical
    * sizes already are: Caption 11/12, Footnote 13, Subhead 15, Body 13-15, Headline 17, Title 20,
-   * Title2 24, LargeTitle 34. MD3's typescale is the cross-check for the roles, not the numbers:
+   * Title2 24, LargeTitle 32/34. MD3's typescale is the cross-check for the roles, not the numbers:
    * its label-large is 14 and its title-large is 22, which land between these steps and would add
    * two more.
    *
    * The list headline is 15 and the article body is 17. That 2px gap plus a 200 weight step is what
-   * separates "a row to scan" from "text to read"; setting both at 14 lost it. */
+   * separates "a row to scan" from "text to read"; setting both at 14 lost it.
+   *
+   * Every font-size in the interface comes from this list. A literal px in a rule is a bug: it is
+   * invisible to `check-tokens.mjs`, so it survives a scale change and the surface silently keeps
+   * the old size. */
   --hs-text-11: 11px;
   --hs-text-12: 12px;
   --hs-text-13: 13px;
@@ -218,6 +226,9 @@
   --hs-text-17: 17px;
   --hs-text-20: 20px;
   --hs-text-24: 24px;
+  /* The article headline on a desktop reading column. 32, not 34: Apple's Large Title, and the size
+   * at which a Chinese headline of 18 characters still fits two lines at the 680px measure. */
+  --hs-text-32: 32px;
   /* @reserved The large title, reserved for the product name on the "about" pane. No surface draws it yet;
    * it is a rung of the scale, not a leftover. See docs/design/design-system.md §typography. */
   --hs-text-34: 34px;
@@ -239,26 +250,38 @@
   /* The height of one article row in the timeline.
    *
    * Fixed on purpose: with content-driven heights, a one-line headline sat next to a two-line one
-   * and the column read as a ragged stack. The bands are allocated rather than measured — a 12px
+   * and the column read as a ragged stack. The bands are allocated rather than measured — an 8px
    * pad, a 16px source line, a headline that takes up to two lines of 15/1.4, then a summary that
    * fills whatever is left — so a one-line headline leaves room for two lines of summary and a
    * two-line headline for one. 112px is that arithmetic at the 15px headline, and it stays on the
-   * 4px grid. */
+   * 8px grid: 8 + 16 + 8 + 42 + 8 + 19.5 + 8 = 109.5 for the tallest case. */
   --hs-row-h: 112px;
 
-  /* ---------------------------------------------------------------- space (4px grid) */
-  --hs-space-1: 4px;
-  --hs-space-2: 8px;
-  --hs-space-3: 12px;
-  --hs-space-4: 16px;
-  --hs-space-5: 20px;
-  --hs-space-6: 24px;
-  --hs-space-8: 32px;
-  --hs-space-10: 40px;
-  /* @reserved An empty state's vertical breathing room. No rule uses it yet; it closes the 4px grid above
-   * 40px so the next surface that needs a large gap takes this rung instead of inventing a value.
-   * Registered as reserved in docs/design/design-system.md §spacing. */
-  --hs-space-12: 48px;
+  /* ---------------------------------------------------------------- space (8px grid)
+   *
+   * Every padding, margin and gap in the interface is a multiple of 8px, and `--hs-space-N` is
+   * N × 8px. Zero is the floor: a gap that used to be 1-7px either becomes 8px or disappears —
+   * there is no rung between them, which is what stops two neighbouring columns from disagreeing
+   * about a 3px.
+   *
+   * Four kinds of value are deliberately NOT on this grid, because they are not spacing between
+   * elements but geometry:
+   *
+   *   hit areas       a pseudo-element that only widens a pointer target (`inset: -3px` and friends)
+   *   hairlines       1px rules, and the ±1px offsets that make two of them meet
+   *   centring        the switch knob's 3px inset, a `top: 50%` + half-height pull
+   *   optical offsets the em-based pulls that put a glyph's ink on an axis (`-0.09em`)
+   *
+   * The article body's own rhythm is in em for the same reason: it has to scale with the reader's
+   * three type sizes.
+   */
+  --hs-space-1: 8px;
+  --hs-space-2: 16px;
+  --hs-space-3: 24px;
+  --hs-space-4: 32px;
+  --hs-space-5: 40px;
+  --hs-space-6: 48px;
+  --hs-space-8: 64px;
 
   /* ---------------------------------------------------------------- layout */
   /* One gutter, and every left edge in the window is derived from it.
@@ -271,10 +294,10 @@
    * gutter + plate-padding + slot + gap, and that is the second and last vertical axis in the
    * rail: icons on the first, text on the second.
    *
-   * Every value is on the 4px grid: gutter 12, plate padding 8, slot 16, icon gap 8, so the text
-   * axis is 12 + 8 + 16 + 8 = 44px from the rail's edge for a top-level row, and 60px for a child
+   * Every value is on the 8px grid: gutter 16, plate padding 8, slot 16, icon gap 8, so the text
+   * axis is 16 + 8 + 16 + 8 = 48px from the rail's edge for a top-level row, and 64px for a child
    * (one 16px indent step, not a recomputed number). */
-  --hs-rail-gutter: 12px;
+  --hs-rail-gutter: 16px;
   --hs-plate-pad: 8px;
   --hs-rail-slot: 16px;
   --hs-rail-icon-gap: 8px;
@@ -292,9 +315,10 @@
    * 三个头各按自己的内容定高，换来的是顶线错位——同一个窗口里三条横线差 4px，比任何一条单独
    * 好看都更显眼。56px 是三者中最大的那个需求，统一到它，其余两条只是多一点留白。 */
   --hs-column-head-h: 56px;
-  --hs-control-h: 28px;
-  --hs-control-h-sm: 28px;   /* 规范 §4.2：小控件档 */
-  --hs-control-h-md: 32px;   /* 规范 §4.2：中控件档（搜索框、按钮） */
+  /* 控件高度三档，全部落在 8px 网格上：24（分段块、btn-sm、行尾按钮）/ 32（按钮、输入框、
+   * 图标按钮）。原 28 与 26 落在 4px 网格的半档上，与 8px 网格的间距叠在一起会算出奇数。 */
+  --hs-control-h: 32px;
+  --hs-control-h-sm: 24px;
 
   /* ---------------------------------------------------------------- grid views
    *
@@ -319,8 +343,8 @@
   --hs-grid-gap: 16px;
   --hs-grid-max: 1440px;
 
-  /* ---------------------------------------------------------------- motion */
-  /* Three durations, each with a job. Anything longer than 200ms on a control the pointer touches
+  /* ---------------------------------------------------------------- motion
+   * Three durations, each with a job. Anything longer than 200ms on a control the pointer touches
    * reads as lag; anything shorter than 100ms is not perceived as an animation at all.
    *
    *   dur-1  100ms  state change on a pressed control: hover fill, caret turn
@@ -331,13 +355,18 @@
   --hs-dur-2: 180ms;
   --hs-dur-3: 280ms;
 
-  /* MD3 emphasised decelerate, cubic-bezier(0.05, 0.7, 0.1, 1), in decimal form. Entering elements
-   * decelerate; the page never accelerates anything on its own. */
+  /* Two curves, split by direction — not by taste:
+   *
+   *   ease-enter     MD3 emphasised decelerate, cubic-bezier(0.05, 0.7, 0.1, 1). Entering elements
+   *                  decelerate; the page never accelerates anything on its own. Used by every
+   *                  `animation:` (a keyframe runs once, in one direction).
+   *   ease-standard  MD3 standard, cubic-bezier(0.2, 0, 0, 1). It accelerates away and decelerates
+   *                  back, which is what a state change that runs both directions needs. Used by
+   *                  every `transition:` — a hover fill, a drawer, a caret turn all run on the way
+   *                  in *and* on the way out, and a decelerate-only curve makes the way out start
+   *                  at full speed and read as a snap.
+   */
   --hs-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
-  /* @reserved The symmetric curve: it accelerates away and decelerates back, which is what a state
-   * change that runs both directions needs. Nothing uses it yet — every transition today either
-   * enters or leaves — so it stays as a documented grade. `check-tokens.mjs` lists it under
-   * RESERVED, not UNUSED, and that listing is expected: keep the rung, not the warning. */
   --hs-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   /* Press feedback. Apple scales the control under the finger by ~2-6% and calls it done; MD3 uses
@@ -414,13 +443,11 @@
   --hs-warning: #F0C674;
 
   --hs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
-  --hs-shadow-2: 0 2px 6px -1px rgb(0 0 0 / 0.56);
-  --hs-shadow-3: 0 10px 30px -12px rgb(0 0 0 / 0.7), 0 2px 6px -2px rgb(0 0 0 / 0.4);
-  --hs-shadow-4: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.5);
-  --hs-scroll-edge: 0 1px 0 var(--hs-line), 0 8px 14px -12px rgb(0 0 0 / 0.8);
   --hs-elevation-1: 0 8px 24px -8px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.35);
   --hs-elevation-2: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.5);
-
+  --hs-scroll-edge: 0 1px 0 var(--hs-line), 0 8px 14px -12px rgb(0 0 0 / 0.8);
+  --hs-shadow-handle: 0 0 0 1px rgb(0 0 0 / 0.7), 0 1px 3px rgb(0 0 0 / 0.45);
+  --hs-scrim-line: rgb(255 255 255 / 0.14);
 }
 
 /* The system preference applies only while the reader has not chosen explicitly. */
@@ -473,12 +500,10 @@
     --hs-warning: #F0C674;
 
     --hs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
-    --hs-shadow-2: 0 2px 6px -1px rgb(0 0 0 / 0.56);
-    --hs-shadow-3: 0 10px 30px -12px rgb(0 0 0 / 0.7), 0 2px 6px -2px rgb(0 0 0 / 0.4);
-    --hs-shadow-4: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.5);
-    --hs-scroll-edge: 0 1px 0 var(--hs-line), 0 8px 14px -12px rgb(0 0 0 / 0.8);
     --hs-elevation-1: 0 8px 24px -8px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.35);
     --hs-elevation-2: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.5);
-
+    --hs-scroll-edge: 0 1px 0 var(--hs-line), 0 8px 14px -12px rgb(0 0 0 / 0.8);
+    --hs-shadow-handle: 0 0 0 1px rgb(0 0 0 / 0.7), 0 1px 3px rgb(0 0 0 / 0.45);
+    --hs-scrim-line: rgb(255 255 255 / 0.14);
   }
 }

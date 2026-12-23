@@ -3,7 +3,7 @@
  * esbuild at this file, mounts the real icon components and writes one static page.
  *
  * Why a build rather than hand-written markup: the gallery has to render the components this repo
- * actually ships, including the outline/solid switch and the `evenodd` fill rule. A hand-written
+ * actually ships, including the star's filled state and the `evenodd` fill rule. A hand-written
  * sheet of <path> tags would prove nothing about what the app renders.
  *
  * It also composites a mock of the shell — rail, list, reader bar, context menu — because a glyph
@@ -15,12 +15,12 @@ import "../styles/tokens.css"
 import "../styles/app.css"
 import "./gallery.css"
 
-const REGISTRY = Icons as unknown as Record<string, React.ComponentType<Icons.IconProps>>
+const REGISTRY = Icons as unknown as Record<string, React.ComponentType<Icons.StateIconProps>>
 
-function icon(name: string, size: number, outlined = false) {
+function icon(name: string, size: number, filled = false) {
   const Component = REGISTRY[name]
   if (!Component) throw new Error(`unknown icon export: ${name}`)
-  return <Component size={size} outlined={outlined} />
+  return <Component size={size} filled={filled} />
 }
 
 const ALL = Object.entries(Icons)
@@ -123,7 +123,7 @@ function Shell() {
                 <span className="entry-title">{entry.title}</span>
                 <span className="entry-sub">{entry.sub}</span>
               </span>
-              <span className="entry-star">{icon("IconStar", 14, !entry.starred)}</span>
+              <span className="entry-star">{icon("IconStar", 14, entry.starred)}</span>
             </li>
           ))}
         </ul>

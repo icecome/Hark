@@ -9,7 +9,6 @@ import { EntryImage } from "./EntryImage"
 import { ScrollArea } from "./ScrollArea"
 import {
   IconCheck,
-  IconCircle,
   IconDot,
   IconImage,
   IconMenu,
@@ -28,6 +27,10 @@ interface EntryListProps {
   error: string
   hasMore: boolean
   unreadOnly: boolean
+  /** Whether this list presents read state: the unread filter, the mark-all action, and the
+   * per-row unread dot. The starred list always shows every saved article and carries no
+   * read-state affordances. */
+  showReadState?: boolean
   openId: string | null
   /** How this view draws the articles. */
   layout: EntryLayout
@@ -62,8 +65,9 @@ interface EntryListProps {
  * The middle column: a filtered, paginated list of articles.
  *
  * The header carries three actions and no segmented control. The unread filter is the first of
- * them, drawn as a filled dot when only unread is showing and a hollow ring when everything is:
- * a two-state icon says the same thing as a two-button control without spending a row on it.
+ * them, drawn as one filled dot that takes the accent plate while the filter is on: a two-state
+ * control that says the same thing as a two-button one without spending a row on it, and whose
+ * state is the container's job rather than a second glyph.
  *
  * The body is chosen by `layout`. Four views, one data flow: the header, the four states (error,
  * skeleton, empty, loading more) and the pagination are shared, so switching views cannot change
@@ -77,6 +81,7 @@ export const EntryList = memo(function EntryList({
   error,
   hasMore,
   unreadOnly,
+  showReadState = true,
   openId,
   layout,
   resetKey,
@@ -101,7 +106,7 @@ export const EntryList = memo(function EntryList({
       <div className="pane-head">
         <div className="pane-title-row">
           <button className="icon-btn rail-toggle" onClick={onOpenRail} aria-label="打开侧栏订阅列表">
-            <IconMenu size={17} />
+            <IconMenu size={16} />
           </button>
           <h1 className="pane-title">{title}</h1>
           {subtitle && <span className="pane-sub">{subtitle}</span>}
@@ -115,51 +120,52 @@ export const EntryList = memo(function EntryList({
           >
             <IconRefresh size={16} />
           </button>
-          <button
-            className="icon-btn"
-            data-on={unreadOnly ? "true" : "false"}
-            onClick={onToggleUnreadOnly}
-            title={unreadOnly ? "当前只显示未读，点击显示全部文章" : "当前显示全部文章，点击只看未读"}
-            aria-label={unreadOnly ? "当前只显示未读，点击显示全部文章" : "当前显示全部文章，点击只看未读"}
-            aria-pressed={unreadOnly}
-          >
-            {/* Both arms are the same 16px box so the button does not resize when toggled, and
-              * both are solid: a filled disc for "filtered to unread", a filled ring for "showing
-              * everything". The ring is filled at weight 500 rather than 300 so it holds up next
-              * to the two solid glyphs beside it in the toolbar. */}
-            {unreadOnly ? <IconDot size={16} /> : <IconCircle size={16} outlined />}
-          </button>
-          <button
-            className="icon-btn"
-            onClick={onMarkAllRead}
-            title="将当前列表全部标记为已读"
-            aria-label="将当前列表全部标记为已读"
-          >
-            <IconCheck size={16} />
-          </button>
+          {showReadState && (
+            <>
+              <button
+                className="icon-btn"
+                onClick={onToggleUnreadOnly}
+                title={unreadOnly ? "当前只显示未读，点击显示全部文章" : "当前显示全部文章，点击只看未读"}
+                aria-label={unreadOnly ? "当前只显示未读，点击显示全部文章" : "当前显示全部文章，点击只看未读"}
+                aria-pressed={unreadOnly}
+              >
+                {/* One glyph in both states. The accent plate the button takes while the filter is on
+                  * is what says "on", so the glyph never changes shape and the button never resizes. */}
+                <IconDot size={16} />
+              </button>
+              <button
+                className="icon-btn"
+                onClick={onMarkAllRead}
+                title="将当前列表全部标记为已读"
+                aria-label="将当前列表全部标记为已读"
+              >
+                <IconCheck size={16} />
+              </button>
+            </>
+          )}
         </div>
       </div>
 
       <ScrollArea
-        className={`entry-list layout-${layout}`}
+        className={`entry-list layout-${layout}${showReadState ? "" : " no-read-state"}`}
         viewRef={scrollRef}
         resetKey={resetKey}
         onContextMenu={onAreaMenu}
       >
         {error && (
-          <div className="center-state" style={{ height: "auto", paddingTop: 48 }} role="alert">
+          <div className="center-state center-state-top" role="alert">
             <span className="state-title">列表加载失败</span>
             <span className="state-body">{error}</span>
-            <button className="btn btn-sm" onClick={onRetry} style={{ marginTop: 12 }}>
+            <button className="btn btn-sm" onClick={onRetry} style={{ marginTop: "var(--hs-space-2)" }}>
               重试
             </button>
           </div>
         )}
 
-        {loading && entries.length === 0 && <ListSkeleton layout={layout} />}
+        {loading && entries.length === 0 && <ListSkeleton layout={layout} showReadState={showReadState} />}
 
         {!loading && !error && entries.length === 0 && (
-          <div className="center-state" style={{ height: "auto", paddingTop: 64 }}>
+          <div className="center-state center-state-top center-state-top-lg">
             <span className="state-mark">
               {layout === "wall" ? (
                 <IconImage size={20} />
@@ -188,6 +194,7 @@ export const EntryList = memo(function EntryList({
           onPlayVideo={onPlayVideo}
           onLoadMore={onLoadMore}
           onEntryMenu={onEntryMenu}
+          showReadState={showReadState}
         />
       </ScrollArea>
     </>
@@ -221,6 +228,7 @@ function ListBody({
   onPlayVideo,
   onLoadMore,
   onEntryMenu,
+  showReadState,
 }: {
   layout: EntryLayout
   entries: Entry[]
@@ -234,10 +242,11 @@ function ListBody({
   onPlayVideo: (entry: Entry) => void
   onLoadMore: () => void
   onEntryMenu: (event: React.MouseEvent, entry: Entry) => void
+  showReadState: boolean
 }) {
   if (layout === "social") {
     return (
-      <SocialBody {...{ entries, openId, hasMore, loading, scrollRoot, onOpen, onOpenPicture, onPlayVideo, onLoadMore, onEntryMenu }} />
+      <SocialBody {...{ entries, openId, hasMore, loading, scrollRoot, showReadState, onOpen, onOpenPicture, onPlayVideo, onLoadMore, onEntryMenu }} />
     )
   }
   if (layout === "wall") {
@@ -249,6 +258,7 @@ function ListBody({
           hasMore,
           loading,
           scrollRoot,
+          showReadState,
           // A wall tile is one picture, so the index the wall would pass is always its own.
           onOpenPicture: (entry: Entry) => onOpenPicture(entry, 0),
           onLoadMore,
@@ -259,7 +269,7 @@ function ListBody({
   }
   if (layout === "video") {
     return (
-      <VideoBody {...{ entries, openId, hasMore, loading, scrollRoot, onPlayVideo, onLoadMore, onEntryMenu }} />
+      <VideoBody {...{ entries, openId, hasMore, loading, scrollRoot, showReadState, onPlayVideo, onLoadMore, onEntryMenu }} />
     )
   }
 
@@ -270,6 +280,7 @@ function ListBody({
           key={entry.id}
           entry={entry}
           active={entry.id === openId}
+          showReadState={showReadState}
           onOpen={onOpen}
           onContextMenu={onEntryMenu}
           onMore={onEntryMenu}
@@ -334,6 +345,7 @@ function SocialBody({
   hasMore,
   loading,
   scrollRoot,
+  showReadState,
   onOpen,
   onOpenPicture,
   onPlayVideo,
@@ -345,6 +357,7 @@ function SocialBody({
   hasMore: boolean
   loading: boolean
   scrollRoot: React.RefObject<HTMLDivElement | null>
+  showReadState: boolean
   onOpen: (entry: Entry) => void
   onOpenPicture: (entry: Entry, picture: number) => void
   onPlayVideo: (entry: Entry) => void
@@ -359,6 +372,7 @@ function SocialBody({
             key={entry.id}
             entry={entry}
             active={entry.id === openId}
+            showReadState={showReadState}
             onOpen={onOpen}
             onOpenPicture={onOpenPicture}
             onPlayVideo={onPlayVideo}
@@ -377,6 +391,7 @@ const SOCIAL_MAX_PICTURES = 9
 function SocialPost({
   entry,
   active,
+  showReadState,
   onOpen,
   onOpenPicture,
   onPlayVideo,
@@ -384,6 +399,7 @@ function SocialPost({
 }: {
   entry: Entry
   active: boolean
+  showReadState: boolean
   onOpen: (entry: Entry) => void
   onOpenPicture: (entry: Entry, picture: number) => void
   onPlayVideo: (entry: Entry) => void
@@ -400,7 +416,7 @@ function SocialPost({
   return (
     <article
       className="social-post"
-      data-read={entry.read ? "true" : "false"}
+      data-read={showReadState ? (entry.read ? "true" : "false") : undefined}
       data-active={active ? "true" : "false"}
       onContextMenu={(event) => onEntryMenu(event, entry)}
     >
@@ -412,14 +428,14 @@ function SocialPost({
           textClassName="social-avatar-text"
         />
         <span className="social-author">{entry.author || entry.feedTitle}</span>
-        {!entry.read && <span className="social-dot" aria-hidden />}
+        {showReadState && !entry.read && <span className="social-dot" aria-hidden />}
         <span className="social-time">{relativeTime(entry.publishedAt)}</span>
         <button
           className="social-more"
           aria-label={`${entry.title} 的更多操作`}
           onClick={(event) => onEntryMenu(event, entry)}
         >
-          <IconMore size={15} />
+          <IconMore size={14} />
         </button>
       </div>
 
@@ -467,7 +483,7 @@ function SocialPost({
               fallback={<span className="social-live-empty" />}
             />
             <span className="social-live-play" aria-hidden>
-              <IconPlay size={18} />
+              <IconPlay size={20} />
             </span>
             {entry.live && <span className="social-live-badge">实况</span>}
           </button>
@@ -494,6 +510,7 @@ function WallBody({
   hasMore,
   loading,
   scrollRoot,
+  showReadState,
   onOpenPicture,
   onLoadMore,
   onEntryMenu,
@@ -503,6 +520,7 @@ function WallBody({
   hasMore: boolean
   loading: boolean
   scrollRoot: React.RefObject<HTMLDivElement | null>
+  showReadState: boolean
   onOpenPicture: (entry: Entry) => void
   onLoadMore: () => void
   onEntryMenu: (event: React.MouseEvent, entry: Entry) => void
@@ -517,7 +535,7 @@ function WallBody({
           <div
             key={entry.id}
             className="wall-cell"
-            data-read={entry.read ? "true" : "false"}
+            data-read={showReadState ? (entry.read ? "true" : "false") : undefined}
             data-active={entry.id === openId ? "true" : "false"}
             onContextMenu={(event) => onEntryMenu(event, entry)}
           >
@@ -528,7 +546,7 @@ function WallBody({
               aria-label={`查看大图：${entry.title}`}
             >
               <EntryImage src={entry.image} className="wall-image" fallback={<span className="wall-noimage" />} />
-              {!entry.read && <span className="wall-dot" aria-hidden />}
+              {showReadState && !entry.read && <span className="wall-dot" aria-hidden />}
               <span className="wall-caption">
                 <span className="wall-caption-title">{entry.title}</span>
                 <span className="wall-caption-meta">{relativeTime(entry.publishedAt)}</span>
@@ -555,6 +573,7 @@ function VideoBody({
   hasMore,
   loading,
   scrollRoot,
+  showReadState,
   onPlayVideo,
   onLoadMore,
   onEntryMenu,
@@ -564,6 +583,7 @@ function VideoBody({
   hasMore: boolean
   loading: boolean
   scrollRoot: React.RefObject<HTMLDivElement | null>
+  showReadState: boolean
   onPlayVideo: (entry: Entry) => void
   onLoadMore: () => void
   onEntryMenu: (event: React.MouseEvent, entry: Entry) => void
@@ -575,7 +595,7 @@ function VideoBody({
           <div
             key={entry.id}
             className="video-cell"
-            data-read={entry.read ? "true" : "false"}
+            data-read={showReadState ? (entry.read ? "true" : "false") : undefined}
             data-active={entry.id === openId ? "true" : "false"}
             onContextMenu={(event) => onEntryMenu(event, entry)}
           >
@@ -601,7 +621,7 @@ function VideoBody({
               <span className="video-caption">
                 <span className="video-title">{entry.title}</span>
                 <span className="video-meta">
-                  {!entry.read && <span className="video-dot" aria-hidden />}
+                  {showReadState && !entry.read && <span className="video-dot" aria-hidden />}
                   <span className="video-feed">{entry.feedTitle}</span>
                   <span className="entry-sep">·</span>
                   <span>{relativeTime(entry.publishedAt)}</span>
@@ -630,12 +650,14 @@ function VideoBody({
 const EntryRow = memo(function EntryRow({
   entry,
   active,
+  showReadState,
   onOpen,
   onContextMenu,
   onMore,
 }: {
   entry: Entry
   active: boolean
+  showReadState: boolean
   onOpen: (entry: Entry) => void
   onContextMenu: (event: React.MouseEvent, entry: Entry) => void
   onMore?: (event: React.MouseEvent, entry: Entry) => void
@@ -656,7 +678,7 @@ const EntryRow = memo(function EntryRow({
   return (
     <div
       className="entry"
-      data-read={entry.read ? "true" : "false"}
+      data-read={showReadState ? (entry.read ? "true" : "false") : undefined}
       data-active={active ? "true" : "false"}
       onContextMenu={(event) => onContextMenu(event, entry)}
     >
@@ -669,7 +691,7 @@ const EntryRow = memo(function EntryRow({
         aria-current={active ? "true" : undefined}
         onClick={() => onOpen(entry)}
       >
-        <span className="entry-dot" aria-hidden />
+        {showReadState && <span className="entry-dot" aria-hidden />}
 
         <FeedAvatar
           src={mark}
@@ -715,7 +737,7 @@ const EntryRow = memo(function EntryRow({
  *
  * The bands carry the real text's line-heights so the shimmer sits where the glyphs will.
  */
-function ListSkeleton({ layout }: { layout: EntryLayout }) {
+function ListSkeleton({ layout, showReadState }: { layout: EntryLayout; showReadState: boolean }) {
   if (layout === "social") {
     // Three posts, each the shape a real one has: an author line, two lines of text, and a picture
     // block whose height depends on how many pictures the post will turn out to have. The middle
@@ -729,8 +751,8 @@ function ListSkeleton({ layout }: { layout: EntryLayout }) {
               <span className="skeleton skeleton-mark" />
               <span className="skeleton" style={{ width: 84, height: 11 }} />
             </div>
-            <div className="skeleton" style={{ width: "88%", height: 13, marginBottom: 6 }} />
-            <div className="skeleton" style={{ width: "62%", height: 13, marginBottom: 10 }} />
+            <div className="skeleton" style={{ width: "88%", height: 13, marginBottom: "var(--hs-space-1)" }} />
+            <div className="skeleton" style={{ width: "62%", height: 13, marginBottom: "var(--hs-space-1)" }} />
             {index === 1 ? (
               <div className="skeleton skeleton-social-shot" style={{ aspectRatio: "4 / 3" }} />
             ) : (
@@ -767,16 +789,16 @@ function ListSkeleton({ layout }: { layout: EntryLayout }) {
   }
 
   return (
-    <div style={{ padding: "0 6px" }}>
+    <div style={{ padding: "0 var(--hs-space-1)" }}>
       {[0, 1, 2, 3, 4].map((index) => (
         <div key={index} className="entry" aria-hidden>
           <div className="entry-open entry-open-skeleton">
-            <span className="skeleton skeleton-dot" />
+            {showReadState && <span className="skeleton skeleton-dot" />}
             <span className="skeleton skeleton-mark" />
             <span className="entry-main">
               <span className="skeleton" style={{ width: "38%", height: 10 }} />
-              <span className="skeleton" style={{ width: "92%", height: 15, marginTop: 2 }} />
-              <span className="skeleton" style={{ width: "70%", height: 12, marginTop: 4 }} />
+              <span className="skeleton" style={{ width: "92%", height: 15 }} />
+              <span className="skeleton" style={{ width: "70%", height: 12 }} />
             </span>
           </div>
         </div>

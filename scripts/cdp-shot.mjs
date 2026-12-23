@@ -136,15 +136,21 @@ async function main() {
   }
 
   // The cookie goes in before the first navigation: the shell asks for the session on mount, so a
-  // cookie set afterwards would land after the sign-in screen had already rendered.
+  // cookie set afterwards would land after the sign-in screen had already rendered. `design-fixtures`
+  // prints every cookie the sign-in set, joined with "; ", so each pair is set on its own.
   if (args.cookie) {
-    const index = args.cookie.indexOf("=")
-    await send("Network.setCookie", {
-      name: args.cookie.slice(0, index),
-      value: args.cookie.slice(index + 1),
-      url: new URL(args.url).origin,
-      httpOnly: true,
-    })
+    for (const pair of args.cookie.split(";")) {
+      const trimmed = pair.trim()
+      if (!trimmed) continue
+      const index = trimmed.indexOf("=")
+      if (index < 1) throw new Error(`--cookie expects name=value, got "${trimmed}"`)
+      await send("Network.setCookie", {
+        name: trimmed.slice(0, index),
+        value: trimmed.slice(index + 1),
+        url: new URL(args.url).origin,
+        httpOnly: true,
+      })
+    }
   }
 
   await send("Page.navigate", { url: args.url })

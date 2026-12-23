@@ -356,8 +356,8 @@
 | 自定义入口 | **28px** 圆，conic-gradient 彩虹，白色加号 14px |
 | 色板绘制跨度 | **248** = `6×28 + 5×16`（5 槽 + 1 入口共 6 项） |
 | 色板墨迹跨度 | **252** = 248 + 两端环各 2px |
-| 自定义浮层 | 宽 **272**、padding **16**、radius **12**；`--hs-surface` 底 + 1px `--hs-line-2` + `--hs-shadow-3`（深 `--hs-elevation-1`）；portal 到 body，左边缘对齐「+」、下方 8px |
-| 色相轨道 | **240×12**，pill，全色相 `linear-gradient`；`::before` 扩到 ≥44px 命中 |
+| 自定义浮层 | 宽 **272**、padding **16**、radius **12**；`--hs-surface` 底 + 1px `--hs-line-2` + `--hs-elevation-1`（浅深同一档）；portal 到 body，左边缘对齐「+」、下方 8px |
+| 色相轨道 | **240×16**，pill，全色相 `linear-gradient`；`::before` 扩到 ≥44px 命中 |
 | 饱和/明度平面 | **240×160**，radius **8**；底层白→纯色、覆层透明→黑；X=饱和度 0→100，Y=明度 100→0 |
 | 手柄 | **16px**，白色 2px 描边 + 1px 深色描边；hover 1.07、拖拽 1.1；粗指针 24–28px |
 | 预览块 / HEX 输入 | 预览 **28×28** radius 8；HEX 输入 **104px** 等宽 13px，带视觉 `#` 前缀 |

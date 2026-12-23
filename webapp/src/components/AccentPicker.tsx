@@ -12,7 +12,7 @@ import {
   normalizeHex,
   type AccentChoice,
 } from "../lib/accent"
-import { IconCheck } from "./icons"
+import { IconCheck, IconPlus } from "./icons"
 import { useToast } from "./Toast"
 
 const STORAGE_PROBE = "hark.accent-probe"
@@ -433,9 +433,7 @@ export function AccentPicker({
             onClick={togglePane}
           >
             <span className="accent-ring" aria-hidden="true" />
-            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-              <path d="M7 2v10M2 7h10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            </svg>
+            <IconPlus size={14} />
           </button>
         </span>
       </div>

@@ -102,12 +102,12 @@ export function AddFeedSheet({ categories, defaultView, onClose, onAdded }: AddF
           <div className="add-feed-fields">
             <div
               className="card"
-              style={{ padding: 16, display: "flex", gap: 12, alignItems: "flex-start" }}
+              style={{ padding: "var(--hs-space-2)", display: "flex", gap: "var(--hs-space-2)", alignItems: "flex-start" }}
             >
-              <span className="state-mark" style={{ width: 34, height: 34, flexShrink: 0 }}>
+              <span className="state-mark" style={{ width: 32, height: 32, flexShrink: 0 }}>
                 <IconRss size={17} />
               </span>
-              <p style={{ margin: 0, fontSize: 12, color: "var(--hs-ink-3)", lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: "var(--hs-text-12)", color: "var(--hs-ink-3)", lineHeight: 1.5 }}>
                 粘贴站点的 RSS 或 Atom 地址。网站首页不会自动发现订阅源，需要填写订阅地址本身。
                 支持 <code>rsshub://</code> 开头的路径。
               </p>

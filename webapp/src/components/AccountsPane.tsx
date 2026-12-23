@@ -181,7 +181,7 @@ export function AccountsPane({ user, role }: { user: SessionUser; role: MemberRo
       </div>
 
       {error && (
-        <div className="card" style={{ marginTop: "var(--hs-space-3)" }}>
+        <div className="card" style={{ marginTop: "var(--hs-space-2)" }}>
           <div className="row-between">
             <div className="row-main">
               <div className="row-sub" role="alert">
@@ -259,7 +259,7 @@ export function AccountsPane({ user, role }: { user: SessionUser; role: MemberRo
         ))}
       </div>
 
-      <div className="card" style={{ marginTop: "var(--hs-space-3)" }}>
+      <div className="card" style={{ marginTop: "var(--hs-space-2)" }}>
         <div className="row-between">
           <div className="row-main">
             <div className="row-title">账号数量不影响抓取次数</div>

@@ -142,7 +142,7 @@ function Root() {
   if (booting) {
     return (
       <div className="signin">
-        <div className="signin-card" style={{ display: "grid", gap: 10 }}>
+        <div className="signin-card" style={{ display: "grid", gap: "var(--hs-space-1)" }}>
           <div className="skeleton" style={{ width: 120, height: 14 }} />
           <div className="skeleton" style={{ width: 200, height: 22 }} />
           <div className="skeleton" style={{ width: "100%", height: 34 }} />
@@ -498,6 +498,11 @@ function ReaderShell({
     "feedIds" in baseQuery && (baseQuery.feedIds?.length ?? 0) === 0
 
   const key = selectionKey(selection)
+  // Starred is a saved set, not a reading queue: it always shows every saved article, whatever
+  // the global unread filter says, and carries no read state. The filter stays out of this view
+  // so a read article cannot disappear from a list the reader expects to be complete.
+  const starred = selection.kind === "starred"
+  const listUnreadOnly = starred ? false : unreadOnly
   /**
    * The guard a page's answer is checked against.
    *
@@ -508,7 +513,7 @@ function ReaderShell({
    * carry the unread filter, which is the other value that changes the query without changing the
    * column.
    */
-  const guardKey = `${key}|view:${activeView}|unread:${unreadOnly ? 1 : 0}`
+  const guardKey = `${key}|view:${activeView}|unread:${listUnreadOnly ? 1 : 0}`
   const selectionRef = useRef(guardKey)
   // Written in an effect rather than during render: React 19 may render a component more than
   // once for one commit, and a ref assigned mid-render keeps the last attempt rather than the
@@ -519,16 +524,16 @@ function ReaderShell({
 
   /** Re-reads the header count without touching the list. Used after a read-state change. */
   const refreshScopeUnread = useCallback(async () => {
-    if (emptySelection) {
+    if (emptySelection || starred) {
       setScopeUnread(0)
       return
     }
     try {
-      setScopeUnread(await countUnread({ ...baseQuery, unread: unreadOnly ? true : baseQuery.unread }))
+      setScopeUnread(await countUnread({ ...baseQuery, unread: listUnreadOnly ? true : baseQuery.unread }))
     } catch {
       // A count is decoration next to the list; a failure here must not replace the list's error.
     }
-  }, [baseQuery, emptySelection, unreadOnly])
+  }, [baseQuery, emptySelection, listUnreadOnly, starred])
 
   const loadPage = useCallback(
     async (before?: string) => {
@@ -542,7 +547,7 @@ function ReaderShell({
       setLoadingEntries(true)
       if (!before) setListError("")
 
-      const scoped = { ...baseQuery, unread: unreadOnly ? true : baseQuery.unread }
+      const scoped = { ...baseQuery, unread: listUnreadOnly ? true : baseQuery.unread }
 
       try {
         const page = await listEntries({
@@ -566,16 +571,19 @@ function ReaderShell({
       }
 
       // The header's unread count is a property of the whole scope, not of this page. It is
-      // fetched alongside the page so the two can never be showing different filters.
-      try {
-        const unread = await countUnread(scoped)
-        if (selectionRef.current !== guardKey) return
-        setScopeUnread(unread)
-      } catch {
-        // A count is decoration next to the list; a failure here must not replace the list's error.
+      // fetched alongside the page so the two can never be showing different filters. Starred
+      // carries no unread state, so it neither shows nor asks for that count.
+      if (!starred) {
+        try {
+          const unread = await countUnread(scoped)
+          if (selectionRef.current !== guardKey) return
+          setScopeUnread(unread)
+        } catch {
+          // A count is decoration next to the list; a failure here must not replace the list's error.
+        }
       }
     },
-    [baseQuery, emptySelection, guardKey, preferences.pageSize, unreadOnly],
+    [baseQuery, emptySelection, guardKey, preferences.pageSize, listUnreadOnly, starred],
   )
 
   // Switching what the column shows resets everything tied to the old selection: the open article,
@@ -1333,23 +1341,31 @@ function ReaderShell({
         icon: <IconRefresh size={16} />,
         onSelect: () => void refreshList(),
       },
-      {
-        kind: "item",
-        id: "mark-all",
-        label: "将当前列表全部标记为已读",
-        icon: <IconDoneAll size={16} />,
-        onSelect: () => void markAllRead(),
-      },
-      { kind: "separator" },
-      {
-        kind: "item",
-        id: "unread-filter",
-        label: "只看未读",
-        checked: unreadOnly,
-        onSelect: () => setUnreadOnly((current) => !current),
-      },
+      ...(starred
+        ? []
+        : [
+            {
+              kind: "item" as const,
+              id: "mark-all",
+              label: "将当前列表全部标记为已读",
+              icon: <IconDoneAll size={16} />,
+              onSelect: () => void markAllRead(),
+            },
+          ]),
+      ...(starred
+        ? []
+        : [
+            { kind: "separator" } as const,
+            {
+              kind: "item" as const,
+              id: "unread-filter",
+              label: "只看未读",
+              checked: listUnreadOnly,
+              onSelect: () => setUnreadOnly((current) => !current),
+            },
+          ]),
     ],
-    [loadPage, markAllRead, refreshSidebar, unreadOnly],
+    [listUnreadOnly, loadPage, markAllRead, refreshSidebar, starred],
   )
 
   // ---------------------------------------------------------------- derived
@@ -1392,9 +1408,11 @@ function ReaderShell({
   // used to print "30 未读" and looked like a cache that never refreshed.
   const subtitle = searchResults
     ? `${searchResults.length} 篇`
-    : entries.length > 0
-      ? `${scopeUnread} 篇未读`
-      : ""
+    : starred
+      ? ""
+      : entries.length > 0
+        ? `${scopeUnread} 篇未读`
+        : ""
 
   const openEntryItem = detail?.entry ?? shown.find((entry) => entry.id === openId) ?? null
 
@@ -1723,7 +1741,7 @@ function ReaderShell({
 
       <section className="pane">
         {sidebarError && (
-          <p className="error-text" style={{ padding: "8px 16px 0" }}>
+          <p className="error-text" style={{ padding: "var(--hs-space-1) var(--hs-space-2) 0" }}>
             {sidebarError}
           </p>
         )}
@@ -1761,7 +1779,8 @@ function ReaderShell({
             loading={loadingEntries || searching}
             error={listError}
             hasMore={!searchResults && Boolean(cursor)}
-            unreadOnly={unreadOnly}
+            unreadOnly={listUnreadOnly}
+            showReadState={!starred}
             openId={openId}
             layout={layout}
             // The same key the page answers are checked against: a new view is a new subject, and

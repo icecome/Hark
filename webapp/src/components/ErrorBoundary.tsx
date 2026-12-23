@@ -64,7 +64,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <span className="state-body">
           刷新通常可以恢复。若反复出现，可清除本机的外观偏好后重试。
         </span>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: "var(--hs-space-1)" }}>
           <button className="btn btn-primary btn-sm" onClick={this.reload}>
             刷新
           </button>

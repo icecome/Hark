@@ -72,15 +72,15 @@ export const SETTINGS_SECTIONS: {
   label: string
   icon: React.ReactNode
 }[] = [
-  { id: "general", label: "通用", icon: <IconSettings size={15} /> },
-  { id: "appearance", label: "外观", icon: <IconSun size={15} /> },
-  { id: "feeds", label: "订阅源", icon: <IconRss size={15} /> },
-  { id: "lists", label: "列表", icon: <IconLayers size={15} /> },
-  { id: "opml", label: "导入与导出", icon: <IconDownload size={15} /> },
-  { id: "shortcuts", label: "快捷键", icon: <IconKeyboard size={15} /> },
-  { id: "account", label: "账号", icon: <IconUser size={15} /> },
-  { id: "signin", label: "登录", icon: <IconLock size={15} /> },
-  { id: "about", label: "关于", icon: <IconInfo size={15} /> },
+  { id: "general", label: "通用", icon: <IconSettings size={16} /> },
+  { id: "appearance", label: "外观", icon: <IconSun size={16} /> },
+  { id: "feeds", label: "订阅源", icon: <IconRss size={16} /> },
+  { id: "lists", label: "列表", icon: <IconLayers size={16} /> },
+  { id: "opml", label: "导入与导出", icon: <IconDownload size={16} /> },
+  { id: "shortcuts", label: "快捷键", icon: <IconKeyboard size={16} /> },
+  { id: "account", label: "账号", icon: <IconUser size={16} /> },
+  { id: "signin", label: "登录", icon: <IconLock size={16} /> },
+  { id: "about", label: "关于", icon: <IconInfo size={16} /> },
 ]
 
 /** Turns a URL segment into a section, falling back to 通用 for anything unrecognised. */
@@ -195,7 +195,7 @@ export function SettingsPage({
         <div className="settings-head">
           <h1>设置</h1>
           <button className="icon-btn" onClick={onClose} aria-label="关闭设置">
-            <IconX size={17} />
+            <IconX size={16} />
           </button>
         </div>
 
@@ -456,9 +456,9 @@ function AppearancePane({
           <Choice<ThemeMode>
             value={appearance.theme}
             options={[
-              { value: "system", label: "自动", icon: <IconMonitor size={13} /> },
-              { value: "light", label: "浅色", icon: <IconSun size={13} /> },
-              { value: "dark", label: "深色", icon: <IconMoon size={13} /> },
+              { value: "system", label: "自动", icon: <IconMonitor size={14} /> },
+              { value: "light", label: "浅色", icon: <IconSun size={14} /> },
+              { value: "dark", label: "深色", icon: <IconMoon size={14} /> },
             ]}
             onChange={(theme) => onAppearance({ theme })}
           />
@@ -531,7 +531,7 @@ function Choice<T extends string | number>({
           key={option.value}
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
-          style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+          style={{ display: "inline-flex", alignItems: "center", gap: "var(--hs-space-1)" }}
         >
           {option.icon}
           {option.label}
@@ -971,7 +971,6 @@ function FeedsPane({
             <span className="feed-cell-state" role="cell">
               <button
                 className="icon-btn"
-                data-on={feed.isPrivate ? "true" : "false"}
                 title={feed.isPrivate ? "取消私密" : "设为私密"}
                 aria-label={feed.isPrivate ? "取消私密" : "设为私密"}
                 aria-pressed={feed.isPrivate}
@@ -982,7 +981,6 @@ function FeedsPane({
               </button>
               <button
                 className="icon-btn"
-                data-on={feed.hideFromTimeline ? "true" : "false"}
                 title={feed.hideFromTimeline ? "恢复到时间线" : "从时间线隐藏"}
                 aria-label={feed.hideFromTimeline ? "恢复到时间线" : "从时间线隐藏"}
                 aria-pressed={feed.hideFromTimeline}
@@ -1223,7 +1221,7 @@ function ListsPane({
       )}
 
       {open && (
-        <div style={{ padding: 16, display: "grid", gap: 12 }}>
+        <div style={{ padding: "var(--hs-space-2)", display: "grid", gap: "var(--hs-space-2)" }}>
           <div className="field">
             <label htmlFor="list-name">列表名称</label>
             <input
@@ -1247,7 +1245,7 @@ function ListsPane({
               }}
             >
               {feeds.length === 0 && (
-                <p className="hint" style={{ padding: 10 }}>
+                <p className="hint" style={{ padding: "var(--hs-space-1)" }}>
                   还没有订阅源可以加入。
                 </p>
               )}

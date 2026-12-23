@@ -10,6 +10,7 @@ import { BrandMark } from "./BrandMark"
 import { ScrollArea } from "./ScrollArea"
 import { ViewIcon } from "./ViewIcons"
 import {
+  IconArrowLeft,
   IconChevronRight,
   IconEyeOff,
   IconLayers,
@@ -211,7 +212,6 @@ export const Rail = memo(function Rail({
 
   // The field's name, and the direction as an arrow: two facts, one small control.
   const sortLabel = fieldLabel(sort.field)
-  const sortArrow = sort.desc ? "↓" : "↑"
 
   const unreadByCategory = (key: string) =>
     (grouped.get(key) ?? []).reduce((sum, feed) => sum + feed.unread, 0)
@@ -267,7 +267,7 @@ export const Rail = memo(function Rail({
           <span className="brand-name">Hark</span>
         </div>
         <button className="icon-btn" data-rail-hit onClick={onAddFeed} title="添加订阅" aria-label="添加订阅">
-          <IconPlus size={17} />
+          <IconPlus size={16} />
         </button>
       </div>
 
@@ -364,9 +364,7 @@ export const Rail = memo(function Rail({
               title={`排序方式：${sortDescription(sort)}`}
             >
               <span>{sortLabel}</span>
-              <span className="view-sort-dir" aria-hidden>
-                {sortArrow}
-              </span>
+              <IconArrowLeft size={12} className="view-sort-dir" data-desc={sort.desc ? "true" : "false"} />
             </button>
             {/* The count comes last so it lands on the same right edge as the row counts below:
              * one column of numbers is the whole reason the rail can be scanned. */}
@@ -384,7 +382,7 @@ export const Rail = memo(function Rail({
             {lists.map((list) => (
               <NavItem
                 key={list.id}
-                icon={<IconLayers size={15} />}
+                icon={<IconLayers size={16} />}
                 label={list.title}
                 count={list.feedIds.reduce(
                   (sum, id) => sum + (feeds.find((feed) => feed.id === id)?.unread ?? 0),
@@ -565,7 +563,7 @@ export const Rail = memo(function Rail({
         <button className="account" data-rail-hit onClick={onOpenSettings}>
           <span className="avatar">{initialOf(displayName(userName, userEmail))}</span>
           <span className="account-name">{displayName(userName, userEmail)}</span>
-          <IconSettings size={15} />
+          <IconSettings size={16} />
         </button>
       </div>
     </div>

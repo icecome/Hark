@@ -92,7 +92,7 @@ export const Reader = memo(function Reader({
           <div className="reader-tools">
             <button
               className="icon-btn"
-              data-on={entry.starred ? "true" : "false"}
+              aria-pressed={entry.starred}
               onClick={onStar}
               title={entry.starred ? "取消收藏" : "收藏"}
               aria-label={entry.starred ? "取消收藏" : "收藏"}
@@ -162,7 +162,7 @@ export const Reader = memo(function Reader({
             </span>
             <span className="state-title">文章打开失败</span>
             <span className="state-body">{loadError}</span>
-            <button className="btn btn-sm" onClick={onRetry} style={{ marginTop: 12 }}>
+            <button className="btn btn-sm" onClick={onRetry} style={{ marginTop: "var(--hs-space-2)" }}>
               重试
             </button>
           </div>
@@ -207,7 +207,7 @@ export const Reader = memo(function Reader({
             </div>
 
             {extractError && (
-              <p className="error-text" style={{ marginTop: 12 }}>
+              <p className="error-text" style={{ marginTop: "var(--hs-space-2)" }}>
                 {extractError}
               </p>
             )}
@@ -228,11 +228,11 @@ export const Reader = memo(function Reader({
 
 function ArticleSkeleton() {
   return (
-    <div className="article" style={{ display: "grid", gap: 12 }}>
+    <div className="article" style={{ display: "grid", gap: "var(--hs-space-2)" }}>
       <div className="skeleton" style={{ width: "30%", height: 11 }} />
       <div className="skeleton" style={{ width: "88%", height: 30 }} />
       <div className="skeleton" style={{ width: "60%", height: 30 }} />
-      <div style={{ height: 12 }} />
+      <div style={{ height: 16 }} />
       {[92, 100, 96, 84, 98, 72].map((width, index) => (
         <div key={index} className="skeleton" style={{ width: `${width}%`, height: 13 }} />
       ))}

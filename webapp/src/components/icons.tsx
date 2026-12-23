@@ -7,23 +7,20 @@
  * --------------------------------------------------------------------------------------------
  * The rule that makes the set read as one family.
  * --------------------------------------------------------------------------------------------
- * Weight policy: filled by default
+ * Weight policy: filled, always
  * --------------------------------------------------------------------------------------------
  * Every glyph renders as a weight-400 filled silhouette. A contour at 13-20px — the sizes every
  * control in this app uses — sits too light next to a 13px label and reads as thin. Filling the
  * shape gives the glyph the same visual mass as the text beside it, which is what makes the set
  * look deliberate rather than sketchy.
  *
- * The contour (weight 500, the heaviest Material ships for this family) is the exception, taken
- * only by callers that pass `outlined`. Two places use it on purpose:
- *
- *   - the read/unread dot pair, where a filled ring would be indistinguishable from a filled disc
- *   - a star or bookmark in its unsaved form, where "not yet starred" is a state a solid mass
- *     cannot express
- *
  * State is carried by the container, not by the weight: a selected rail row or a chosen theme gets
  * the accent plate and the accent ink, and the glyph stays the same mass in both states. That is
  * why nothing shifts or jumps when a row turns on.
+ *
+ * The one exception is a state that means "this thing exists or does not": the star. `IconStar`
+ * takes `filled`, and the two arms are the same drawing, so the box never changes size. Every other
+ * glyph has no arm to switch, and there is no prop for asking.
  *
  * Corner radius is a property of the path, never of a `stroke-linejoin`: every corner in the
  * artwork is a curve, so a chevron at 12px has the same roundness as an inbox at 28px. There is no
@@ -35,8 +32,10 @@
  *   - rounded-rect frames for containers (inbox, article, folder, image) — Material draws these on
  *     a 12% corner radius, close to Apple's continuous-corner look at icon sizes
  *   - open curves for actions (add, close, refresh) — no enclosed counter to read as hard
- * * Default size is 16, the size of the row controls. Narrow chips pass 13-14, the rail's view row
- * passes 20, and the empty state passes 28.
+ *
+ * Size ladder: 11 (flags) / 12 (caret, clear) / 14 (dense controls, table cells) / 16 (toolbar,
+ * rail rows) / 20 (reader tools, empty states) / 24 (view row). A size off this ladder is a size
+ * that reads as a mistake next to its neighbours.
  */
 
 import {
@@ -98,8 +97,6 @@ import {
 export interface IconProps {
   size?: number
   className?: string
-  /** Draws the weight-500 contour instead of the filled form. Everything defaults to filled. */
-  outlined?: boolean
 }
 
 export interface StateIconProps extends IconProps {
@@ -112,79 +109,58 @@ export interface StateIconProps extends IconProps {
  * API on purpose: a caller that owns the state (`read ? <IconMarkRead/> : <IconMarkUnread/>`) should
  * not also have to thread a boolean.
  */
-export const IconDot = (p: IconProps) => <MSCircleFill size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconCircle = (p: IconProps) => <MSCircle size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconStar = ({ size, className, outlined }: StateIconProps) =>
-  outlined ? (
-    <MSStar size={size ?? 16} className={className} />
-  ) : (
-    <MSStarFill size={size ?? 16} className={className} />
-  );
-export const IconInbox = (p: IconProps) => <MSInbox size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconSearch = (p: IconProps) => <MSSearch size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconPlus = (p: IconProps) => <MSAdd size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconRefresh = (p: IconProps) => <MSRefresh size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconSettings = (p: IconProps) => (
-  <MSSettings size={p.size ?? 16} className={p.className} outlined={p.outlined} />
-);
-export const IconChevronRight = (p: IconProps) => <MSChevronRight size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconChevronLeft = (p: IconProps) => <MSChevronLeft size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconArrowLeft = (p: IconProps) => <MSArrowBack size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconExternal = (p: IconProps) => <MSOpenInNew size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconOpenInBrowser = (p: IconProps) => <MSOpenInBrowser size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconMenu = (p: IconProps) => <MSMenu size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconX = (p: IconProps) => <MSClose size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconLayers = (p: IconProps) => <MSLayers size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconCheck = (p: IconProps) => <MSCheck size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconDoneAll = (p: IconProps) => <MSDoneAll size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconTrash = (p: IconProps) => <MSDelete size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconPen = (p: IconProps) => <MSEdit size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconEditSquare = (p: IconProps) => (
-  <MSEditSquare size={p.size ?? 16} className={p.className} outlined={p.outlined} />
-);
-export const IconUpload = (p: IconProps) => <MSUpload size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconDownload = (p: IconProps) => (
-  <MSDownload size={p.size ?? 16} className={p.className} outlined={p.outlined} />
-);
-export const IconText = (p: IconProps) => <MSSubject size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconSun = (p: IconProps) => <MSLightMode size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconMoon = (p: IconProps) => <MSDarkMode size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconMonitor = (p: IconProps) => (
-  <MSDesktop size={p.size ?? 16} className={p.className} outlined={p.outlined} />
-);
-export const IconLogout = (p: IconProps) => <MSLogout size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconRss = (p: IconProps) => <MSRss size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconUser = (p: IconProps) => <MSPerson size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconInfo = (p: IconProps) => <MSInfo size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconWarning = (p: IconProps) => <MSWarning size={p.size ?? 14} className={p.className} outlined={p.outlined} />;
-export const IconKeyboard = (p: IconProps) => <MSKeyboard size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconImage = (p: IconProps) => <MSImage size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconVideo = (p: IconProps) => (
-  <MSVideocam size={p.size ?? 16} className={p.className} outlined={p.outlined} />
-);
-export const IconSocial = (p: IconProps) => <MSForum size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconLock = (p: IconProps) => <MSLock size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconEyeOff = (p: IconProps) => <MSVisibilityOff size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconCopy = (p: IconProps) => <MSCopy size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconFolder = (p: IconProps) => <MSFolder size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconFolderOpen = (p: IconProps) => (
-  <MSFolderOpen size={p.size ?? 16} className={p.className} outlined={p.outlined} />
-);
-export const IconFolderOff = (p: IconProps) => <MSFolderOff size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconUnsubscribe = (p: IconProps) => <MSUnsubscribe size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconMarkRead = (p: IconProps) => <MSMarkRead size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconMarkUnread = (p: IconProps) => <MSMarkUnread size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconLink = (p: IconProps) => <MSLink size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconPlaylistAdd = (p: IconProps) => (
-  <MSPlaylistAdd size={p.size ?? 16} className={p.className} outlined={p.outlined} />
-);
-export const IconPlay = (p: IconProps) => (
-  <MSPlay size={p.size ?? 16} className={p.className} outlined={p.outlined} />
-);
-export const IconMoveFile = (p: IconProps) => (
-  <MSMoveFile size={p.size ?? 16} className={p.className} outlined={p.outlined} />
-);
-export const IconMore = (p: IconProps) => <MSMore size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
-export const IconShare = (p: IconProps) => <MSShare size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
+export const IconDot = ({ size = 16, className }: IconProps) => <MSCircleFill size={size} className={className} />;
+export const IconCircle = ({ size = 16, className }: IconProps) => <MSCircle size={size} className={className} />;
+/** The one glyph with a state of its own: `filled` is the star, and the unfilled arm is the outline. */
+export const IconStar = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <MSStarFill size={size} className={className} /> : <MSStar size={size} className={className} />;
+export const IconInbox = ({ size = 16, className }: IconProps) => <MSInbox size={size} className={className} />;
+export const IconSearch = ({ size = 16, className }: IconProps) => <MSSearch size={size} className={className} />;
+export const IconPlus = ({ size = 16, className }: IconProps) => <MSAdd size={size} className={className} />;
+export const IconRefresh = ({ size = 16, className }: IconProps) => <MSRefresh size={size} className={className} />;
+export const IconSettings = ({ size = 16, className }: IconProps) => <MSSettings size={size} className={className} />;
+export const IconChevronRight = ({ size = 16, className }: IconProps) => <MSChevronRight size={size} className={className} />;
+export const IconChevronLeft = ({ size = 16, className }: IconProps) => <MSChevronLeft size={size} className={className} />;
+export const IconArrowLeft = ({ size = 16, className }: IconProps) => <MSArrowBack size={size} className={className} />;
+export const IconExternal = ({ size = 16, className }: IconProps) => <MSOpenInNew size={size} className={className} />;
+export const IconOpenInBrowser = ({ size = 16, className }: IconProps) => <MSOpenInBrowser size={size} className={className} />;
+export const IconMenu = ({ size = 16, className }: IconProps) => <MSMenu size={size} className={className} />;
+export const IconX = ({ size = 16, className }: IconProps) => <MSClose size={size} className={className} />;
+export const IconLayers = ({ size = 16, className }: IconProps) => <MSLayers size={size} className={className} />;
+export const IconCheck = ({ size = 16, className }: IconProps) => <MSCheck size={size} className={className} />;
+export const IconDoneAll = ({ size = 16, className }: IconProps) => <MSDoneAll size={size} className={className} />;
+export const IconTrash = ({ size = 16, className }: IconProps) => <MSDelete size={size} className={className} />;
+export const IconPen = ({ size = 16, className }: IconProps) => <MSEdit size={size} className={className} />;
+export const IconEditSquare = ({ size = 16, className }: IconProps) => <MSEditSquare size={size} className={className} />;
+export const IconUpload = ({ size = 16, className }: IconProps) => <MSUpload size={size} className={className} />;
+export const IconDownload = ({ size = 16, className }: IconProps) => <MSDownload size={size} className={className} />;
+export const IconText = ({ size = 16, className }: IconProps) => <MSSubject size={size} className={className} />;
+export const IconSun = ({ size = 16, className }: IconProps) => <MSLightMode size={size} className={className} />;
+export const IconMoon = ({ size = 16, className }: IconProps) => <MSDarkMode size={size} className={className} />;
+export const IconMonitor = ({ size = 16, className }: IconProps) => <MSDesktop size={size} className={className} />;
+export const IconLogout = ({ size = 16, className }: IconProps) => <MSLogout size={size} className={className} />;
+export const IconRss = ({ size = 16, className }: IconProps) => <MSRss size={size} className={className} />;
+export const IconUser = ({ size = 16, className }: IconProps) => <MSPerson size={size} className={className} />;
+export const IconInfo = ({ size = 16, className }: IconProps) => <MSInfo size={size} className={className} />;
+export const IconWarning = ({ size = 14, className }: IconProps) => <MSWarning size={size} className={className} />;
+export const IconKeyboard = ({ size = 16, className }: IconProps) => <MSKeyboard size={size} className={className} />;
+export const IconImage = ({ size = 16, className }: IconProps) => <MSImage size={size} className={className} />;
+export const IconVideo = ({ size = 16, className }: IconProps) => <MSVideocam size={size} className={className} />;
+export const IconSocial = ({ size = 16, className }: IconProps) => <MSForum size={size} className={className} />;
+export const IconLock = ({ size = 16, className }: IconProps) => <MSLock size={size} className={className} />;
+export const IconEyeOff = ({ size = 16, className }: IconProps) => <MSVisibilityOff size={size} className={className} />;
+export const IconCopy = ({ size = 16, className }: IconProps) => <MSCopy size={size} className={className} />;
+export const IconFolder = ({ size = 16, className }: IconProps) => <MSFolder size={size} className={className} />;
+export const IconFolderOpen = ({ size = 16, className }: IconProps) => <MSFolderOpen size={size} className={className} />;
+export const IconFolderOff = ({ size = 16, className }: IconProps) => <MSFolderOff size={size} className={className} />;
+export const IconUnsubscribe = ({ size = 16, className }: IconProps) => <MSUnsubscribe size={size} className={className} />;
+export const IconMarkRead = ({ size = 16, className }: IconProps) => <MSMarkRead size={size} className={className} />;
+export const IconMarkUnread = ({ size = 16, className }: IconProps) => <MSMarkUnread size={size} className={className} />;
+export const IconLink = ({ size = 16, className }: IconProps) => <MSLink size={size} className={className} />;
+export const IconPlaylistAdd = ({ size = 16, className }: IconProps) => <MSPlaylistAdd size={size} className={className} />;
+export const IconPlay = ({ size = 16, className }: IconProps) => <MSPlay size={size} className={className} />;
+export const IconMoveFile = ({ size = 16, className }: IconProps) => <MSMoveFile size={size} className={className} />;
+export const IconMore = ({ size = 16, className }: IconProps) => <MSMore size={size} className={className} />;
+export const IconShare = ({ size = 16, className }: IconProps) => <MSShare size={size} className={className} />;
 /** 复制标题：字形本身就是「T」，比复用 content_copy 更能说明复制的是什么。 */
-export const IconTitle = (p: IconProps) => <MSTitle size={p.size ?? 16} className={p.className} outlined={p.outlined} />;
+export const IconTitle = ({ size = 16, className }: IconProps) => <MSTitle size={size} className={className} />;
