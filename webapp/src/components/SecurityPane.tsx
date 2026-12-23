@@ -98,7 +98,7 @@ function DeviceCard() {
   const others = sessions.filter((item) => !item.current).length
 
   return (
-    <div className="card" style={{ marginTop: "var(--hs-space-2)" }}>
+    <div className="card card-spaced">
       <div className="row-between">
         <div className="row-main">
           <div className="row-title">登录设备</div>
@@ -242,7 +242,7 @@ function SignOutCard({ onSignedOut }: { onSignedOut: () => void }) {
   }
 
   return (
-    <div className="card" style={{ marginTop: "var(--hs-space-2)" }}>
+    <div className="card card-spaced">
       <div className="row-between">
         <div className="row-main">
           <div className="row-title">退出登录</div>

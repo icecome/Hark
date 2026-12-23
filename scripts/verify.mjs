@@ -263,6 +263,12 @@ async function http(path, options = {}) {
     ...options,
     redirect: "manual",
     headers: {
+      // The binary compresses build and theme files when the client accepts gzip. Node's fetch
+      // then reports `content-encoding: gzip` and hands back the compressed bytes instead of
+      // decoding them, so an assertion on the text of tokens.css would read the gzip stream and
+      // fail for a reason that has nothing to do with the file. Asking for identity keeps this
+      // script reading the file, which is what it exists to check.
+      "accept-encoding": "identity",
       ...(options.body ? { "content-type": "application/json" } : {}),
       ...(jar.size ? { cookie: cookieHeader() } : {}),
       ...(options.headers ?? {}),

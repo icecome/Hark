@@ -34,7 +34,7 @@
 | `internal/store/` | 数据访问 | 查询、事务 | HTTP 类型 |
 | `internal/auth/` | 密码与令牌 | 哈希、校验 | 路由 |
 | `internal/middleware/` | 会话解析与门禁 | 中间件 | 业务分支 |
-| `internal/handlers/` | HTTP 层 | 路由、编解码、`dto.go` | 异步 goroutine |
+| `internal/handlers/` | HTTP 层 | 路由、编解码、`dto.go`、`assets/`（服务端页面样式，`go:embed`） | 异步 goroutine |
 | `internal/fetch/` | 抓取调度与退避 | 调度、条件请求 | 响应编码 |
 | `internal/feed/` | RSS/Atom/JSON Feed 解析 | 解析与测试 | 数据库访问 |
 | `internal/feedtext/` | HTML 转纯文本 | 转换与测试 | 网络访问 |
@@ -58,7 +58,7 @@
 # 后端
 go build -o dist/hark.exe ./cmd/hark    # 退出码 0，产物约 28 MB
 go vet ./...                              # 无输出
-go test ./...                             # 8 个包，141 个测试函数，全部 ok
+go test ./...                             # 9 个包有测试，207 个测试函数，全部 ok
 
 # 端到端验收（自带本地假源，不访问外网）
 node scripts/verify.mjs                   # verified — 191 checks passed
@@ -175,8 +175,11 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 **R10 不添加第三方 RSS 解析库。**
 依据：解析是手写在 `encoding/xml` 与 `encoding/json` 上的，引入库会让 `feed` 包的字段语义与兼容前端的模型漂移。
 
+**R10b 不得在 `style` 属性里声明普通 CSS 属性。**
+依据：文档的 CSP 是 `style-src 'self'`，浏览器拒绝内联样式时不报错，React 也只是静默丢弃——一处 `style={{ width: 120 }}` 就等于元素丢了尺寸，而测试与构建都不会发现。随数据变化的值以自定义属性（`--x: …`）写在 `style` 里，由样式表读取；其余样式写进 `webapp/src/styles/app.css`。改动前端后跑 `node scripts/check-inline-styles.mjs`。服务端模板页（`templates.go`）的内联脚本用一次性 nonce，不用 `unsafe-inline`。
+
 **R11 出站请求必须经 `internal/netguard`。**
-依据：订阅地址、文章地址与站点地址都来自用户输入；不校验时任何已登录账号都能借服务端探测本机与内网。测试用 `netguard.AllowAll()`，生产用 `netguard.Default()`。
+依据：订阅地址、文章地址与站点地址都来自用户输入；不校验时任何已登录账号都能借服务端探测本机与内网。测试用 `netguard.AllowAll()`，生产用 `netguard.Default()`。`Policy.CheckURL` 同时限制协议（只有 http/https）与端口（80、443、8080、8443），并覆盖 `IsPrivate` 不管的 `100.64.0.0/10`、`198.18.0.0/15`、`2002::/16` 等段；`DialControl` 在拨号时再校验一次，防 DNS rebinding。两处都要留着：`file:`、`gopher:` 目标根本不会拨号。
 
 **R12 入站请求体有上限，读接口必须做归属校验。**
 依据：`router.go` 的中间件把 body 限制在 256 KB（OPML 导入 4 MB）；`entries` 是共享表，按 id 取行必须同时校验调用者订阅了该源。
@@ -209,6 +212,9 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 | 开发服务器代理只覆盖固定前缀 | 新增根级接口路径时同步改 `webapp/vite.config.ts` 的 `server.proxy` |
 | 改了 `HARK_ADDR` 后 `-health` 探不通 | 探针从 `HARK_ADDR` 取端口，`:` 开头的地址会替换成回环地址 |
 | Playwright 只装在 `repo/` 里 | `scripts/inspect.mjs` 通过 `PLAYWRIGHT_HOME` 默认指向 `repo/` |
+| 处理器返回之后再设置响应头，测试通过、线上丢头 | `net/http` 在状态逻辑写出后让 `Header()` 返回头 map 的副本，之后的修改到不了客户端。响应头要么在中间件里提前设好，要么由写出方在写 body 前设置。回归测试用 `httptest.NewServer`，不要用 recorder：recorder 的头 map 在状态之后仍可写，会掩盖这个差异 |
+| gin 在注册路由时就固定处理器链，晚注册的中间件不生效 | 全局中间件必须在任何 `r.Use`/路由之前挂上；`NoRoute` 与静态挂载也走链头那批中间件 |
+| Node 原生 `fetch` 遇到 `content-encoding: gzip` 不解压 | `scripts/verify.mjs` 统一带 `accept-encoding: identity`；否则断言文件内容会去读 gzip 字节流 |
 
 ## 9. 文档体系入口
 

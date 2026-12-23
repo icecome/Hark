@@ -168,21 +168,48 @@ type candidate struct {
 	typ   string
 }
 
+// request builds one outbound request with the headers it carries and, before any body is read,
+// the address rule applied to it.
+//
+// Every request this package makes goes through here for one reason: the dial control only sees
+// sockets, and a `file:` or `gopher:` target never produces one, so the URL check is the only place
+// the scheme is refused. It also stops a manifest that redirects to a private address from being
+// followed before the counter-checked socket would have failed — the reader gets a recorded reason
+// instead of a dial error.
+func (r *Resolver) request(ctx context.Context, method, rawURL, accept string, ranged bool) (*http.Request, error) {
+	if err := r.guard.CheckURL(rawURL); err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, method, rawURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	r.prepare(req, rawURL)
+	if accept != "" {
+		req.Header.Set("Accept", accept)
+	}
+	if ranged {
+		req.Header.Set("Range", "bytes=0-0")
+	}
+	return req, nil
+}
+
 // readHTML fetches the page and returns the declared icons grouped by rel, plus the manifest URL.
 //
 // Only the <head> is walked: an icon cannot be declared after <body>, and stopping early keeps a
 // pathological page from being parsed in full.
 func (r *Resolver) readHTML(ctx context.Context, siteURL string) (map[string][]candidate, string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, siteURL, nil)
-	if err != nil {
-		return nil, "", nil
-	}
-	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Accept", "text/html,application/xhtml+xml")
 	// A page on a hotlink-protected CDN is rare, but a site behind one would otherwise answer
-	// 403 and be recorded as unreachable rather than iconless.
-	if referer := RefererFor(siteURL); referer != "" {
-		req.Header.Set("Referer", referer)
+	// 403 and be recorded as unreachable rather than iconless. That is why the Accept header is
+	// passed here rather than set by the shared builder.
+	req, err := r.request(ctx, http.MethodGet, siteURL, "text/html,application/xhtml+xml", false)
+	if err != nil {
+		if errors.Is(err, netguard.ErrBlocked) {
+			// A refused address is a data problem, like a bad scheme: the same request will be
+			// refused forever, so it must not be retried on backoff.
+			return nil, "", nil
+		}
+		return nil, "", fmt.Errorf("%w: %v", ErrUnreachable, err)
 	}
 
 	res, err := r.client.Do(req)
@@ -407,12 +434,10 @@ func typeScore(typ string) int {
 
 // fromManifest reads a web app manifest and returns its best icon.
 func (r *Resolver) fromManifest(ctx context.Context, manifestURL string) string {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, manifestURL, nil)
+	req, err := r.request(ctx, http.MethodGet, manifestURL, "application/manifest+json,application/json", false)
 	if err != nil {
 		return ""
 	}
-	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Accept", "application/manifest+json,application/json")
 
 	res, err := r.client.Do(req)
 	if err != nil {
@@ -482,12 +507,10 @@ func (r *Resolver) isImage(ctx context.Context, rawURL string) bool {
 		return ok
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	req, err := r.request(ctx, http.MethodGet, rawURL, "image/*", true)
 	if err != nil {
 		return false
 	}
-	r.prepare(req, rawURL)
-	req.Header.Set("Range", "bytes=0-0")
 
 	res, err := r.client.Do(req)
 	if err != nil {
@@ -505,11 +528,10 @@ func (r *Resolver) isImage(ctx context.Context, rawURL string) bool {
 // headIsImage runs the HEAD probe. The second return value says whether HEAD produced an answer;
 // false means the caller should fall back to GET.
 func (r *Resolver) headIsImage(ctx context.Context, rawURL string) (bool, bool) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodHead, rawURL, nil)
+	req, err := r.request(ctx, http.MethodHead, rawURL, "image/*", false)
 	if err != nil {
 		return false, true
 	}
-	r.prepare(req, rawURL)
 
 	res, err := r.client.Do(req)
 	if err != nil {

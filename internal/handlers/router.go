@@ -1,6 +1,11 @@
 package handlers
 
 import (
+	"compress/gzip"
+	"crypto/rand"
+	"embed"
+	"encoding/base64"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -44,35 +49,22 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 		_ = r.SetTrustedProxies(nil)
 	}
 
-	// Security headers.
+	// Every answer carries the same five rules, so they are attached before anything else is: gin
+	// freezes a route's handler chain at registration, and a route added before a middleware never
+	// runs it. The two shells below answer through NoRoute, which is registered on the engine and
+	// would otherwise come out with none of these headers — the report that opened this work saw
+	// exactly that, a page with a content security policy and a JSON answer without one.
 	//
-	// The policy is deliberately narrow in scope: it forbids framing and plugin content, and it
-	// says nothing about where scripts and styles may come from. A full resource policy would have
-	// to allow the inline `<script>` blocks in the admin pages and the inline style attributes the
-	// interface writes at runtime, and a policy that is 90% 'unsafe-inline' buys little beyond the
-	// two directives below — while a mistake in it white-screens the app, which is the failure mode
-	// this project has already paid for once.
-	r.Use(func(c *gin.Context) {
-		c.Header("X-Content-Type-Options", "nosniff")
-		c.Header("X-Frame-Options", "DENY")
-		c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
-		c.Header("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
-		c.Next()
-	})
+	// Order after this is the order the rules need: the cache rule sets its header before a handler
+	// writes, the policy chooses between two strings after the content type is known, and the
+	// compression wraps whatever the first four left.
+	r.Use(staticChain()...)
 
-	// API answers are never cacheable.
-	//
-	// The renderer registers a service worker that precaches the app shell, and its route matcher
-	// does not exclude the API. A cached `get-session` survives sign-out: the cookie is gone, the
-	// next boot still reads a signed-in answer from the cache, and the user appears to be logged in
-	// permanently. `no-store` on every data response is what breaks that loop, and it also keeps a
-	// proxy from serving a stale timeline.
-	r.Use(func(c *gin.Context) {
-		c.Header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
-		c.Header("Pragma", "no-cache")
-		c.Header("Expires", "0")
-		c.Next()
-	})
+	// The shell is mounted next because it is the fallback for everything registered later: the
+	// theme route answers a missing file by calling it.
+	mountAdminAssets(r)
+	mountShell(r, cfg)
+	mountTheme(r, cfg)
 
 	// Cap every request body. The outbound side already limits what it reads; without this the
 	// inbound side is open, and a signed-out POST to /api/login can allocate as much memory as the
@@ -290,10 +282,149 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 		data.Settings(c)
 	})
 
-	mountTheme(r, cfg)
-	mountShell(r, cfg)
-
 	return r
+}
+
+// securityHeaders are the three rules every answer carries, whatever it is.
+func securityHeaders() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("X-Frame-Options", "DENY")
+		c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
+		c.Next()
+	}
+}
+
+// responsePolicy gives every answer a Content-Security-Policy.
+//
+// The document policy goes out before the handler runs; nothing decided from the content type can
+// be added afterwards. net/http snapshots the header map once the status is logically written,
+// so a policy decided after the handler returns would never reach the wire — which is how the
+// JSON answers lost their header while the pages kept theirs. The document policy is the stricter
+// of the two, so an answer that is not markup keeps a policy that is merely broader than it needs.
+func responsePolicy() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Content-Security-Policy", documentPolicy)
+		c.Next()
+	}
+}
+
+// cspForData sets the policy that means something outside a document.
+//
+// Callers are the writers that answer with JSON, an image or a file: they know their own content
+// type before they hand control back to gin, so the header is in place when the status is written.
+func cspForData(c *gin.Context) {
+	c.Header("Content-Security-Policy", dataPolicy)
+}
+
+// nonceContextKey holds the per-response nonce the administrator pages put on their own script.
+const nonceContextKey = "hark.nonce"
+
+// freshNonce mints the value a page's inline script is allowed to carry.
+//
+// 128 bits from crypto/rand. A nonce is per response and never reused: the point of the value is
+// that an injected `<script>` cannot predict it, so a fixed string or a timestamp would defeat it.
+func freshNonce() string {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return ""
+	}
+	return base64.RawURLEncoding.EncodeToString(raw[:])
+}
+
+// cspForNonce gives the server-rendered pages a policy whose script-src names exactly one nonce.
+//
+// Those pages carry one inline script each — they are plain Go templates with no build step, and
+// the script is the whole point of the page. `script-src 'self'` would block it, and
+// 'unsafe-inline' would reopen the hole this policy exists to close, so the script is allowed by
+// nonce instead: nothing else in the page can execute, including anything an administrator's
+// browser might have injected through a field.
+func cspForNonce(c *gin.Context, nonce string) {
+	c.Set(nonceContextKey, nonce)
+	c.Header("Content-Security-Policy", documentPolicyWithNonce(nonce))
+}
+
+// documentPolicyWithNonce is the document policy with the script directive narrowed to one nonce.
+func documentPolicyWithNonce(nonce string) string {
+	return strings.Replace(documentPolicy, "script-src 'self';", "script-src 'self' 'nonce-"+nonce+"';", 1)
+}
+
+// noStaleTimestamps drops Last-Modified from a non-2xx answer before the header is flushed.
+func noStaleTimestamps() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Next()
+		if c.Writer.Status() >= http.StatusMultipleChoices {
+			c.Writer.Header().Del("Last-Modified")
+		}
+	}
+}
+
+// staticCacheRule sets the cache policy: a year for a hashed build file, nothing for everything
+// else. It must run before the handler, because a file answer writes its headers itself.
+func staticCacheRule() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if strings.HasPrefix(c.Request.URL.Path, "/assets/") {
+			c.Header("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			c.Header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+			c.Header("Pragma", "no-cache")
+			c.Header("Expires", "0")
+		}
+		c.Next()
+	}
+}
+
+// documentPolicy is the policy for answers a browser renders as markup.
+//
+// `style-src` carries no 'unsafe-inline'. Everything the interface used to write as a `style`
+// attribute is declared in the stylesheet now, and the values that really change at runtime — the
+// accent palette, the measured position of a floating panel, the scroll thumb's geometry — travel
+// as custom properties in a style attribute. React refuses to apply a style attribute a policy
+// blocks, and silently: one leftover `style` prop is an element that loses its sizes with no error
+// anywhere. Lifting 'unsafe-inline' therefore has one hard prerequisite, and the test in
+// headers_test.go pins it: no component may carry a style prop that declares anything but a
+// custom property. Inline `<style>` elements in article HTML are refused for the same reason the
+// policy exists — a feed's `<style>` would restyle the whole document, not just its own article.
+const documentPolicy = "default-src 'self'; " +
+	"script-src 'self'; " +
+	"style-src 'self'; " +
+	"img-src 'self' data: blob: https:; " +
+	"media-src 'self' https:; " +
+	"font-src 'self' data:; " +
+	"connect-src 'self'; " +
+	"frame-src 'none'; " +
+	"worker-src 'self'; " +
+	"manifest-src 'self'; " +
+	"form-action 'self'; " +
+	"frame-ancestors 'none'; " +
+	"object-src 'none'; " +
+	"base-uri 'self'"
+
+// dataPolicy is the policy for answers that are data: JSON, images, files.
+//
+// It names only the directives that still mean something outside a document. default-src and
+// script-src here would protect a body that cannot execute anything, and a scanner reading the
+// header cannot tell this instance's JSON from a page.
+const dataPolicy = "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+
+// contentSecurityPolicy picks the policy a response has earned.
+//
+// Everything is treated as a document unless it declares a data type. A missing or empty content
+// type is an answer that failed to classify itself — a 401 from the auth middleware, an empty
+// body — and the document policy is the stricter of the two, so the fallback is safe.
+func contentSecurityPolicy(contentType string) string {
+	media := strings.ToLower(strings.TrimSpace(contentType))
+	if idx := strings.IndexByte(media, ';'); idx >= 0 {
+		media = strings.TrimSpace(media[:idx])
+	}
+	switch {
+	case strings.HasPrefix(media, "text/html"),
+		strings.HasPrefix(media, "application/xhtml"),
+		media == "":
+		return documentPolicy
+	default:
+		return dataPolicy
+	}
 }
 
 // syncAbsent is what makes the client drop incremental sync.
@@ -305,11 +436,47 @@ func syncAbsent(c *gin.Context) {
 	c.JSON(http.StatusNotFound, gin.H{"code": 1404, "message": "No sync endpoints on this instance"})
 }
 
+// adminAssets are the stylesheets the server-rendered pages load.
+//
+// They are compiled in rather than read from disk: these three pages ship inside the binary, and a
+// binary whose pages 404 their own stylesheet in the container would be a deployment that looks
+// fine until someone opens /setup.
+//
+//go:embed assets/*.css
+var adminAssets embed.FS
+
+// mountAdminAssets serves the stylesheets of the server-rendered pages.
+//
+// The path is the same /assets/ prefix the app bundle uses, so the cache rule and the compression
+// middleware reach them without a second rule; `admin-` in every name is what keeps the two sets
+// apart.
+func mountAdminAssets(r *gin.Engine) {
+	admin := serverStatic(r.Group("/"))
+	for _, name := range []string{"admin-setup.css", "admin-users.css", "admin-feeds.css"} {
+		body, err := adminAssets.ReadFile("assets/" + name)
+		if err != nil {
+			// A missing file here is a build problem, not a runtime one: embedding failed to
+			// include something the templates reference, and the page would be unstyled.
+			continue
+		}
+		css := body
+		admin.GET("/assets/"+name, func(c *gin.Context) {
+			c.Header("Content-Type", "text/css; charset=utf-8")
+			c.Status(http.StatusOK)
+			_, _ = c.Writer.Write(css)
+		})
+	}
+}
+
 // mountTheme serves the standalone theme package.
 //
 // The theme is a separate directory so it can be replaced wholesale without touching the bundled
 // build: tokens.css, overrides.css and the primitives live there, and index.html loads them after
 // the app's own stylesheet.
+//
+// The mount is wrapped in serverStatic because a root-level group takes the application's
+// middleware with it: the theme is the fallback renderer's entry point and needs the same headers
+// as the app itself.
 func mountTheme(r *gin.Engine, cfg *config.Config) {
 	if cfg.ThemeDir == "" {
 		return
@@ -317,7 +484,73 @@ func mountTheme(r *gin.Engine, cfg *config.Config) {
 	if info, err := os.Stat(cfg.ThemeDir); err != nil || !info.IsDir() {
 		return
 	}
-	r.Static("/theme", cfg.ThemeDir)
+	serverStatic(r.Group("/")).
+		GET("/theme/*filepath", serveThemedFile(cfg.ThemeDir))
+}
+
+// staticChain is the middleware every answer from disk carries, wherever it is registered.
+//
+// A route keeps the middleware that was registered before it, so these five have to be one value:
+// the static mounts are added in several places — the theme route, the shell fallback, the engine's
+// NoRoute — and each would otherwise repeat the list and drift from the others.
+func staticChain() []gin.HandlerFunc {
+	return []gin.HandlerFunc{securityHeaders(), responsePolicy(), noStaleTimestamps(), staticCacheRule(), gzipStatic()}
+}
+
+// serverStatic puts that chain on a group that serves files from disk.
+func serverStatic(g *gin.RouterGroup) *gin.RouterGroup {
+	g.Use(staticChain()...)
+	return g
+}
+
+// shellHandler answers an unmatched page request, set by mountApp or mountShell.
+//
+// The theme route is registered before the shell mount and a missing theme file has to end up on the
+// shell rather than on an empty 404; gin offers no way to jump to NoRoute from inside a handler, and
+// the static mount's own fallback reads engine.noRoute at the moment the mount is registered, which
+// is before it exists.
+var shellHandler gin.HandlerFunc = notFound
+
+// notFound is the answer before a shell is mounted: nothing matched and there is nothing to serve.
+func notFound(c *gin.Context) {
+	c.Header("Content-Type", "text/html; charset=utf-8")
+	c.String(http.StatusNotFound, "Not found")
+}
+
+// serveThemedFile answers one /theme/* request from the directory, or hands the request to the
+// shell.
+//
+// The directory is the one value a route parameter cannot carry, so it is closed over here. The
+// `*filepath` value is dropped because FileServer rebuilds the path from the request itself.
+func serveThemedFile(root string) gin.HandlerFunc {
+
+	return func(c *gin.Context) {
+		path := strings.TrimSuffix(strings.TrimPrefix(c.Param("filepath"), "/"), "/")
+		if path == "" {
+			// A directory is not a document here: the theme package has no index to list.
+			shellHandler(c)
+			return
+		}
+
+		file, err := os.Open(filepath.Join(root, filepath.FromSlash(path)))
+		if err != nil {
+			// A missing theme file was a 200 shell before the route existed, and the fallback
+			// renderer depends on that: its pages are paths under the theme too.
+			shellHandler(c)
+			return
+		}
+		info, statErr := file.Stat()
+		_ = file.Close()
+		if statErr != nil || info.IsDir() {
+			shellHandler(c)
+			return
+		}
+
+		// Not the FileServer: it copies through the response's ReadFrom, which flushes the headers
+		// and switches to sendfile, and the body would then pass the compression middleware
+		// unseen. ServeContent keeps the answer in this process, where it can still be encoded.
+		serveStaticFile(c, filepath.Join(root, filepath.FromSlash(path)), info)
+	}
 }
 
 // mountShell serves the React build with a history fallback.
@@ -355,7 +588,8 @@ func mountShell(r *gin.Engine, cfg *config.Config) {
 	if hasWeb {
 		fileDir = cfg.WebDir
 	}
-	r.NoRoute(func(c *gin.Context) {
+
+	shell := func(c *gin.Context) {
 		serveFallback(c, fileDir, func(c *gin.Context) {
 			if !hasWeb {
 				c.Header("Content-Type", "text/html; charset=utf-8")
@@ -368,7 +602,11 @@ func mountShell(r *gin.Engine, cfg *config.Config) {
 			c.Status(http.StatusOK)
 			_, _ = c.Writer.Write(renderShell(indexPath, cfg.ThemeDir != ""))
 		})
-	})
+	}
+	// Kept where a missing theme file can reach it: gin cannot jump to NoRoute from a handler, and
+	// the static mount's own fallback read engine.noRoute before it was set.
+	shellHandler = shell
+	r.NoRoute(shell)
 }
 
 // serveShell writes the single-page shell, whichever build is present.
@@ -474,8 +712,210 @@ func serveBuildFile(c *gin.Context, webDir, urlPath string) bool {
 		return false
 	}
 
-	c.File(abs)
+	serveStaticFile(c, abs, info)
 	return true
+}
+
+// serveStaticFile answers with one file from disk.
+//
+// It is not `c.File`. http.ServeFile hands the body to the socket through the response's ReadFrom,
+// which consumes the first 512 bytes to sniff a content type and then switches to sendfile; the
+// gzip middleware would see a body it never buffered and could not compress it. Reading the file
+// here keeps the whole answer in the middleware's hands, which is the only way the 478 KB bundle
+// leaves compressed on a connection where the proxy in front does not compress.
+//
+// The range, conditional and content-type behaviour is the standard library's, unchanged: the same
+// ServeContent answers 304, 206 and 404 exactly as before. Only the transport changed.
+func serveStaticFile(c *gin.Context, abs string, info os.FileInfo) {
+	f, err := os.Open(abs)
+	if err != nil {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	defer f.Close()
+	// The body is a file, not a document: the policy names no source it could load.
+	cspForData(c)
+	http.ServeContent(c.Writer, c.Request, filepath.Base(abs), info.ModTime(), f)
+}
+
+// gzipStatic compresses the static build and theme files on the way out.
+//
+// The reverse proxy in front of a deployment usually compresses already, and this middleware is
+// for the case where it does not: the main bundle is 478 KB uncompressed and 140 KB compressed,
+// which is most of a first paint on a mobile connection.
+//
+// It only applies to the two directories this binary serves from disk, and the decision is made
+// before the handler writes anything, because a compressed response cannot be assembled after the
+// headers are gone. The Content-Length the handler set is dropped for that reason: the compressed
+// length is not known until the last byte, and a wrong length truncates the body.
+func gzipStatic() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		path := c.Request.URL.Path
+		if !acceptsGzip(c.Request.Header.Get("Accept-Encoding")) || !staticAssetPath(path) {
+			c.Next()
+			return
+		}
+
+		recorder := &statusRecorder{ResponseWriter: c.Writer}
+		// Taken before c.Next() for the same reason responsePolicy does: after the chain has run,
+		// gin's writer reports the header map it flushed, and a write into that copy is lost.
+		header := recorder.Header()
+		c.Writer = recorder
+		c.Next()
+
+		// From here the answer is this middleware's to write, so nothing below may abort, redirect
+		// or touch the recorder again: once any part of the chain has called Written, gin refuses
+		// to apply headers, and the answer would go out without the ones set here.
+		//
+		// A body whose first write blocked on flushing the headers was already sent by the handler
+		// and cannot be compressed; that is what `written` without a buffer means.
+		streamed := recorder.written && recorder.buffered == 0
+
+		compress := !streamed &&
+			recorder.Status() == http.StatusOK &&
+			len(recorder.pending) >= minCompressSize &&
+			compressible(header.Get("Content-Type"))
+
+		if compress {
+			header.Del("Content-Length")
+			header.Set("Content-Encoding", "gzip")
+			// A proxy that stores one variant has to be told, or it serves gzip to a client that
+			// did not ask for it.
+			header.Add("Vary", "Accept-Encoding")
+		}
+
+		recorder.ResponseWriter.WriteHeader(recorder.Status())
+
+		var w io.Writer = recorder.ResponseWriter
+		if compress {
+			gz := gzip.NewWriter(recorder.ResponseWriter)
+			w = gz
+			defer gz.Close()
+		}
+		if len(recorder.pending) > 0 {
+			_, _ = w.Write(recorder.pending)
+		}
+	}
+}
+
+// statusRecorder holds the status until the middleware has decided whether to compress.
+//
+// gin's writer applies headers on the first write and has no "what would you send" API, so the
+// first write is intercepted here. The file handler writes the body in one call, which is why a
+// buffer of that body is enough and a streaming compressor is not needed.
+type statusRecorder struct {
+	gin.ResponseWriter
+	Code int
+	// pending is the body the handler wrote, held back until the encoding is decided.
+	pending []byte
+	// buffered is how many of those bytes came through an explicit Write. The other way a body
+	// reaches this writer is io.Copy and every sendfile shortcut the standard library offers, which
+	// bypass Write and append straight to `pending`; the difference is the part that was only ever
+	// in the buffer, and that part can still be compressed.
+	buffered int
+	written  bool
+}
+
+func (r *statusRecorder) WriteHeader(code int) {
+	if r.Code == 0 {
+		r.Code = code
+	}
+}
+
+func (r *statusRecorder) Write(b []byte) (int, error) {
+	r.written = true
+	r.buffered += len(b)
+	r.pending = append(r.pending, b...)
+	return len(b), nil
+}
+
+// ReadFrom lets io.Copy fill the buffer in one call instead of copying through a 32 KB array per
+// loop. Counting the bytes it adds is what keeps `buffered` equal to `len(pending)` in that path.
+func (r *statusRecorder) ReadFrom(src io.Reader) (int64, error) {
+	n, err := io.Copy(&byteBuffer{&r.pending}, src)
+	r.buffered += int(n)
+	return n, err
+}
+
+func (r *statusRecorder) WriteString(s string) (int, error) { return r.Write([]byte(s)) }
+
+func (r *statusRecorder) Status() int {
+	if r.Code == 0 {
+		return http.StatusOK
+	}
+	return r.Code
+}
+
+// Size reports what will actually be sent; gin uses it only in debug mode.
+func (r *statusRecorder) Size() int { return len(r.pending) }
+
+// byteBuffer is an append-only io.Writer over a byte slice, so ReadFrom can hand io.Copy a writer
+// without a second copy.
+type byteBuffer struct{ dst *[]byte }
+
+func (b *byteBuffer) Write(p []byte) (int, error) {
+	*b.dst = append(*b.dst, p...)
+	return len(p), nil
+}
+
+// acceptsGzip reads the encoding list rather than searching for the substring: "x-gzip" carries
+// gzip too, and a client may state how it weighs it.
+func acceptsGzip(header string) bool {
+	for _, part := range strings.Split(header, ",") {
+		name := strings.TrimSpace(part)
+		usable := true
+		if idx := strings.IndexByte(name, ';'); idx >= 0 {
+			// Any parameter of this coding other than its own weight is not one this server can
+			// satisfy, so it is skipped rather than sent a body it did not ask for.
+			params := strings.ReplaceAll(name[idx+1:], " ", "")
+			if q, ok := strings.CutPrefix(params, "q="); ok {
+				usable = q != "0" && q != "0.0" && q != "0.00" && q != "0.000"
+			} else {
+				usable = false
+			}
+			name = strings.TrimSpace(name[:idx])
+		}
+		if usable && (name == "gzip" || name == "x-gzip") {
+			return true
+		}
+	}
+	return false
+}
+
+// staticAssetPath reports whether a path belongs to a directory served from disk.
+func staticAssetPath(path string) bool {
+	return path == "/theme" || strings.HasPrefix(path, "/theme/") ||
+		path == "/assets" || strings.HasPrefix(path, "/assets/")
+}
+
+// minCompressSize is where gzip starts to pay. Below it the framing and the gzip dictionary cost
+// more than the body they replace, and a theme file is often a few hundred bytes.
+const minCompressSize = 1024
+
+// compressibleTypes are the build artifacts worth gzipping. Pictures, fonts and the icon proxy's
+// output are already compressed, so re-encoding them would cost CPU for nothing.
+var compressibleTypes = []string{
+	"application/javascript",
+	"text/javascript",
+	"text/css",
+	"image/svg+xml",
+	"application/json",
+	"application/manifest+json",
+	"text/plain",
+}
+
+// compressible reports whether a content type benefits from gzip.
+func compressible(contentType string) bool {
+	media := strings.ToLower(strings.TrimSpace(contentType))
+	if idx := strings.IndexByte(media, ';'); idx >= 0 {
+		media = strings.TrimSpace(media[:idx])
+	}
+	for _, t := range compressibleTypes {
+		if media == t {
+			return true
+		}
+	}
+	return false
 }
 
 // serveFallback answers a request no route matched.
@@ -496,6 +936,7 @@ func serveFallback(c *gin.Context, dir string, writeShell func(*gin.Context)) {
 	path := c.Request.URL.Path
 
 	if isAPICall(c) {
+		cspForData(c)
 		c.JSON(http.StatusNotFound, gin.H{
 			"code":    1404,
 			"message": "This instance does not implement that endpoint",
@@ -508,6 +949,9 @@ func serveFallback(c *gin.Context, dir string, writeShell func(*gin.Context)) {
 	}
 
 	if ext := filepath.Ext(path); ext != "" && ext != ".html" {
+		// A missing build file: nothing to render, and no Markdown or JSON either.
+		cspForData(c)
+		c.Writer.Header().Del("Last-Modified")
 		c.Status(http.StatusNotFound)
 		return
 	}
@@ -523,7 +967,7 @@ func serveFallback(c *gin.Context, dir string, writeShell func(*gin.Context)) {
 func mountApp(r *gin.Engine, appDir string) {
 	indexPath := filepath.Join(appDir, "index.html")
 
-	r.NoRoute(func(c *gin.Context) {
+	shell := func(c *gin.Context) {
 		serveFallback(c, appDir, func(c *gin.Context) {
 			c.Header("Content-Type", "text/html; charset=utf-8")
 			c.Status(http.StatusOK)
@@ -531,7 +975,12 @@ func mountApp(r *gin.Engine, appDir string) {
 				_, _ = c.Writer.Write(raw)
 			}
 		})
-	})
+	}
+	// A missing theme file reaches the shell through this value; gin cannot jump to NoRoute from a
+	// handler, and reading engine.noRoute at mount time returns nothing, because the field is
+	// assigned by the very call below.
+	shellHandler = shell
+	r.NoRoute(shell)
 }
 
 // missingWebPage explains a missing build instead of showing a blank screen.

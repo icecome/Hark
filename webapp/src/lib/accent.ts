@@ -33,6 +33,8 @@ export interface AccentTokens {
 }
 
 export interface AccentPalette {
+  /** Stable slug; the swatch colour lives in CSS under this name, so the picker writes no style. */
+  id: string
   name: string
   /** Registration hue, used for nearest-name matching only (not a rendered value). */
   hue: number
@@ -176,6 +178,8 @@ function scan(h: number, s: number, ok: (hex: string) => boolean, dir: "min" | "
 const MARGIN = 0.05
 
 interface PresetRow {
+  /** Stable slug the picker uses to select the swatch colour in CSS. */
+  id: string
   name: string
   hue: number
   inkL: string
@@ -188,11 +192,11 @@ interface PresetRow {
 }
 
 const ROWS: PresetRow[] = [
-  { name: "蓝", hue: 208, inkL: "#005A9E", inkD: "#57AEFF", fillL: "#0075DB", fillD: "#299BFF", swD: "#1492FF", cL: "#EBF5FF", cD: "#1F3951" },
-  { name: "紫", hue: 280, inkL: "#68198F", inkD: "#CE93EC", fillL: "#AB45DE", fillD: "#B152E0", swD: "#BE70E6", cL: "#F7EEFC", cD: "#411F51" },
-  { name: "红", hue: 4, inkL: "#912018", inkD: "#ec918a", fillL: "#b8281e", fillD: "#e15147", swD: "#e66e65", cL: "#FDECEA", cD: "#4E1F1A" },
-  { name: "绿", hue: 150, inkL: "#2c6d4d", inkD: "#67c194", fillL: "#36835c", fillD: "#67c194", swD: "#6ec499", cL: "#E9F6EE", cD: "#173B2A" },
-  { name: "橙", hue: 24, inkL: "#9e450a", inkD: "#f4904e", fillL: "#c2550c", fillD: "#f28136", swD: "#f3873f", cL: "#FFF1E6", cD: "#4A2C13" },
+  { id: "blue", name: "蓝", hue: 208, inkL: "#005A9E", inkD: "#57AEFF", fillL: "#0075DB", fillD: "#299BFF", swD: "#1492FF", cL: "#EBF5FF", cD: "#1F3951" },
+  { id: "violet", name: "紫", hue: 280, inkL: "#68198F", inkD: "#CE93EC", fillL: "#AB45DE", fillD: "#B152E0", swD: "#BE70E6", cL: "#F7EEFC", cD: "#411F51" },
+  { id: "red", name: "红", hue: 4, inkL: "#912018", inkD: "#ec918a", fillL: "#b8281e", fillD: "#e15147", swD: "#e66e65", cL: "#FDECEA", cD: "#4E1F1A" },
+  { id: "green", name: "绿", hue: 150, inkL: "#2c6d4d", inkD: "#67c194", fillL: "#36835c", fillD: "#67c194", swD: "#6ec499", cL: "#E9F6EE", cD: "#173B2A" },
+  { id: "amber", name: "橙", hue: 24, inkL: "#9e450a", inkD: "#f4904e", fillL: "#c2550c", fillD: "#f28136", swD: "#f3873f", cL: "#FFF1E6", cD: "#4A2C13" },
 ]
 
 function tokens(ink: string, fill: string, container: string, swatch: string, dark: boolean): AccentTokens {
@@ -214,6 +218,7 @@ function tokens(ink: string, fill: string, container: string, swatch: string, da
 
 /** The five presets, in the only order they may appear in the picker. */
 export const PRESETS: AccentPalette[] = ROWS.map((row) => ({
+  id: row.id,
   name: row.name,
   hue: row.hue,
   light: tokens(row.inkL, row.fillL, row.cL, row.fillL, false),
@@ -257,6 +262,9 @@ export function paletteFor(choice: AccentChoice): AccentPalette {
   const cD = scan(h, s * 0.28, (x) => contrast(inkD, x) >= 4.5 + MARGIN, "min")
 
   const palette: AccentPalette = {
+    // A derived palette has no swatch in the picker, so it has no slug: the swatch colours are
+    // declared per preset in CSS and there is nothing to select for an arbitrary hex.
+    id: "",
     name: nameForHex(choice.hex),
     hue: h,
     light: tokens(inkL, fillL, cL, fillL, false),

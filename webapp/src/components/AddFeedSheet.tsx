@@ -81,8 +81,7 @@ export function AddFeedSheet({ categories, defaultView, onClose, onAdded }: AddF
     <div className="overlay">
       <div
         ref={panelRef}
-        className="sheet"
-        style={{ width: "min(480px, 100%)" }}
+        className="sheet add-feed-sheet"
         role="dialog"
         aria-modal="true"
         aria-label="添加订阅"
@@ -100,14 +99,11 @@ export function AddFeedSheet({ categories, defaultView, onClose, onAdded }: AddF
            * the form taller than the window, and a save button that has to be scrolled for is one
            * readers miss. */}
           <div className="add-feed-fields">
-            <div
-              className="card"
-              style={{ padding: "var(--hs-space-2)", display: "flex", gap: "var(--hs-space-2)", alignItems: "flex-start" }}
-            >
-              <span className="state-mark" style={{ width: 32, height: 32, flexShrink: 0 }}>
+            <div className="card add-feed-identity">
+              <span className="state-mark add-feed-mark">
                 <IconRss size={17} />
               </span>
-              <p style={{ margin: 0, fontSize: "var(--hs-text-12)", color: "var(--hs-ink-3)", lineHeight: 1.5 }}>
+              <p className="add-feed-note">
                 粘贴站点的 RSS 或 Atom 地址。网站首页不会自动发现订阅源，需要填写订阅地址本身。
                 支持 <code>rsshub://</code> 开头的路径。
               </p>

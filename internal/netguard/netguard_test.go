@@ -34,9 +34,44 @@ func TestCheckURLAllowsPublicTargets(t *testing.T) {
 	for _, raw := range []string{
 		"http://93.184.216.34/",
 		"http://8.8.8.8/",
+		"https://93.184.216.34:8443/feed",
 	} {
 		if err := p.CheckURL(raw); err != nil {
 			t.Errorf("%s: unexpected error %v", raw, err)
+		}
+	}
+}
+
+// A scheme that is not http or https never reaches the dialer's address check, so the URL check is
+// the only place that can refuse it. Ports are refused for the same reason: a public host running
+// SSH or a database is still an internal service.
+func TestCheckURLRefusesNonHTTPAndOddPorts(t *testing.T) {
+	p := Default()
+	for _, raw := range []string{
+		"file:///etc/passwd",
+		"gopher://8.8.8.8:6379/_INFO",
+		"ftp://8.8.8.8/file",
+		"http://8.8.8.8:22/",
+		"http://8.8.8.8:6379/",
+	} {
+		if err := p.CheckURL(raw); !errors.Is(err, ErrBlocked) {
+			t.Errorf("%s: err = %v, want ErrBlocked", raw, err)
+		}
+	}
+}
+
+// Ranges net.IP's helpers do not cover, plus the fully-qualified spelling of a blocked name.
+func TestCheckURLRefusesSpecialRanges(t *testing.T) {
+	p := Default()
+	for _, raw := range []string{
+		"http://100.64.0.1/",
+		"http://198.18.0.1/",
+		"http://240.0.0.1/",
+		"http://[2002:7f00:1::]/",
+		"http://localhost./",
+	} {
+		if err := p.CheckURL(raw); err == nil {
+			t.Errorf("%s: unexpected nil error", raw)
 		}
 	}
 }

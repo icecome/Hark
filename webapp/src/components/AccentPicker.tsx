@@ -145,8 +145,8 @@ export function AccentPicker({
     const flip = rect.bottom + gap + height > window.innerHeight - 8 && rect.top - gap - height > 8
     const top = flip ? Math.max(8, rect.top - gap - height) : rect.bottom + gap
     const left = clamp(rect.left, 8, Math.max(8, window.innerWidth - width - 8))
-    pane.style.top = `${Math.round(top)}px`
-    pane.style.left = `${Math.round(left)}px`
+    pane.style.setProperty("--spectrum-top", `${Math.round(top)}px`)
+    pane.style.setProperty("--spectrum-left", `${Math.round(left)}px`)
   }, [closePane])
 
   const schedulePlace = useCallback(() => {
@@ -388,7 +388,7 @@ export function AccentPicker({
                   aria-checked={selected}
                   aria-label={preset.name}
                   tabIndex={focusIndex === index ? 0 : -1}
-                  style={{ backgroundColor: preset[themeKind].swatch }}
+                  data-preset={preset.id}
                   onClick={() => selectPreset(index)}
                   onKeyDown={(event) => {
                     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
@@ -462,7 +462,6 @@ export function AccentPicker({
           >
             <div
               ref={hueHandleRef}
-              className="accent-spectrum-handle"
               role="slider"
               tabIndex={0}
               aria-label="自定义强调色色相"
@@ -470,7 +469,8 @@ export function AccentPicker({
               aria-valuemax={360}
               aria-valuenow={Math.round(ariaHue)}
               aria-valuetext={`${nameForHex(draftHex)} ${draftHex}，色相 ${Math.round(ariaHue)}°`}
-              style={{ left: `${(draft.h / 360) * 100}%` }}
+              className="accent-spectrum-handle accent-hue-handle"
+              style={{ "--hue-x": `${(draft.h / 360) * 100}%` } as CSSProperties}
               onKeyDown={onHueKey}
             />
           </div>
@@ -506,7 +506,12 @@ export function AccentPicker({
               aria-valuemax={100}
               aria-valuenow={ariaSV.s}
               aria-valuetext={`饱和度 ${ariaSV.s}%，明度 ${ariaSV.l}%，${draftHex}（${nameForHex(draftHex)}）`}
-              style={{ left: `${draft.s * 100}%`, top: `${(1 - draft.l) * 100}%` }}
+              style={
+                {
+                  "--plane-x": `${draft.s * 100}%`,
+                  "--plane-y": `${(1 - draft.l) * 100}%`,
+                } as CSSProperties
+              }
               onKeyDown={onPlaneKey}
             />
           </div>

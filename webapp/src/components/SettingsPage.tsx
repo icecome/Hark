@@ -531,7 +531,7 @@ function Choice<T extends string | number>({
           key={option.value}
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
-          style={{ display: "inline-flex", alignItems: "center", gap: "var(--hs-space-1)" }}
+          className="segmented-item"
         >
           {option.icon}
           {option.label}
@@ -1221,7 +1221,7 @@ function ListsPane({
       )}
 
       {open && (
-        <div style={{ padding: "var(--hs-space-2)", display: "grid", gap: "var(--hs-space-2)" }}>
+        <div className="list-form">
           <div className="field">
             <label htmlFor="list-name">列表名称</label>
             <input
@@ -1236,37 +1236,20 @@ function ListsPane({
 
           <div className="field">
             <label>包含的订阅源（{draftMembers.length}）</label>
-            <div
-              style={{
-                maxHeight: 320,
-                overflowY: "auto",
-                border: "1px solid var(--hs-line)",
-                borderRadius: "var(--hs-radius-sm)",
-              }}
-            >
+            <div className="list-members">
               {feeds.length === 0 && (
-                <p className="hint" style={{ padding: "var(--hs-space-1)" }}>
+                <p className="hint list-members-empty">
                   还没有订阅源可以加入。
                 </p>
               )}
               {feeds.map((feed) => (
-                <label
-                  key={feed.id}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "6px 10px",
-                    fontSize: 12,
-                    cursor: "pointer",
-                  }}
-                >
+                <label key={feed.id} className="list-member">
                   <input
                     type="checkbox"
                     checked={draftMembers.includes(feed.id)}
                     onChange={() => toggleMember(feed.id)}
                   />
-                  <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+                  <span className="list-member-title">
                     {feed.title}
                   </span>
                 </label>
@@ -1527,13 +1510,13 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
             取消
           </button>
         ) : (
-          <label className="btn" style={{ cursor: busy ? "default" : "pointer" }}>
+          <label className="btn import-label" data-busy={busy !== null}>
             <IconUpload size={14} />
             {busy === "import" ? "正在读取文件…" : "选择文件"}
             <input
               type="file"
               accept=".opml,.xml,text/xml,application/xml"
-              style={{ display: "none" }}
+              className="sr-file-input"
               disabled={busy !== null}
               onChange={(event) => {
                 const file = event.target.files?.[0]
@@ -1548,8 +1531,8 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
       {/* The list of what did not import. A count alone told the reader nothing they could act
        * on: 52 failures with no names is indistinguishable from 52 different problems. */}
       {failures.length > 0 && (
-        <div className="row-between" style={{ alignItems: "flex-start" }}>
-          <div className="row-main" style={{ flex: 1 }}>
+        <div className="row-between row-tall">
+          <div className="row-main row-grow">
             <button
               className="btn btn-sm"
               onClick={() => setShowFailures((current) => !current)}
@@ -1577,8 +1560,8 @@ function OpmlPane({ onChanged }: { onChanged: () => void }) {
        * thing standing between the reader and a working source, and correcting a single character
        * is usually enough. */}
       {unreadable.length > 0 && (
-        <div className="row-between" style={{ alignItems: "flex-start" }}>
-          <div className="row-main" style={{ flex: 1 }}>
+        <div className="row-between row-tall">
+          <div className="row-main row-grow">
             <div className="row-title">{unreadable.length} 个订阅源暂时无法读取</div>
             <div className="row-sub">
               已写入订阅列表。修改地址后可逐个重试；不修改也可以，系统会自动重试。

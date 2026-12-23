@@ -156,7 +156,7 @@ export const EntryList = memo(function EntryList({
           <div className="center-state center-state-top" role="alert">
             <span className="state-title">列表加载失败</span>
             <span className="state-body">{error}</span>
-            <button className="btn btn-sm" onClick={onRetry} style={{ marginTop: "var(--hs-space-2)" }}>
+            <button className="btn btn-sm state-retry" onClick={onRetry}>
               重试
             </button>
           </div>
@@ -749,16 +749,16 @@ function ListSkeleton({ layout, showReadState }: { layout: EntryLayout; showRead
           <div key={index} className="social-post">
             <div className="social-head">
               <span className="skeleton skeleton-mark" />
-              <span className="skeleton" style={{ width: 84, height: 11 }} />
+              <span className="skeleton skeleton-line-author" />
             </div>
-            <div className="skeleton" style={{ width: "88%", height: 13, marginBottom: "var(--hs-space-1)" }} />
-            <div className="skeleton" style={{ width: "62%", height: 13, marginBottom: "var(--hs-space-1)" }} />
+            <div className="skeleton skeleton-line-social-1" />
+            <div className="skeleton skeleton-line-social-2" />
             {index === 1 ? (
-              <div className="skeleton skeleton-social-shot" style={{ aspectRatio: "4 / 3" }} />
+              <div className="skeleton skeleton-social-shot skeleton-social-shot-tall" />
             ) : (
               <div className="social-media" data-count={3}>
                 {[0, 1, 2].map((cell) => (
-                  <div key={cell} className="skeleton skeleton-social-shot" style={{ aspectRatio: "1" }} />
+                  <div key={cell} className="skeleton skeleton-social-shot skeleton-social-shot-square" />
                 ))}
               </div>
             )}
@@ -789,16 +789,16 @@ function ListSkeleton({ layout, showReadState }: { layout: EntryLayout; showRead
   }
 
   return (
-    <div style={{ padding: "0 var(--hs-space-1)" }}>
+    <div className="entrylist-skeleton">
       {[0, 1, 2, 3, 4].map((index) => (
         <div key={index} className="entry" aria-hidden>
           <div className="entry-open entry-open-skeleton">
             {showReadState && <span className="skeleton skeleton-dot" />}
             <span className="skeleton skeleton-mark" />
             <span className="entry-main">
-              <span className="skeleton" style={{ width: "38%", height: 10 }} />
-              <span className="skeleton" style={{ width: "92%", height: 15 }} />
-              <span className="skeleton" style={{ width: "70%", height: 12 }} />
+              <span className="skeleton skeleton-line-short" />
+              <span className="skeleton skeleton-line-92" />
+              <span className="skeleton skeleton-line-70" />
             </span>
           </div>
         </div>
