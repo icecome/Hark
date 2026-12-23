@@ -324,10 +324,15 @@ const nonceContextKey = "hark.nonce"
 //
 // 128 bits from crypto/rand. A nonce is per response and never reused: the point of the value is
 // that an injected `<script>` cannot predict it, so a fixed string or a timestamp would defeat it.
+//
+// A failed read panics rather than returning empty: an empty nonce would ship `script-src
+// 'self' 'nonce-'`, and `'nonce-'` is not a valid source expression, so the browser would drop it
+// and block the page's own script — a broken page that still looks like it succeeded. Recovery
+// middleware turns the panic into a 500, which names the failure for what it is.
 func freshNonce() string {
 	var raw [16]byte
 	if _, err := rand.Read(raw[:]); err != nil {
-		return ""
+		panic("crypto/rand failed: " + err.Error())
 	}
 	return base64.RawURLEncoding.EncodeToString(raw[:])
 }
