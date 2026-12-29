@@ -58,9 +58,11 @@ jobs:
             if [ ! -e "$p" ]; then echo "missing: $p"; fail=1; fi
           done
           exit $fail
-      - name: Theme file count matches the docs
+      - name: Retired theme directory stays absent
         run: |
-          actual=$(ls theme | wc -l)
-          if ! grep -rq "九份文件\|九个文件" docs; then
-            echo "docs no longer state the theme file count ($actual)"; exit 1
+          if [ -e theme ]; then
+            echo "retired theme directory reappeared"; exit 1
+          fi
+          if grep -rq "九份文件\|九个文件" docs; then
+            echo "docs still claim a theme file count"; exit 1
           fi
