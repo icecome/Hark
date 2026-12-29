@@ -58,7 +58,7 @@ button {
 
 /* ---------------------------------------------------------------- icons
  *
- * Every control glyph is an inline SVG from the vendored SF Symbols set (see
+ * Every control glyph is an inline SVG from the vendored Remix Icon set (see
  * `webapp/src/components/icon-base.tsx`). Three rules keep the set coherent, and they live here
  * rather than inline so a glyph added later inherits them without being told:
  *
@@ -551,7 +551,7 @@ color: var(--hs-brand);
   background-color: var(--hs-brand-container);
 }
 
-/* SF Symbols carry their own bounding box and are centred by `preserveAspectRatio`, so the glyph
+/* Remix Icon glyphs share one 24x24 grid and are centred by `preserveAspectRatio`, so the glyph
  * needs no optical pull: the painted ink is already on the axis of its slot. */
 
 /* The first and last glyphs are inset by half a track, not pinned to the row's edges.
@@ -899,7 +899,8 @@ color: var(--hs-brand);
  * filled primary button, and the five view glyphs. */
 
 
-/* 行尾「更多」按钮（规范 §8.1）：触屏与键盘用户打开同一套菜单的入口。
+/* 文章行尾「更多」按钮（规范 §8.1）：触屏与键盘用户打开与右键相同菜单的入口。
+   订阅树的行尾入口已移除——它会压住右对齐的未读计数，右键与菜单键仍可打开同一套菜单。
    元素始终可 Tab 聚焦（display:grid + opacity:0，display:none 会把它移出 Tab 序列）；
    不可见时关闭 pointer-events，避免挡住行尾文字与计数。 */
 .row-more {
@@ -926,7 +927,6 @@ color: var(--hs-brand);
   inset: -10px; /* 24 + 20 = 44 热区 */
 }
 .row-more:hover,
-.nav-row:hover .row-more,
 .entry:hover .row-more {
   opacity: 1;
   pointer-events: auto;
@@ -939,13 +939,10 @@ color: var(--hs-brand);
   background-color: var(--hs-row-hover);
   color: var(--hs-ink-1);
 }
-/* nav-row 是定位上下文：更多按钮与 nav-item 是兄弟，避免 button 嵌套 button（非法 HTML）。 */
-.nav-row { position: relative; }
 @media (pointer: coarse) {
   .row-more { opacity: 1; pointer-events: auto; }
-  /* 为行尾按钮让位，避免文字被压住。文章行同样需要一个：按钮绝对定位在行尾，长标题会钻到它下面。 */
-  .nav-row:has(.row-more) .nav-item { padding-right: var(--hs-space-5); }
-  .entry:has(.row-more) .entry-open { padding-right: var(--hs-space-5); }
+  /* 为行尾按钮让位，避免文字被压住。文章行的按钮绝对定位在行尾，长标题会钻到它下面。 */
+  .entry-open { padding-right: var(--hs-space-5); }
 }
 
 /* A fixed slot, not the glyph's own width: a 12px caret, a 16px view glyph and a 16px favicon all
@@ -959,7 +956,7 @@ color: var(--hs-brand);
   color: var(--hs-ink-3);
 }
 
-/* SF Symbols sit on their own bounding box and are centred in the slot, so the rail's icons share
+/* Remix Icon glyphs share one 24x24 grid and are centred in the slot, so the rail's icons share
  * one left axis without a per-glyph offset. */
 .nav-item .nav-icon > svg {
   flex-shrink: 0;
@@ -1188,12 +1185,12 @@ color: var(--hs-brand);
  *
  * Apple separates a toolbar from content with a hairline only while content is under it. At rest
  * the header and the list share one surface, so the boundary is stated by the typography and the
- * row's top edge; the moment a row scrolls under it, `is-scrolled` paints the rule plus a 14px
- * penumbra, which is the cue that says "there is content under here". Four permanent horizontals
- * (top bar, column head, footer, byline) turned the window into a table; this leaves one, and only
- * while it is doing work.
- */
-/* 三栏列头统一 56px。
+ * row's top edge; the moment a row scrolls under it, the column's `data-scrolled` attribute paints
+ * the rule plus a 14px penumbra, which is the cue that says "there is content under here". Four
+ * permanent horizontals (top bar, column head, footer, byline) turned the window into a table;
+ * this leaves one, and only while it is doing work.
+ *
+ * 三栏列头统一 56px。
  *
  * 高度由需求最大的那一栏决定：阅读栏要在一行里放七个 32px 控件加标题。三个头各按自己的内容
  * 定高，代价是顶线错位——同一个窗口里三条横线差 4px，比任何一条单独好看都更显眼。 */
@@ -1217,7 +1214,7 @@ color: var(--hs-brand);
 
 /* Scroll edge effect (Adopting Liquid Glass): as rows pass beneath a toolbar, the glass grows
  * more opaque rather than dropping a heavy shadow or showing hard-clipped text at its edge. */
-.pane:has(.entry-list[data-scrolled="true"]) .pane-head,
+.pane[data-scrolled="true"] .pane-head,
 .pane-head.is-scrolled {
   background-color: var(--hs-glass-bar-scrolled);
   box-shadow: var(--hs-scroll-edge);
@@ -2369,8 +2366,9 @@ width: 72px;
     border-color var(--hs-dur-2) var(--hs-ease-standard);
 }
 
-/* Same wiring as the list header: the reader's scroll box states it, the glass bar reacts. */
-.reader:has(.reader-scroll[data-scrolled="true"]) .reader-head,
+/* Same wiring as the list header: the scroll box writes `data-scrolled` on the reader, and the
+ * glass bar reacts through a plain descendant selector instead of a `:has()` invalidation. */
+.reader[data-scrolled="true"] .reader-head,
 .reader-head.is-scrolled {
   background-color: var(--hs-glass-bar-scrolled);
   box-shadow: var(--hs-scroll-edge);
@@ -2405,21 +2403,20 @@ width: 72px;
     visibility var(--hs-dur-2) var(--hs-ease-standard);
 }
 
-.reader:has(.reader-scroll[data-scrolled="true"]) .reader-head .head-title,
+.reader[data-scrolled="true"] .reader-head .head-title,
 .reader-head.is-scrolled .head-title {
   opacity: 1;
   transform: none;
   visibility: visible;
 }
 
-/* 图标组靠右。Adopting Liquid Glass (Toolbars): group items that act on the same thing and keep
- * related actions together — 收藏 / 提取 / 外链（文章本身）、已读 / 分享（动作）、复制（导出）三组，
- * 组间 4px 间隙；常态不叠自定义胶囊背景，只让玻璃工具栏承载（Adopting Liquid Glass: remove custom
- * toolbar backgrounds that interfere with the system material）。7 个 32px + 3×4px = 236px。 */
+/* 图标靠右单层等距：7 个按钮外盒同为 32×32，统一 gap 4px，不加无底板的分组间距——没有容器/分隔线时，
+ * 组内组外间距差会被读成整条工具栏间距忽大忽小。7×32 + 6×4 = 248px。
+ * 常态不叠自定义胶囊背景，只让玻璃工具栏承载。 */
 .reader-tools {
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: 4px;
   margin-left: auto;
   flex-shrink: 0;
 }
@@ -2847,16 +2844,6 @@ width: 72px;
   }
 }
 
-/* Toolbar groups: 8px between siblings inside a group, 16px between groups. */
-.tool-group {
-display: flex;
-  align-items: center;
-  gap: 0;
-}
-.tool-group + .tool-group {
-margin-left: var(--hs-space-1);
-}
-
 .pane-actions {
 display: flex;
   align-items: center;
@@ -3047,8 +3034,7 @@ textarea.input {
   backdrop-filter: var(--hs-glass-filter-strong);
   -webkit-backdrop-filter: var(--hs-glass-filter-strong);
   box-shadow: var(--hs-elevation-1), var(--hs-glass-sheen);
-  animation: ctx-in var(--hs-dur-1) var(--hs-ease-enter);
-  transform-origin: top center;
+  animation: fade-in var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 .picker-item {
@@ -3122,8 +3108,7 @@ textarea.input {
   backdrop-filter: var(--hs-glass-filter-strong);
   -webkit-backdrop-filter: var(--hs-glass-filter-strong);
   box-shadow: var(--hs-elevation-1), var(--hs-glass-sheen);
-  animation: ctx-in var(--hs-dur-1) var(--hs-ease-enter);
-  transform-origin: top left;
+  animation: fade-in var(--hs-dur-1) var(--hs-ease-enter);
 }
 
 /* A short menu of one choice per row: the ordering panel, and anything else that picks a value
@@ -3134,8 +3119,6 @@ textarea.input {
   min-width: 132px;
   max-width: 200px;
   padding: var(--hs-space-1);
-  /* The panel opens to the right of its control, so it grows out of its own top-left corner. */
-  transform-origin: top left;
 }
 
 .ctx-menu-compact .ctx-item {
@@ -3148,17 +3131,6 @@ textarea.input {
  * edge: without the min-width the checked row is wider than its neighbours by the width of a check. */
 .ctx-menu-compact .ctx-check {
   min-width: 14px;
-}
-
-@keyframes ctx-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
 }
 
 .ctx-item {
@@ -3278,7 +3250,9 @@ textarea.input {
   -webkit-backdrop-filter: var(--hs-glass-filter-strong);
   border-left: 1px solid var(--hs-glass-edge);
   box-shadow: var(--hs-elevation-2), var(--hs-glass-sheen);
-  animation: slide-in var(--hs-dur-3) var(--hs-ease-enter);
+  /* Opacity only: translating or scaling a backdrop-filtered surface forces the browser to
+   * re-sample the blur behind it on every frame, which was the stutter when a sheet opened. */
+  animation: fade-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 .sheet-head {
@@ -3371,18 +3345,7 @@ textarea.input {
   border: 1px solid var(--hs-glass-edge);
   border-radius: var(--hs-radius-xl);
   box-shadow: var(--hs-elevation-2), var(--hs-glass-sheen);
-  animation: dialog-in var(--hs-dur-2) var(--hs-ease-enter);
-}
-
-@keyframes dialog-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96) translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  animation: fade-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 /* ---------------------------------------------------------------- dialog actions
@@ -3592,24 +3555,21 @@ textarea.input {
   animation: fade-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
-/* No backdrop-filter here. A full-viewport blur has to re-sample the entire reader on every frame
- * of the opening animation, which is what made the window stutter in; a plain dim is a single
- * composite and reads almost the same at this opacity. */
+/* The settings window is an opaque L0 surface: without a backdrop blur the underlying reader
+ * text must never show through the window, and a full-viewport blur is avoided for performance. */
 .settings {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   width: min(1040px, 100%);
   height: min(720px, 100%);
   overflow: hidden;
-  border: 1px solid var(--hs-glass-edge);
+  border: 1px solid var(--hs-line);
   /* Concentric corners (Adopting Liquid Glass): 28px sheet radius, with 8px inset + 16px card
    * radius (--hs-radius-xl) so nested .card curves stay parallel to the container. */
   border-radius: var(--hs-radius-2xl);
-  background-color: var(--hs-glass-bg-strong);
-  backdrop-filter: var(--hs-glass-filter-strong);
-  -webkit-backdrop-filter: var(--hs-glass-filter-strong);
+  background-color: var(--hs-surface);
   box-shadow: var(--hs-elevation-2), var(--hs-glass-sheen);
-  animation: modal-in var(--hs-dur-2) var(--hs-ease-enter);
+  animation: fade-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 .settings-head {
@@ -3653,12 +3613,13 @@ textarea.input {
 .settings-nav-item {
   display: flex;
   align-items: center;
-  gap: var(--hs-space-1);
+  gap: var(--hs-rail-icon-gap);
   width: 100%;
   height: var(--hs-control-h);
-  padding: 0 var(--hs-space-1);
-  border-radius: var(--hs-radius-md);
-  font-size: var(--hs-text-13);
+  padding: 0 var(--hs-plate-pad);
+  border-radius: var(--hs-radius-sm);
+  font-size: var(--hs-text-14);
+  font-weight: 400;
   color: var(--hs-ink-2);
   text-align: left;
   transition:
@@ -3684,8 +3645,8 @@ textarea.input {
 }
 
 .settings-nav-item svg {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
   color: var(--hs-ink-3);
 }
@@ -3705,9 +3666,6 @@ textarea.input {
 .settings-content {
   max-width: 720px;
   margin: 0 auto;
-  /* Each pane fades in on switch. It is a transform and an opacity on one small subtree, so the
-   * cost is a single composite — cheap enough to run on every tab click. */
-  animation: pane-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 .settings-pane-title {
@@ -4047,8 +4005,8 @@ margin: 0 0 var(--hs-space-2);
   overflow: hidden;
 }
 
-/* Inside a glass settings sheet (24px radius, 8px inset) the card uses a 16px concentric radius
- * (24 - 8 = 16) and stays an opaque paper surface so form labels and text never read through glass. */
+/* Inside the settings window (28px radius, inset cards) the card uses a 16px concentric radius
+ * and stays an opaque paper surface so form labels and text sit on clean paper. */
 .settings .card {
   border-color: var(--hs-line);
   border-radius: var(--hs-radius-xl);
@@ -4658,7 +4616,12 @@ height: var(--hs-control-h);
   padding-top: var(--hs-space-8);
 }
 
+/* The neutral placeholder keeps its three-stop grey gradient at rest. The sweep is a separate
+ * pseudo-element moved by `transform` instead of animating `background-position`: the former
+ * stays on the compositor, the latter repainted every skeleton block on every frame. */
 .skeleton {
+  position: relative;
+  overflow: hidden;
   border-radius: var(--hs-radius-xs);
   background: linear-gradient(
     90deg,
@@ -4666,8 +4629,17 @@ height: var(--hs-control-h);
     var(--hs-surface-3) 50%,
     var(--hs-surface-2) 100%
   );
-  background-size: 200% 100%;
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 15%, var(--hs-surface) 50%, transparent 85%);
+  opacity: 0.6;
+  transform: translateX(-100%);
   animation: shimmer 1.4s linear infinite;
+  pointer-events: none;
 }
 
 /* The list skeleton borrows `.entry-open`'s grid so it inherits the real row's tracks and its
@@ -4749,9 +4721,10 @@ height: var(--hs-control-h);
 }
 
 /* In a grid view the content column starts after the rail, not after the list: the stack is a
- * sibling of the shell and cannot inherit which of the two templates is active, so it asks the
- * shell. Without this a toast in the picture view sits centred over a column that is not there. */
-:root:has(.app[data-shell="two"]) .toast-stack {
+ * sibling of the shell and cannot inherit which of the two templates is active, so App mirrors
+ * `data-shell` onto the root. Without this a toast in the picture view sits centred over a column
+ * that is not there. */
+:root[data-shell="two"] .toast-stack {
   left: calc(var(--hs-sidebar-w) + 1px);
 }
 
@@ -4768,7 +4741,7 @@ height: var(--hs-control-h);
   color: var(--hs-ink-inverse);
   font-size: var(--hs-text-12);
   box-shadow: var(--hs-elevation-1), var(--hs-glass-sheen);
-  animation: toast-in var(--hs-dur-3) var(--hs-ease-enter);
+  animation: fade-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
 .toast[data-kind="error"] {
@@ -4841,44 +4814,12 @@ height: var(--hs-control-h);
   }
 }
 
-@keyframes slide-in {
-  from {
-    transform: translateX(24px);
-    opacity: 0;
-  }
-}
-
-/* Translate and fade only. A scale would force the browser to re-rasterise every glyph in the
- * dialog on each frame of the animation, which is what made opening it feel heavy. */
-@keyframes modal-in {
-  from {
-    transform: translateY(6px);
-    opacity: 0;
-  }
-}
-
-/* A pane swap is a 4px lift plus a fade, short enough to feel like the content settled rather than
- * like a page transition. */
-@keyframes pane-in {
-  from {
-    transform: translateY(4px);
-    opacity: 0;
-  }
-}
-
-@keyframes toast-in {
-  from {
-    transform: translateY(10px);
-    opacity: 0;
-  }
-}
-
 @keyframes shimmer {
   from {
-    background-position: 200% 0;
+    transform: translateX(-100%);
   }
   to {
-    background-position: -200% 0;
+    transform: translateX(100%);
   }
 }
 
@@ -4889,6 +4830,23 @@ height: var(--hs-control-h);
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
+  }
+
+  /* Compressing the duration alone would turn an infinite shimmer into a high-frequency flash;
+   * stop it outright and mark the placeholder busy with opacity instead. */
+  .skeleton {
+    animation: none !important;
+    opacity: 0.7;
+  }
+
+  .skeleton::after {
+    animation: none !important;
+    display: none;
+  }
+
+  .btn:active,
+  .icon-btn:active {
+    transform: none;
   }
 }
 
@@ -4938,7 +4896,7 @@ height: var(--hs-control-h);
   }
 
   /* In a grid view there is no list column to offset by. */
-  :root:has(.app[data-shell="two"]) .toast-stack {
+  :root[data-shell="two"] .toast-stack {
     left: 0;
   }
 

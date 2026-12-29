@@ -71,15 +71,15 @@ export const SETTINGS_SECTIONS: {
   label: string
   icon: (filled: boolean) => React.ReactNode
 }[] = [
-  { id: "general", label: "通用", icon: (filled) => <IconSettings size={20} filled={filled} /> },
-  { id: "appearance", label: "外观", icon: (filled) => <IconSun size={20} filled={filled} /> },
-  { id: "feeds", label: "订阅源", icon: (filled) => <IconInbox size={20} filled={filled} /> },
-  { id: "lists", label: "列表", icon: (filled) => <IconLayers size={20} filled={filled} /> },
-  { id: "opml", label: "导入与导出", icon: (filled) => <IconTransfer size={20} filled={filled} /> },
-  { id: "shortcuts", label: "快捷键", icon: (filled) => <IconKeyboard size={20} filled={filled} /> },
-  { id: "account", label: "账号", icon: (filled) => <IconUser size={20} filled={filled} /> },
-  { id: "signin", label: "登录", icon: (filled) => <IconLock size={20} filled={filled} /> },
-  { id: "about", label: "关于", icon: (filled) => <IconInfo size={20} filled={filled} /> },
+  { id: "general", label: "通用", icon: (filled) => <IconSettings size={16} filled={filled} /> },
+  { id: "appearance", label: "外观", icon: (filled) => <IconSun size={16} filled={filled} /> },
+  { id: "feeds", label: "订阅源", icon: (filled) => <IconInbox size={16} filled={filled} /> },
+  { id: "lists", label: "列表", icon: (filled) => <IconLayers size={16} filled={filled} /> },
+  { id: "opml", label: "导入与导出", icon: (filled) => <IconTransfer size={16} filled={filled} /> },
+  { id: "shortcuts", label: "快捷键", icon: (filled) => <IconKeyboard size={16} filled={filled} /> },
+  { id: "account", label: "账号", icon: (filled) => <IconUser size={16} filled={filled} /> },
+  { id: "signin", label: "登录", icon: (filled) => <IconLock size={16} filled={filled} /> },
+  { id: "about", label: "关于", icon: (filled) => <IconInfo size={16} filled={filled} /> },
 ]
 
 /** Turns a URL segment into a section, falling back to 通用 for anything unrecognised. */

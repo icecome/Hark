@@ -144,7 +144,7 @@
   --hs-glass-hud-bg: rgb(36 36 38 / 0.84);
   --hs-glass-edge: rgb(0 0 0 / 0.10);
   --hs-glass-filter: blur(24px) saturate(160%);
-  --hs-glass-filter-strong: blur(40px) saturate(170%);
+  --hs-glass-filter-strong: blur(24px) saturate(170%);
   --hs-glass-sheen: inset 0 1px 0 rgb(255 255 255 / 0.55);
 
   /* Row states are neutral, not tonal. A hovered or selected row is the same grey in the rail and
@@ -456,7 +456,7 @@
   --hs-glass-hud-bg: rgb(245 245 247 / 0.86);
   --hs-glass-edge: rgb(255 255 255 / 0.14);
   --hs-glass-filter: blur(24px) saturate(130%);
-  --hs-glass-filter-strong: blur(40px) saturate(140%);
+  --hs-glass-filter-strong: blur(24px) saturate(140%);
   --hs-glass-sheen: inset 0 1px 0 rgb(255 255 255 / 0.10);
 
   --hs-ink-1: #F5F5F5;
@@ -528,7 +528,7 @@
     --hs-glass-hud-bg: rgb(245 245 247 / 0.86);
     --hs-glass-edge: rgb(255 255 255 / 0.14);
     --hs-glass-filter: blur(24px) saturate(130%);
-    --hs-glass-filter-strong: blur(40px) saturate(140%);
+    --hs-glass-filter-strong: blur(24px) saturate(140%);
     --hs-glass-sheen: inset 0 1px 0 rgb(255 255 255 / 0.10);
     --hs-menu-highlight: rgb(255 255 255 / 0.10);
     --hs-scrim: rgb(0 0 0 / 0.48);

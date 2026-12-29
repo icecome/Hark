@@ -163,9 +163,9 @@ function MenuPanel({
   useLayoutEffect(() => {
     const node = ref.current
     if (!node) return
-    // offsetWidth/offsetHeight, not getBoundingClientRect: the panel is mid-`ctx-in` here, so a
-    // bounding rect reports the animated 0.97 scale. Measuring the scaled box put the panel a few
-    // pixels inside the edge it was aligned to - the seam the anchored placement exists to avoid.
+    // offsetWidth/offsetHeight, not getBoundingClientRect: layout metrics stay exact regardless of
+    // the opening fade or any future transform, so the anchored placement is measured against the
+    // panel's real box.
     const width = node.offsetWidth
     const height = node.offsetHeight
 

@@ -1381,6 +1381,17 @@ function ReaderShell({
    * because switching subscriptions is still navigation.
    */
   const gridLayout = layout !== "rows"
+
+  // The toast stack is a sibling of the shell, so it cannot inherit which grid template is active
+  // from an ancestor. Mirror the shell state onto the root instead of asking CSS to `:has()`
+  // through the whole document every time the DOM mutates.
+  useEffect(() => {
+    document.documentElement.dataset.shell = gridLayout ? "two" : "three"
+    return () => {
+      delete document.documentElement.dataset.shell
+    }
+  }, [gridLayout])
+
   /** A grid view with one article open over it. */
   const detailInPane = gridLayout && Boolean(openId)
 

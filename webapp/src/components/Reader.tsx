@@ -6,7 +6,7 @@ import { sanitizeArticle } from "../lib/sanitize"
 import { ScrollArea } from "./ScrollArea"
 import {
   IconArrowLeft,
-  IconExternal,
+  IconOpenInBrowser,
   IconLink,
   IconMarkRead,
   IconMarkUnread,
@@ -90,68 +90,62 @@ export const Reader = memo(function Reader({
         </span>
         {entry && (
           <div className="reader-tools">
-            <div className="tool-group">
-              <button
-                className="icon-btn"
-                aria-pressed={entry.starred}
-                onClick={onStar}
-                title={entry.starred ? "取消收藏" : "收藏"}
-                aria-label={entry.starred ? "取消收藏" : "收藏"}
-              >
-                <IconStar size={20} filled={entry.starred} />
-              </button>
-              {/* 提取过就留在原位置灰，不消失：图标组里少一个，后面几个会整体右移一格。 */}
-              <button
-                className="icon-btn"
-                onClick={onExtract}
-                disabled={extracting || showingExtract}
-                title={showingExtract ? "已提取全文" : extracting ? "提取中…" : "提取全文"}
-                aria-label={showingExtract ? "已提取全文" : extracting ? "提取中…" : "提取全文"}
-              >
-                <IconText size={20} />
-              </button>
-            </div>
-            <div className="tool-group">
-              <a
-                className="icon-btn"
-                href={entry.url}
-                target="_blank"
-                rel="noreferrer noopener"
-                title="阅读原文"
-                aria-label="阅读原文"
-              >
-                <IconExternal size={20} />
-              </a>
-              <button
-                className="icon-btn"
-                onClick={onToggleRead}
-                title={entry.read ? "标记为未读" : "标记为已读"}
-                aria-label={entry.read ? "标记为未读" : "标记为已读"}
-              >
-                {entry.read ? <IconMarkUnread size={20} /> : <IconMarkRead size={20} />}
-              </button>
-            </div>
-            <div className="tool-group">
-              <button className="icon-btn" onClick={onShare} title="分享" aria-label="分享">
-                <IconShare size={20} />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={onCopyTitle}
-                title="复制标题"
-                aria-label="复制标题"
-              >
-                <IconTitle size={20} />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={onCopyLink}
-                title="复制链接"
-                aria-label="复制链接"
-              >
-                <IconLink size={20} />
-              </button>
-            </div>
+            <button
+              className="icon-btn"
+              aria-pressed={entry.starred}
+              onClick={onStar}
+              title={entry.starred ? "取消收藏" : "收藏"}
+              aria-label={entry.starred ? "取消收藏" : "收藏"}
+            >
+              <IconStar size={20} filled={entry.starred} />
+            </button>
+            {/* 提取过就留在原位置灰，不消失：工具栏里少一个，后面几个会整体左移一格。 */}
+            <button
+              className="icon-btn"
+              onClick={onExtract}
+              disabled={extracting || showingExtract}
+              title={showingExtract ? "已提取全文" : extracting ? "提取中…" : "提取全文"}
+              aria-label={showingExtract ? "已提取全文" : extracting ? "提取中…" : "提取全文"}
+            >
+              <IconText size={20} />
+            </button>
+            <a
+              className="icon-btn"
+              href={entry.url}
+              target="_blank"
+              rel="noreferrer noopener"
+              title="阅读原文"
+              aria-label="阅读原文"
+            >
+              <IconOpenInBrowser size={20} />
+            </a>
+            <button
+              className="icon-btn"
+              onClick={onToggleRead}
+              title={entry.read ? "标记为未读" : "标记为已读"}
+              aria-label={entry.read ? "标记为未读" : "标记为已读"}
+            >
+              {entry.read ? <IconMarkUnread size={20} /> : <IconMarkRead size={20} />}
+            </button>
+            <button className="icon-btn" onClick={onShare} title="分享" aria-label="分享">
+              <IconShare size={20} />
+            </button>
+            <button
+              className="icon-btn"
+              onClick={onCopyTitle}
+              title="复制标题"
+              aria-label="复制标题"
+            >
+              <IconTitle size={20} />
+            </button>
+            <button
+              className="icon-btn"
+              onClick={onCopyLink}
+              title="复制链接"
+              aria-label="复制链接"
+            >
+              <IconLink size={20} />
+            </button>
           </div>
         )}
       </div>

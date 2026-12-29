@@ -17,6 +17,13 @@ interface ScrollAreaProps {
   onContextMenu?: (event: React.MouseEvent) => void
 }
 
+interface ScrollMetrics {
+  track: number
+  content: number
+  visible: number
+  thumbHeight: number
+}
+
 /**
  * A scrolling box with a drawn scrollbar.
  *
@@ -27,13 +34,22 @@ interface ScrollAreaProps {
  *
  * The thumb is moved by writing `transform` directly rather than through state: a scroll event
  * fires dozens of times per second, and re-rendering a column of articles on each one is the kind
- * of thing that turns smooth scrolling into a stutter.
+ * of thing that turns smooth scrolling into a stutter. Layout is measured only when the box or its
+ * content changes size (`ResizeObserver` and post-render); a scroll event reads the cached geometry
+ * and the current `scrollTop` alone, so the hot path never forces a synchronous reflow.
  */
 export function ScrollArea({ className, children, viewRef, resetKey, onContextMenu }: ScrollAreaProps) {
   const outerRef = useRef<HTMLDivElement | null>(null)
   const innerRef = useRef<HTMLDivElement | null>(null)
   const thumbRef = useRef<HTMLDivElement | null>(null)
   const hideTimer = useRef<number | undefined>(undefined)
+  const metrics = useRef<ScrollMetrics>({ track: 0, content: 0, visible: 0, thumbHeight: 0 })
+  const hostRef = useRef<HTMLElement | null>(null)
+  const lastScrolled = useRef<boolean | null>(null)
+  const lastScrolling = useRef(false)
+  const lastThumbHeight = useRef("")
+  const lastThumbY = useRef("")
+  const frame = useRef<number | undefined>(undefined)
 
   const setInner = useCallback(
     (node: HTMLDivElement | null) => {
@@ -43,34 +59,70 @@ export function ScrollArea({ className, children, viewRef, resetKey, onContextMe
     [viewRef],
   )
 
-  /** Recomputes the thumb's length and position from the current scroll offset. */
+  // The header above a column is a sibling, so CSS cannot read the scroll box's offset directly.
+  // The column is the attribute carrier instead: `.pane[data-scrolled="true"] .pane-head` and
+  // `.reader[data-scrolled="true"] .reader-head` are plain descendant selectors, avoiding a `:has()`
+  // invalidation on the whole column every time the scroll state flips. The attribute is written
+  // only when the boolean changes, never on every scroll event.
+  const publishScrolled = useCallback((scrolled: boolean) => {
+    if (lastScrolled.current === scrolled) return
+    lastScrolled.current = scrolled
+    const outer = outerRef.current
+    if (!outer) return
+    const host = hostRef.current ?? outer
+    host.dataset.scrolled = scrolled ? "true" : "false"
+  }, [])
+
+  /** Recomputes the thumb from cached geometry and the current offset. */
   const sync = useCallback(() => {
     const view = innerRef.current
     const thumb = thumbRef.current
-    const outer = outerRef.current
-    if (!view || !thumb || !outer) return
+    if (!view || !thumb) return
 
-    const track = outer.clientHeight - 8
-    const content = view.scrollHeight
-    const visible = view.clientHeight
-
-    // Published here rather than only in the scroll handler: replacing the children resets the
+    const { track, content, visible } = metrics.current
+    // Read the offset once, before any write can invalidate style or layout.
+    const scrollTop = view.scrollTop
+    // Published in `sync` rather than only in the scroll handler: replacing the children resets the
     // offset without a scroll event, and a header that reads a stale "scrolled" would keep its
     // title up over an article the reader is looking at from the top.
-    outer.dataset.scrolled = view.scrollTop > 8 ? "true" : "false"
+    publishScrolled(scrollTop > 8)
 
     if (content <= visible + 1) {
-      thumb.dataset.visible = "false"
+      if (thumb.dataset.visible !== "false") thumb.dataset.visible = "false"
       return
     }
 
-    thumb.dataset.visible = "true"
+    if (thumb.dataset.visible !== "true") thumb.dataset.visible = "true"
     const height = Math.max(32, (visible / content) * track)
+    if (metrics.current.thumbHeight !== height) {
+      metrics.current.thumbHeight = height
+      const value = `${height}px`
+      if (lastThumbHeight.current !== value) {
+        lastThumbHeight.current = value
+        thumb.style.setProperty("--thumb-h", value)
+      }
+    }
+
     const maxTop = Math.max(0, track - height)
-    const ratio = view.scrollTop / (content - visible)
-    thumb.style.setProperty("--thumb-h", `${height}px`)
-    thumb.style.setProperty("--thumb-y", `translateY(${ratio * maxTop}px)`)
-  }, [])
+    const ratio = scrollTop / (content - visible)
+    const y = `translateY(${ratio * maxTop}px)`
+    if (lastThumbY.current !== y) {
+      lastThumbY.current = y
+      thumb.style.setProperty("--thumb-y", y)
+    }
+  }, [publishScrolled])
+
+  /** Measures the boxes; runs on mount, on content swaps and from ResizeObserver, never per scroll. */
+  const measure = useCallback(() => {
+    const view = innerRef.current
+    const outer = outerRef.current
+    if (!view || !outer) return
+    metrics.current.track = Math.max(0, outer.clientHeight - 8)
+    metrics.current.content = view.scrollHeight
+    metrics.current.visible = view.clientHeight
+    hostRef.current = outer.closest<HTMLElement>(".pane, .reader")
+    sync()
+  }, [sync])
 
   // Content grows and shrinks without a scroll event — a page of articles arrives, a filter
   // empties the list — so the geometry is re-measured on both boxes.
@@ -79,19 +131,19 @@ export function ScrollArea({ className, children, viewRef, resetKey, onContextMe
     const outer = outerRef.current
     if (!view || !outer) return
 
-    sync()
-    const observer = new ResizeObserver(sync)
+    measure()
+    const observer = new ResizeObserver(measure)
     observer.observe(view)
     observer.observe(outer)
     for (const child of Array.from(view.children)) observer.observe(child)
     return () => observer.disconnect()
-  }, [sync])
+  }, [measure])
 
   // The children themselves are replaced when a page of articles arrives, and a ResizeObserver
   // bound to the old nodes would not see it. Measuring after every render is one layout read on a
   // component that only re-renders when its content actually changed.
   useEffect(() => {
-    sync()
+    measure()
   })
 
   // A new subject starts at the top, and the sync that follows it is what clears the header's
@@ -103,23 +155,35 @@ export function ScrollArea({ className, children, viewRef, resetKey, onContextMe
     sync()
   }, [resetKey, sync])
 
+  useEffect(
+    () => () => {
+      if (frame.current !== undefined) window.cancelAnimationFrame(frame.current)
+      window.clearTimeout(hideTimer.current)
+    },
+    [],
+  )
+
   // A short highlight while scrolling tells the reader where the thumb is without needing hover.
-  //
-  // The same handler publishes the scroll offset as a boolean on the scroll box, because the header
-  // above it is a sibling: the header needs to know whether content is passing under it in order to
-  // paint its edge and show its title, and a CSS selector cannot read a sibling's scrollTop. The box
-  // states it (in `sync`, so a content swap resets it too) and the header in the parent reads it
-  // with :has(). Nothing re-renders — one attribute write per scroll event, the same cost as the
-  // thumb's transform.
+  // The work is coalesced into one animation frame: several scroll events can arrive before a
+  // paint, and only the last offset in that frame is ever shown.
   const onScroll = useCallback(() => {
-    sync()
-    const outer = outerRef.current
-    if (!outer) return
-    outer.dataset.scrolling = "true"
-    window.clearTimeout(hideTimer.current)
-    hideTimer.current = window.setTimeout(() => {
-      outer.dataset.scrolling = "false"
-    }, 700)
+    if (frame.current !== undefined) return
+    frame.current = window.requestAnimationFrame(() => {
+      frame.current = undefined
+      sync()
+      const outer = outerRef.current
+      if (!outer) return
+      if (!lastScrolling.current) {
+        lastScrolling.current = true
+        outer.dataset.scrolling = "true"
+      }
+      window.clearTimeout(hideTimer.current)
+      hideTimer.current = window.setTimeout(() => {
+        lastScrolling.current = false
+        const current = outerRef.current
+        if (current) current.dataset.scrolling = "false"
+      }, 700)
+    })
   }, [sync])
 
   const onThumbDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {

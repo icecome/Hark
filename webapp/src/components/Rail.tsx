@@ -15,7 +15,6 @@ import {
   IconEyeOff,
   IconLayers,
   IconLock,
-  IconMore,
   IconPlus,
   IconSearch,
   IconSettings,
@@ -396,7 +395,6 @@ export const Rail = memo(function Rail({
                 active={selection.kind === "list" && selection.listId === list.id}
                 onClick={() => onSelect({ kind: "list", listId: list.id })}
                 onContextMenu={(event) => onListMenu(event, list)}
-                onMore={(event) => onListMenu(event, list)}
               />
             ))}
           </div>
@@ -452,14 +450,6 @@ export const Rail = memo(function Rail({
                     {unreadByCategory(folder.key) > 0 && (
                       <span className="nav-count">{unreadByCategory(folder.key)}</span>
                     )}
-                  </button>
-                  <button
-                    className="row-more"
-                    data-rail-hit
-                    aria-label={`${folder.name} 的更多操作`}
-                    onClick={(event) => onCategoryMenu(event, folder.name, folder.view)}
-                  >
-                    <IconMore size={14} />
                   </button>
                 </div>
                 {open && (
@@ -616,7 +606,6 @@ function FeedRows({
               active={selection.kind === "feed" && selection.feedId === row.feed.id}
               onClick={() => onSelect({ kind: "feed", feedId: row.feed.id })}
               onContextMenu={(event) => onFeedMenu(event, row.feed)}
-              onMore={(event) => onFeedMenu(event, row.feed)}
             />
           )
         }
@@ -670,7 +659,6 @@ function FeedRows({
                   active={selection.kind === "feed" && selection.feedId === feed.id}
                   onClick={() => onSelect({ kind: "feed", feedId: feed.id })}
                   onContextMenu={(event) => onFeedMenu(event, feed)}
-                  onMore={(event) => onFeedMenu(event, feed)}
                 />
               ))}
           </div>
@@ -704,7 +692,6 @@ function NavItem({
   className,
   onClick,
   onContextMenu,
-  onMore,
 }: {
   icon: React.ReactNode
   label: string
@@ -718,8 +705,6 @@ function NavItem({
   className?: string
   onClick: () => void
   onContextMenu?: (event: React.MouseEvent) => void
-  /** 触屏/键盘用户打开同一套菜单的入口（规范 §8.1）。 */
-  onMore?: (event: React.MouseEvent) => void
 }) {
   return (
     <div className="nav-row">
@@ -751,11 +736,6 @@ function NavItem({
         {warn && <span className="nav-warn" role="img" aria-label={warnTitle || "最近一次刷新失败"}><IconWarning size={14} /></span>}
         {typeof count === "number" && count > 0 && <span className="nav-count">{count}</span>}
       </button>
-      {onMore && (
-        <button className="row-more" data-rail-hit aria-label={`${label} 的更多操作`} onClick={onMore}>
-          <IconMore size={14} />
-        </button>
-      )}
     </div>
   )
 }
