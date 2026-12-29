@@ -21,7 +21,7 @@
 - 两套接口并存。`webapp/` 读 `/api/v1/*`；根级路径保留 Folo 形状的兼容接口，两者共用同一批数据表。
 - `/sync/state` 与 `/sync/delta` **故意返回 404**。这是让兼容客户端退回全量刷新的机制，不要"修好"它。
 - 只有一套前端：`HARK_APP_DIR/index.html` 存在时服务它，否则返回 503 说明页。兼容前端与 `theme/` 已删除。
-- 图标全部来自 SF Symbols（`webapp/src/components/sf-symbols.tsx`，由 `scripts/icons.mjs` 生成），不手写路径。
+- 图标全部来自 Remix Icon（`webapp/src/components/remix-icons.tsx`，由 `scripts/icons.mjs` 生成），不手写路径。许可为 Remix Icon License v1.0：禁止用作 Logo/品牌标记，品牌标记 `BrandMark` 保持自绘。
 
 ## 2. 目录结构
 
@@ -164,8 +164,8 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 **R7 `webapp/dist` 是构建产物，不手改。**
 依据：`npm run build` 重建即覆盖；界面改动落在 `webapp/src/`。
 
-**R8 图标只从 `scripts/icons.mjs` 生成的 SF Symbols 取。**
-依据：手写路径会与集合的字重、边界框漂移；重新生成能保证 `sf-symbols.tsx` 与清单一致。
+**R8 图标只从 `scripts/icons.mjs` 生成的 Remix Icon 取。**
+依据：手写路径会与集合的字重、24×24 网格漂移；重新生成能保证 `remix-icons.tsx` 与清单一致。许可（Remix Icon License v1.0 §3.3）禁止把图标当 Logo/品牌标识，`BrandMark` 不得改用集合字形。
 
 **R9 改动路由、环境变量、子命令、脚本时同步更新对应文档。**
 落点见第 4 节的表格。依据：文档与源码冲突时，`docs/reference/` 是代理与人的共同依据。

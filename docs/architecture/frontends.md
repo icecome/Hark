@@ -36,7 +36,7 @@ HARK_APP_DIR/index.html 存在
 | 技术栈 | React 19 + TypeScript 5.7 + Vite 6 |
 | 状态管理 | 组件内 state + 自定义 hook，不引入全局 store |
 | 样式 | CSS 变量（`webapp/src/styles/tokens.css`）+ 语义类名，不使用 Tailwind |
-| 图标 | SF Symbols，由 `scripts/icons.mjs` 生成到 `webapp/src/components/sf-symbols.tsx` |
+| 图标 | Remix Icon（70 glyph / 54 `Icon*`），由 `scripts/icons.mjs` 生成到 `webapp/src/components/remix-icons.tsx` |
 | HTML 净化 | `dompurify`，入口在 `webapp/src/lib/sanitize.ts` |
 | 接口调用 | 全部相对路径，同源，无双前缀区分 |
 | 开发端口 | 5273，`vite.config.ts` 把 API 前缀代理到 `127.0.0.1:8080` |

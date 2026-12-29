@@ -23,7 +23,7 @@
 | `cdp-shot.mjs` | 用本机 Edge 的 CDP 驱动页面并截图，可带会话 cookie、点击与脚本 | 本机 Edge | 否 |
 | `verify-accent.mjs` | 验证强调色 5 套色板的全部对比度门槛；可从任意色相推导一整套 token | 无 | 否 |
 | `verify-rail-and-views.mjs` | 验收「视图切换不串台」与「侧栏任意空白回到全部时间线」两项；用 CDP 驱动本机 Edge，按需限速并记录各方框实际画出的形状 | 本机 Edge、一个运行中的实例 | 否 |
-| `icons.mjs` | 从 `.iconwork` 的 SF Symbols 源生成 `webapp/src/components/sf-symbols.tsx`（`fetch` / `build` / `check`）；对照预览见 `icons-preview.mjs` | npm（仅 `fetch`） | 仅 `fetch` |
+| `icons.mjs` | 从 `.iconwork/remixicon` 的 Remix Icon 源生成 `webapp/src/components/remix-icons.tsx`（`fetch` / `build` / `check`）；对照预览见 `icons-preview.mjs` | npm（仅 `fetch`） | 仅 `fetch` |
 
 ## 1b. start.ps1 / start.sh
 

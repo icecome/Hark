@@ -56,7 +56,7 @@ RSS 阅读器的核心工作量在服务端。把抓取与额度交给外部服�
 | 订阅 CRUD、已读、收藏、分组（lists）、分类、OPML 导入导出 | `internal/handlers/` |
 | 全文提取 | `internal/readability/` |
 | 阅读偏好（订阅树形状 3 项、窗口默认态 3 项、阅读与订阅 2 项） | `internal/handlers/preferences.go`、`/api/v1/preferences` |
-| 前端与设计系统（`--hs-*` 令牌、SF Symbols 图标） | `webapp/`、`docs/design/design-system.md` |
+| 前端与设计系统（`--hs-*` 令牌、Remix Icon 图标） | `webapp/`、`docs/design/design-system.md` |
 | 维护子命令（全文回填、ID 回填、统计） | `cmd/hark/subcommands.go` |
 
 ### 本项目不提供

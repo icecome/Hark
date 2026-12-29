@@ -87,7 +87,7 @@ R1–R10 落地：R1/R2/R3/R4/R5/R6/R7/R10 落实；R8 三处违反；R9 三处�
 | `accent.ts` 与 `verify-accent.mjs` 双实现 | `lib/accent.ts`、`scripts/verify-accent.mjs` | 独立实现互检，合并即销毁发现错误的能力 |
 | `snowflake` | `internal/snowflake` | 外部渲染层 `isBizId` 只接受 13–19 位十进制，uuid 必然失败 |
 | `relativeTime` | `lib/format.ts` | `Intl.RelativeTimeFormat` 会把「2 天前」变「前天」、中文不插空格 |
-| `ScrollArea` | `components/ScrollArea.tsx` | `data-scrolled` 供 `:has()` 读取，原生滚动条替代不了 |
+| `ScrollArea` | `components/ScrollArea.tsx` | `data-scrolled` 写在列容器上供 `.pane[data-scrolled="true"]` / `.reader[data-scrolled="true"]` 读取（替代 `:has()`），原生滚动条替代不了 |
 | `xmlEscape` | `organise.go:671` | `xml.EscapeText` 把换行转 `&#xA;`，破坏「两次导出同样字节」 |
 | `plainText` 的防御性重复 | `lib/format.ts:59` | 兼容 `backfill-text` 之前的旧行 |
 

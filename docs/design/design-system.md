@@ -7,7 +7,7 @@
 > - 落地与验证：本文第 9 章
 > - 裁决记录：本文第 10 章
 >
-> 状态：**已实施**。取值与 [tokens.css](../../webapp/src/styles/tokens.css)、[app.css](../../webapp/src/styles/app.css)、[icons.tsx](../../webapp/src/components/icons.tsx)、[sf-symbols.tsx](../../webapp/src/components/sf-symbols.tsx) 一致。三者冲突时以源码为准并回写本文。
+> 状态：**已实施**。取值与 [tokens.css](../../webapp/src/styles/tokens.css)、[app.css](../../webapp/src/styles/app.css)、[icons.tsx](../../webapp/src/components/icons.tsx)、[remix-icons.tsx](../../webapp/src/components/remix-icons.tsx) 一致。三者冲突时以源码为准并回写本文。
 >
 > 事实来源：`AGENTS.md`、`docs/api/v1.md`、`webapp/src/styles/tokens.css`（约 550 行）、`webapp/src/styles/app.css`（约 5790 行）、`webapp/src/components/*.tsx`。对比度数值按 WCAG 2.1 相对亮度公式实测，强调色 5 套色板的可执行断言在 `scripts/verify-accent.mjs`。
 
@@ -31,18 +31,18 @@
 | --- | --- | --- |
 | P1 | **一个视野里只有一个焦点。** 正文 > 标题 > 摘要 > 元信息，四级墨色按序使用 | 主按钮实底在一屏内只出现在主操作上；普通选中态不用品牌实底 |
 | P2 | **层级用色阶、发丝线、间距和材质表达，不用阴影堆叠。** 阴影只属于「浮起来的东西」 | 三列主体之间只有 1px `--hs-line` 与拖拽分隔条；阴影只出现在分段选中块、菜单、浮层、对话框与品牌标记 |
-| P3 | **文字永远是主角，装饰永远退后。** 图标默认墨色比同级文字浅一档 | 图标槽 16×16，默认 `--hs-ink-3`；SF Symbols 保持各自比例，不用图标抢标题 |
+| P3 | **文字永远是主角，装饰永远退后。** 图标默认墨色比同级文字浅一档 | 图标槽 16×16，默认 `--hs-ink-3`；Remix Icon 共用 24×24 网格与线宽，不用图标抢标题 |
 
 ### 1.3 Apple HIG 与 Liquid Glass 如何分工
 
 | 层面 | 规则 | 落点 |
 | --- | --- | --- |
 | 内容与纸面 | **内容底用不透明中性色阶**，保证正文、标题、摘要的对比度可验算 | `ground`、`surface`、`surface-2`、`surface-3`（2.2） |
-| 材质与浮层 | **Liquid Glass（regular 型）用于浮在内容上方的 chrome 与浮层**：桌面侧栏、列头/阅读工具栏、菜单、候选面板、抽屉/对话框面板、设置窗、Toast、登录卡片；内容层卡片与 ≤1024px 模态移动抽屉不用玻璃 | `--hs-glass-*`（2.1、4.3） |
+| 材质与浮层 | **Liquid Glass（regular 型）用于浮在内容上方的 chrome 与浮层**：桌面侧栏、列头/阅读工具栏、菜单、候选面板、对话框面板、Toast、登录卡片；内容层卡片、设置窗与 ≤1024px 模态移动抽屉不用玻璃 | `--hs-glass-*`（2.1、4.3） |
 | 色彩角色 | Apple 系统色角色：`ink` 与 `fill` 分开命名，`container` 与 `on-brand-container` 成对 | 品牌色（2.3）、语义色（2.4） |
 | 结构 | Apple 发丝线分隔区域、同心圆角（外容器圆角 = 内边距 + 内层圆角）、8px 网格；列头平时透明无底线，内容滚到下方才切滚动态并出现 `--hs-scroll-edge` | 圆角（4.4）、发丝线（2.7） |
 | 类型 | Apple 光学字号阶梯做界面字（11–32），阅读栏用衬线（New York 栈），大字号收紧字距、小字号不收紧 | 字体系统（3） |
-| 图标 | Apple HIG 推荐的 SF Symbols，单色 `currentColor`、vendored 内联 SVG、各自原生 viewBox | 图标（5.6） |
+| 图标 | Remix Icon 单色 `currentColor`、vendored 内联 SVG、统一 24×24 网格，`-line` / `-fill` 成对表达开关态 | 图标（5.6） |
 | 动效与触感 | 按压微缩放（图标 0.94、按钮 0.98）、短时长减速进入、双向过渡用 standard 曲线；尊重 `prefers-reduced-motion` | 动效（5.9） |
 
 ### 1.4 官方参考来源与版本口径
@@ -58,7 +58,7 @@
 | HIG · Sidebars（2026-06-08 更新） | https://developer.apple.com/design/human-interface-guidelines/sidebars | 图标颜色要有明确目的（默认跟随 app 强调色；固定彩色只宜克制使用）；侧栏选择状态清晰；抽屉与窄窗自适应隐藏侧栏 |
 | HIG · Typography（2025-12-16 更新） | https://developer.apple.com/design/human-interface-guidelines/typography | 光学字号字距（大字号收紧、小字号零或放宽）；分组标题用标题式大小写（title-style）而非全大写 |
 | HIG · Color（2025-06-09、2025-12-16 更新） | https://developer.apple.com/design/human-interface-guidelines/color | 色彩按语义角色（前景/背景/填充分离）而非固定 hex 使用；为浅/深模式及增强对比度分别取值 |
-| HIG · Buttons / Menus / Dark Mode / SF Symbols / Accessibility | https://developer.apple.com/design/human-interface-guidelines/buttons ；https://developer.apple.com/design/human-interface-guidelines/menus ；https://developer.apple.com/design/human-interface-guidelines/dark-mode ；https://developer.apple.com/design/human-interface-guidelines/sf-symbols ；https://developer.apple.com/design/human-interface-guidelines/accessibility | 次要/取消按钮用中性色 quiet 样式；菜单图标克制且同组统一处理；浅深模式都需实测；SF Symbols 保持原生比例；文字对比度 ≥4.5:1、非文字控件/焦点指示 ≥3:1 |
+| HIG · Buttons / Menus / Dark Mode / Accessibility | https://developer.apple.com/design/human-interface-guidelines/buttons ；https://developer.apple.com/design/human-interface-guidelines/menus ；https://developer.apple.com/design/human-interface-guidelines/dark-mode ；https://developer.apple.com/design/human-interface-guidelines/accessibility | 次要/取消按钮用中性色 quiet 样式；菜单图标克制且同组统一处理；浅深模式都需实测；图标保持字族原生比例与网格；文字对比度 ≥4.5:1、非文字控件/焦点指示 ≥3:1 |
 
 ---
 
@@ -73,8 +73,8 @@
 1. **正文对比度可验算。** 列表、阅读栏、设置卡片底是不透明的 `--hs-surface`，长文阅读与表单字段不会被背后滚动的图片或文字干扰。
 2. **chrome 分侧栏与列头两档（对应 HIG regular 的 luminosity/blur 机制）。**
    - 侧栏 `.rail` 用 `--hs-glass-bg`（浅 `rgb(248 248 250 / 0.80)`、深 `rgb(40 40 42 / 0.78)`）+ `--hs-glass-filter`（浅 `blur(24px) saturate(160%)`、深 `blur(24px) saturate(130%)`）。叠在 ground / surface 上解析为浅 `#F7F7F9` / `#F9F9FB`（ink-3 **5.79 / 5.91**、ink-4 **5.29 / 5.40**、brand **6.64 / 6.78**），深 `#252527` / `#272729`（ink-3 **7.03 / 6.85**、ink-4 **6.04 / 5.89**）。
-   - 列头/阅读工具栏静息用 `--hs-glass-bar-bg`（浅 72%、深 70% alpha）+ 同一 filter，**静息 `border-bottom: 1px solid transparent` 无底线**；内容滚到下方（`.pane:has(.entry-list[data-scrolled="true"]) .pane-head` 或 `.reader-head.is-scrolled`）切到 `--hs-glass-bar-scrolled`（浅 `rgb(250 250 252 / 0.86)`、深 `rgb(40 40 42 / 0.86)`）+ `--hs-scroll-edge` 柔和边影。这是 HIG 滚动边效果的网页实现：不靠永久灰线切割玻璃，也不让滚过的行字硬碰硬顶撞控件。背景色与阴影过渡 `--hs-dur-2`（180ms）。
-3. **浮层更实（高 alpha regular 玻璃，不用 clear）。** 菜单、候选面板、设置窗、对话框面板、登录卡使用 `--hs-glass-bg-strong`（浅 `rgb(252 252 253 / 0.88)`、深 `rgb(44 44 46 / 0.88)`）+ `blur(40px) saturate(170% / 140%)`，配 `--hs-glass-edge` 1px 外描边、`--hs-glass-sheen` 顶部内高光（reduced-transparency 下为 none）与 `--hs-elevation-*` 投影。解析色浅 `#FBFBFC`–`#FCFCFD`（ink-4 **5.47–5.53**）、深 `#2A2A2C`–`#2B2B2D`（ink-4 **5.59–5.67**）。
+   - 列头/阅读工具栏静息用 `--hs-glass-bar-bg`（浅 72%、深 70% alpha）+ 同一 filter，**静息 `border-bottom: 1px solid transparent` 无底线**；内容滚到下方（`.pane[data-scrolled="true"] .pane-head`、`.reader[data-scrolled="true"] .reader-head`，兼容 `.is-scrolled` 类）切到 `--hs-glass-bar-scrolled`（浅 `rgb(250 250 252 / 0.86)`、深 `rgb(40 40 42 / 0.86)`）+ `--hs-scroll-edge` 柔和边影。这是 HIG 滚动边效果的网页实现：不靠永久灰线切割玻璃，也不让滚过的行字硬碰硬顶撞控件。背景色与阴影过渡 `--hs-dur-2`（180ms）。
+3. **浮层更实（高 alpha regular 玻璃，不用 clear）。** 菜单、候选面板、对话框面板、登录卡使用 `--hs-glass-bg-strong`（浅 `rgb(252 252 253 / 0.88)`、深 `rgb(44 44 46 / 0.88)`）+ `--hs-glass-filter-strong`（`blur(24px) saturate(170% / 140%)`），配 `--hs-glass-edge` 1px 外描边、`--hs-glass-sheen` 顶部内高光（reduced-transparency 下为 none）与 `--hs-elevation-*` 投影。解析色浅 `#FBFBFC`–`#FCFCFD`（ink-4 **5.47–5.53**）、深 `#2A2A2C`–`#2B2B2D`（ink-4 **5.59–5.67**）。全屏设置窗 `.settings` 不用玻璃：表面为不透明 `--hs-surface`、`1px --hs-line` 描边、`--hs-elevation-2` 投影、无 sheen、无 `backdrop-filter`——既不整屏重采样背景模糊，也不让底层阅读区文字透过 88% 半透明填充显示。
 4. **不用 clear 型玻璃。** HIG 规定 clear 仅适合照片、视频等视觉丰富背景上方；本项目 chrome 下方是文字列表，统一走 regular 型高 alpha 路径，并配降低透明度降级（见 4.5）。
 
 CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜色都写在样式表 token 与 class 中，组件不得用 `style` 声明普通 CSS 属性**；随数据变化的坐标与尺寸只能写自定义属性（如 `--ctx-x`、`--picker-w`），由样式表读取。
@@ -308,12 +308,12 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 
 | 层级 | 表面 | 描边 | 阴影 | 例子 |
 | --- | --- | --- | --- | --- |
-| L0 内容纸面 | `--hs-surface` 等不透明中性色 | 结构用 `--hs-line`，控件用 `--hs-line-2` | 无 | 列表、阅读栏、设置窗内部卡片 `.settings .card` |
+| L0 内容纸面 | `--hs-surface` 等不透明中性色 | 结构用 `--hs-line`，控件用 `--hs-line-2` | 无（设置窗外窗用 `elevation-2` 表达浮起层级） | 列表、阅读栏、设置窗 `.settings` 及其内部卡片 `.settings .card` |
 | L1 浮起控件 | 不透明中性面 | 需要识别时 `--hs-stroke` | `--hs-shadow-1` | 分段选中块、品牌方块 |
 | L1.5a 侧栏玻璃 | `--hs-glass-bg` + `--hs-glass-filter` | 右侧 `1px --hs-line`（或列间分隔条） | 无投影 | 桌面侧栏 `.rail` |
 | L1.5b 工具栏玻璃 | 静息 `--hs-glass-bar-bg`，滚动态 `--hs-glass-bar-scrolled`（均配 `glass-filter`） | 静息 `transparent` 无底线，滚动态由 `--hs-scroll-edge` 的 1px 发丝线承担 | 无投影，只有滚动态柔和边影 | 列表头 `.pane-head`、阅读头 `.reader-head` |
 | L2 浮层玻璃 | `--hs-glass-bg-strong` + `--hs-glass-filter-strong` | `--hs-glass-edge` | `--hs-elevation-1` + `--hs-glass-sheen` | 菜单、候选面板、Toast、选择器 |
-| L3 模态玻璃 | `--hs-glass-bg-strong` + `--hs-glass-filter-strong` | `--hs-glass-edge` | `--hs-elevation-2` + `--hs-glass-sheen` | 设置窗、对话框（`.sheet-card`）、sheet |
+| L3 模态玻璃 | `--hs-glass-bg-strong` + `--hs-glass-filter-strong` | `--hs-glass-edge` | `--hs-elevation-2` + `--hs-glass-sheen` | 对话框（`.sheet-card`）、sheet |
 
 阴影与遮罩 token：
 
@@ -327,7 +327,7 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 | `--hs-scrim` | `rgb(0 0 0 / 0.28)` | `rgb(0 0 0 / 0.48)` | sheet 抽屉与移动侧栏抽屉的全屏遮罩（模态压暗背景、衬托玻璃浮层） |
 | `--hs-scrim-line` | `rgb(255 255 255 / 0.14)` | 同左 | 图片灯箱遮罩上的发丝线 |
 
-**移动抽屉 ≤1024px 是例外。** 侧栏变成最上层模态抽屉后不再使用玻璃，改 `--hs-surface` 不透明面 + `--hs-elevation-2`，遮罩用 `--hs-scrim`，确保复杂背景上的可读性；桌面侧栏与列头仍保留玻璃。`.settings-scrim`（设置弹窗遮罩）保留 `rgb(0 0 0 / 0.36)` 且**不加全屏 `backdrop-filter: blur`**——全屏模糊要在每帧重采样整个阅读区，移动端代价高。
+**移动抽屉 ≤1024px 与设置窗是例外。** 侧栏变成最上层模态抽屉后不再使用玻璃，改 `--hs-surface` 不透明面 + `--hs-elevation-2`，遮罩用 `--hs-scrim`，确保复杂背景上的可读性；桌面侧栏与列头仍保留玻璃。设置窗 `.settings` 始终为不透明 `--hs-surface`（无半透明填充、无 `backdrop-filter`），保证底层文章文字不会透过弹窗；`.settings-scrim`（设置弹窗遮罩）使用 `--hs-scrim` 且**不加全屏 `backdrop-filter: blur`**。
 
 ### 4.4 圆角
 
@@ -410,9 +410,10 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 
 ### 5.4b 工具栏分组与菜单/侧栏选中态（HIG 对齐补充）
 
-- **工具栏分组与紧凑右对齐（HIG Toolbars：group items that perform similar actions）：** 列表头与阅读头的工具字形统一 **20px**（`.icon-btn` 外盒 32×32、`--hs-control-h`，圆角统一 **8px** `--hs-radius-md`，`.icon-btn` 静息色 `ink-3`）。列表头 `.pane-title-row` 左起为折叠侧栏按钮 + 17px/600 标题 + 紧邻的 13px `ink-3` 未读计数（`.pane-sub`），右端三个动作放进 `.pane-actions`（`margin-left: auto` 右对齐、`gap: 0` 紧凑相邻，不再把按钮平均摊开到整行造成间距忽大忽小）：刷新（`IconRefresh` = `SFArrowClockwiseCircle`，`data-loading="true"` 时旋转，`prefers-reduced-motion` 下停转）、只看未读切换（线框圆点 `IconCircle` / 实心圆点 `IconDot` + 选中底 `--hs-brand-container`）、全部标为已读（固定 `IconDoneAll` = `SFCheckmarkCircle`，不再用裸对勾 `IconCheck`）。阅读栏 `.reader-tools` 的 7 个图标按钮按功能用 `.tool-group` 分成 3 组（组内 `gap: 0` 相邻成簇，组间 `margin-left: var(--hs-space-1)` 即 8px，不混排文字按钮）。
+- **工具栏分组与紧凑右对齐（HIG Toolbars：group items that perform similar actions）：** 列表头与阅读头的工具字形统一 **20px**（`.icon-btn` 外盒 32×32、`--hs-control-h`，圆角统一 **8px** `--hs-radius-md`，`.icon-btn` 静息色 `ink-3`）。列表头 `.pane-title-row` 左起为折叠侧栏按钮 + 17px/600 标题 + 紧邻的 13px `ink-3` 未读计数（`.pane-sub`），右端三个动作放进 `.pane-actions`（`margin-left: auto` 右对齐、`gap: 0` 紧凑相邻，不再把按钮平均摊开到整行造成间距忽大忽小）：刷新（`IconRefresh` = `RiRefreshLine`，`data-loading="true"` 时旋转，`prefers-reduced-motion` 下停转）、只看未读切换（线框圆点 `IconCircle` / 实心圆点 `IconDot` + 选中底 `--hs-brand-container`）、全部标为已读（固定 `IconDoneAll` = `RiCheckboxCircleLine`，不再用裸对勾 `IconCheck`）。阅读栏 `.reader-tools` 的 7 个图标按钮单层右对齐排列（外盒同为 32×32，统一 `gap: 4px`、总宽 248px，不混排文字按钮）：不加无容器/分隔线的 `.tool-group` 分组间隙——没有底板承载时，组内 0 与组间 8px 交替会让相邻墨迹间距呈 12/20px 跳变，被读成整条工具栏间距不一致。
 - **侧栏分组标题去全大写（HIG Adopting Liquid Glass / Typography 的 title-style capitalization）：** `.nav-label` 不再 `text-transform: uppercase`、不加 `--hs-tracking-caps` 字距，改为 13px / 600 / `ink-4` 的标题式大小写（title-style）分组标题，去掉 CSS `uppercase` 强制转换（中文如「全部视图」「今天」原样显示，英文标签写 `All Views` / `Today` 而非全大写）。`--hs-tracking-caps` 标为 `@reserved` 保留 token。
 - **侧栏与设置导航选中态（P1：一屏只有一个焦点，行底保持中性）：**
+  - 设置导航行复用侧栏几何：`.settings-nav-item` 高 32、左右内边距 `--hs-plate-pad`（8px）、圆角 `--hs-radius-sm`（6px）、图标槽与标题间距 `--hs-rail-icon-gap`（8px）、14px 正文 / 400 字重，图标绘制 **16px**（与 rail 树行一致，不再比文字大一圈）；选中只把字重升到 500 并把图标切到 `--hs-accent`。
   - 普通导航行 `.nav-item[aria-current="true"]` 与设置导航 `.settings-nav-item[aria-current="page"]` 用 `--hs-row-selected` 中性灰底 + `ink-1` 字 + 字重 500，hover 也保持 `row-selected`（不再叠 `brand-container` 蓝底）。
   - 选中项的**小图标**用 `--hs-accent`（`.nav-item[aria-current="true"] .nav-icon`、`.nav-row[aria-current="true"] .nav-caret-btn`、`.settings-nav-item[aria-current="page"]` 图标），呼应 HIG Sidebars「图标颜色服务于目的、指向当前位置」。未选中行图标维持 `ink-3` 中性色，避免满屏蓝图标抢未读点。文件夹与站点行外层是 `.nav-row[aria-current="true"]`，label `.nav-row-label` 已是 `ink-1` / 500。
 - **右键菜单高亮行（HIG Menus + 键盘可达性）：** `.ctx-item` 键盘/指针高亮行（`[data-active="true"]:not(:disabled)`，方向键 ↑↓ 驱动 `active` 索引）用**实色品牌底 `--hs-brand-fill` + `--hs-on-brand` 字**，图标（`.ctx-icon`）、勾号（`.ctx-check`）、快捷键（`.ctx-key`）、子菜单箭头（`.ctx-chevron`）同步切为 `on-brand`。原因：早期仅用 `--hs-row-hover` 半透明灰高亮，鼠标 hover 与键盘方向键选中的视觉线索偏弱；实色品牌板在玻璃菜单上边缘利落，白字对默认蓝 `#0075DB` 对比度 **4.60:1**，且用户自选强调色已由 `verify-accent.mjs` 保证 `brand-fill` 与 `on-brand` ≥ 4.5:1。菜单外框圆角保持 12px（内缩 4px + 行圆角 6–8px 的同心关系）。
@@ -423,10 +424,10 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 | --- | --- | --- | --- |
 | 未读点 | 8px 圆点，无光晕 | `--hs-brand` | 光晕把视觉直径撑到 14px，连成虚线圈抢视线 |
 | 未读计数 | 12px 文字、tabular-nums、右对齐、min-width 24 | `--hs-ink-4`；选中行 `ink-3` | 三位数不撑 pill，数字成列最快 |
-| 私密 | 12px `SFLock` | `--hs-ink-4` | 数据属性，不是警报 |
-| 从时间线隐藏 | 12px `SFEyeSlash` | `--hs-ink-4` | 数据属性，不是警报 |
-| **抓取失败** | **14px `SFExclamationmarkTriangle`** | `--hs-warning` | 旧 5px 点与未读点、锁挤在一行，灰度下形状分不出；改字形后「形状第一，颜色第二」 |
-| 收藏 | `SFStar` 轮廓 / `SFStarFill` 实心 | 选中时 `--hs-brand`（工具栏），否则继承文字色 | 「存在 / 不存在」状态对 |
+| 私密 | 12px `IconLock`（`RiLockLine`） | `--hs-ink-4` | 数据属性，不是警报 |
+| 从时间线隐藏 | 12px `IconEyeOff`（`RiEyeOffLine`） | `--hs-ink-4` | 数据属性，不是警报 |
+| **抓取失败** | **14px `IconWarning`（`RiAlertLine`）** | `--hs-warning` | 旧 5px 点与未读点、锁挤在一行，灰度下形状分不出；用三角/圆形提示字形保证「形状第一，颜色第二」 |
+| 收藏 | `IconStar`：`RiStarLine` 轮廓 / `RiStarFill` 实心 | 选中时 `--hs-brand`（工具栏），否则继承文字色 | 「存在 / 不存在」状态对 |
 
 **形状判据互斥表：** 未读 = 圆点 / 失败 = 三角 / 私密 = 锁 / 隐藏 = 划线眼。四种形状互不相同，灰度下也能区分。
 
@@ -434,17 +435,18 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 
 ### 5.6 图标
 
-- **图标族：Apple HIG 推荐的 SF Symbols。** vendored 源为 `sf-symbols-lib@2.0.1`（MIT），由 `scripts/icons.mjs` 生成 [sf-symbols.tsx](../../webapp/src/components/sf-symbols.tsx) 的 **70 个 glyph**；[icons.tsx](../../webapp/src/components/icons.tsx) 对外导出 **54 个 `Icon*`** 语义组件。
-- **单色光学族。** 每个 glyph 保留自己的 `viewBox` 与多 path 结构，以 `currentColor` 填充，不统一拉方、不做 Material 的 960 网格适配。宽字形（tray、folder）在 16px 槽内保持比例，`preserveAspectRatio` 默认居中。
-- **选中/开启态切实心、非选中态切线框（`filled` 成对字形）。** 承载 `aria-pressed="true"` 或 `aria-current` 的**状态开关**支持 `filled` 属性，选中态渲染 `Fill` 实心字形并配 `--hs-brand` 色与 `--hs-brand-container` 底，非选中态渲染线框字形与 `ink-3` 色：收藏 `SFStar`/`SFStarFill`、只看未读 `SFCircle`/`SFCircleFill`、侧栏 5 个视图按钮（全部 `IconLayers` `SFSquare3Layers3d`/`SFSquare3Layers3dMiddleFilled`、文章 `IconArticle` `SFTextDocument`/`SFTextDocumentFill`、社交 `SFBubbleLeftAndBubbleRight`/Fill、图片 `SFPhoto`/`SFPhotoFill`、视频 `SFVideo`/`SFVideoFill`）、设置页左侧 9 个导航项（通用 `Gearshape`、外观 `SunMax`、订阅源 `Tray`、列表 `Square3Layers3d`、导入导出 `ArrowUpArrowDownCircle`、快捷键 `Keyboard`、账号 `Person`、登录 `Lock`、关于 `InfoCircle` 各自线框/Fill 对）。**纯一次性动作不切形状**：全部标为已读固定 `SFCheckmarkCircle`（与菜单一致）、刷新固定 `SFArrowClockwiseCircle`（比裸 `SFArrowClockwise` 更有圆形外轮廓，与同栏圆形图标同族）、提取全文固定 `SFTextAlignleft`（与文章视图图标解耦，不再共用 `IconText`）。已读/未读动作图标统一用 `SFEnvelopeOpen`（标为已读）与 `SFEnvelope`（标为未读），二者同为 30.5px 宽线框信封，取代右侧凸出大徽标的 `SFEnvelopeBadge`（旧按钮宽度随状态跳动）。
-- **尺寸阶梯：** 11（徽标）/ 12（caret、清除）/ 14（密集控件、表格、行内失败与状态标记）/ 16（rail 树行、菜单项）/ 20（全部顶栏工具按钮、视图行、设置导航、品牌内嵌字形）/ 24（空状态插画）。工具栏不再混用 16px 与 20px。
-- **默认尺寸：** `IconWarning` 默认 14px；其余 `Icon*` 默认 16px。`IconDot = SFCircleFill`、`IconCircle = SFCircle`。
-- **禁止项：** 不手写 SVG 路径、不引图标 webfont、不做光学左偏移（旧 Material 的 `-0.09em` / `-0.31em` 已删除）、不在运行时下载包。静态预览可以直接从 `sf-symbols.tsx` 抽 `<symbol>`，见 `scripts/icons-preview.mjs`。
-- **生成方式：** `node scripts/icons.mjs fetch`（下载源）→ `node scripts/icons.mjs build`（重建）→ `node scripts/icons.mjs check`（核对 manifest）。当前检查输出 `sf-symbols.tsx matches manifest (70 glyphs)`。
+- **图标族：Remix Icon。** vendored 源为 `remixicon@4.9.1`（随包 `License` 为 **Remix Icon License v1.0**，全文见 `THIRD-PARTY-NOTICES.md`），由 `scripts/icons.mjs` 生成 [remix-icons.tsx](../../webapp/src/components/remix-icons.tsx) 的 **70 个 glyph**；[icons.tsx](../../webapp/src/components/icons.tsx) 对外导出 **54 个 `Icon*`** 语义组件，调用方不直接引用 `Ri*`。
+- **统一 24×24 网格。** Remix Icon 全部字形原生绘制在同一 `viewBox="0 0 24 24"` 网格与统一线宽上；`createGlyph` 直接渲染该 `viewBox`、以 `currentColor` 填充，不再按紧裁框二次缩放或平移到合成画布。因此同尺寸下的字形线密度、留白与相对大小天然一致，缩放只改外层宽高。
+- **许可约束与品牌边界：** Remix Icon License v1.0 §3.3 禁止把图标用作 Logo、商标或品牌标识，因此 `BrandMark` 与 `webapp/public/hark.svg` 保持自绘，不使用任何 `Ri*` 字形；RSS 与收藏星等仅作功能性控件或状态标记。npm `package.json` 声明的 `Apache-2.0` 与包内 `License` 不一致，以随包 `License` 文件为准。
+- **选中/开启态切实心、非选中态切线框（`filled` 成对字形）。** 承载 `aria-pressed="true"` 或 `aria-current` 的**状态开关**支持 `filled` 属性，选中态渲染 `Fill` 实心字形并配 `--hs-brand` 色与 `--hs-brand-container` 底，非选中态渲染线框字形与 `ink-3` 色：收藏 `RiStarLine`/`RiStarFill`、只看未读 `RiCircleLine`/`RiCircleFill`、侧栏 5 个视图按钮（全部 `IconLayers` = `RiStackLine`/`RiStackFill`、文章 `IconArticle` = `RiFileTextLine`/`RiFileTextFill`、社交 `RiChat3Line`/`RiChat3Fill`、图片 `RiImageLine`/`RiImageFill`、视频 `RiVideoLine`/`RiVideoFill`）、设置页左侧导航项（通用 `RiSettings3Line`/`RiSettings3Fill`、外观 `RiSunLine`/`RiSunFill`、订阅源 `RiInboxLine`/`RiInboxFill`、列表 `RiStackLine`/`RiStackFill`、导入导出 `RiArrowUpDownLine`/`RiArrowUpDownFill`、快捷键 `RiKeyboardLine`/`RiKeyboardFill`、账号 `RiUserLine`/`RiUserFill`、登录 `RiLockLine`/`RiLockFill`、关于 `RiInformationLine`/`RiInformationFill`）。**纯一次性动作不切形状**：全部标为已读固定 `RiCheckboxCircleLine`（`IconDoneAll`）、刷新固定 `RiRefreshLine`（裸双箭头，不带圆环外框，避免在小尺寸下挤成一团）、提取全文固定 `RiAlignLeft`（`IconText`，左对齐正文行）。已读/未读动作图标统一用 `RiMailOpenLine`（`IconMarkRead`）与 `RiMailLine`（`IconMarkUnread`），二者同为 24×24 网格信封。阅读栏工具栏的字形分工：**阅读原文固定用指南针 `RiCompass3Line`（`IconOpenInBrowser`）**，不用方框+右上箭头的 `RiExternalLinkLine`；**分享固定用托盘上箭头 `RiShare2Line`（`IconShare`）**，不用与外链几乎同形的 `RiShareBoxLine`——三者在 20px 下的轮廓分别是「圆圈指针 / 托盘箭头 / 文档」，不再出现两个「方框+箭头」撞形。复制链接用直链 `RiLink`（`IconLink`），不用旋转 45° 的双环 `RiLinksLine`（斜环在 20px 下重心偏右下、显得比邻图标宽）。复制标题用 `RiTextBlock`（`IconTitle`）：字母 `T`（文本/标题）叠在复制双页上，同时表达「复制」与「文字」；不用 `RiFontSize2`（大小 T 读起来像「调整字号」，没有复制语义），也不用 `RiClipboardLine`（剪贴板偏「粘贴」）或纯双页 `RiFileCopyLine`（与「复制链接/复制内容」区分不开文字属性）。
+- **尺寸阶梯：** 11（徽标）/ 12（caret、清除）/ 14（密集控件、表格、行内失败与状态标记）/ 16（rail 树行、设置导航、菜单项）/ 20（全部顶栏工具按钮、视图行、品牌内嵌字形）/ 24（空状态插画）。工具栏不再混用 16px 与 20px；设置导航与 rail 树行同处列表场景，统一 16px。
+- **默认尺寸：** `IconWarning` 默认 14px；其余 `Icon*` 默认 16px。`IconDot = RiCircleFill`、`IconCircle = RiCircleLine`。
+- **禁止项：** 不手写 SVG 路径、不引图标 webfont、不做光学左偏移、不在运行时下载包，也不把 `Ri*` 字形用于品牌标识。静态预览可以直接从 `remix-icons.tsx` 抽 `<symbol>`，见 `scripts/icons-preview.mjs`。
+- **生成方式：** `node scripts/icons.mjs fetch`（经 `npm pack remixicon@4.9.1` 下载源到 `.iconwork/remixicon`）→ `node scripts/icons.mjs build`（重建）→ `node scripts/icons.mjs check`（核对 manifest）。当前检查输出 `remix-icons.tsx matches manifest (70 glyphs)`。
 
 ### 5.7 品牌标记
 
-产品标记是一个小写 **h**，肩部画成一道弧；它是产品身份，不是 SF Symbol。
+产品标记是一个小写 **h**，肩部画成一道弧；它是产品身份，不使用 Remix Icon 字形（许可 §3.3 亦禁止）。
 
 - **字形即名字，弧即功能。** 字母来自 "hark"，弧来自「信号到达」：阅读器是信号变成可读文字的地方。
 - **构造（512 网格，58 描边，圆头）：** 竖笔 `M172 112V400`；肩部 `M172 244a84 84 0 0 1 168 0v156`。几何在 [BrandMark.tsx](../../webapp/src/components/BrandMark.tsx) 与 `webapp/public/hark.svg` 各一份，必须同步。
@@ -476,7 +478,7 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 | --- | --- | --- |
 | `--hs-dur-1` | 100ms | hover 底色、颜色、按钮 press、caret 旋转 |
 | `--hs-dur-2` | 180ms | 菜单展开、滚动边、开关滑块 |
-| `--hs-dur-3` | 280ms | 抽屉、设置面板、对话框、Toast 进入 |
+| `--hs-dur-3` | 280ms | 移动抽屉的位移动画；浮层/对话框/Toast 进入改用 `--hs-dur-2` 淡入 |
 | `--hs-ease-standard` | `cubic-bezier(0.2, 0, 0, 1)` | 双向状态变化：`transition:` |
 | `--hs-ease-enter` | `cubic-bezier(0.05, 0.7, 0.1, 1)` | 单向进入：`animation:` |
 | `--hs-press-scale` | 0.94 | 32px 图标按钮按压 |
@@ -486,12 +488,14 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 
 列头玻璃从 `glass-bar-bg` 切到 `glass-bar-scrolled` 的 `background-color` 与 `box-shadow` 过渡也走 `--hs-dur-2`（180ms），属于「滚动边反馈」，只改不透明度与柔和阴影，不动布局。
 
-**该动：** 菜单/对话框/抽屉、开关滑块、分段选中块、caret、Toast、骨架扫光、未读点显隐、列头滚动边不透明度。
-**不该动：** 列表行进出、计数跳动、正文、页面切换、任何 `width/height/top/left` 过渡。
+**带 `backdrop-filter` 或大面积表面的入场只用 `fade-in`（opacity）。** 菜单/候选面板/对话框/设置窗/sheet/Toast 不再叠 `scale` 或 `translateX/Y`：位移与缩放会让浏览器在每一帧重采样背景模糊与字形栅格化，这正是生产环境里展开、点击与弹窗发顿的来源。`.settings-content` 切换设置分区时不播任何入场动画（页面切换本就不该动），只更新内容；`.settings` 使用不透明 `surface` 底，同样不需要 `backdrop-filter`，也不会透出底层文字。骨架扫光从动画 `background-position` 改为 `::after` 伪元素的 `transform: translateX(...)`，留在合成层上，不触发整块重绘。
+
+**该动：** 菜单/对话框/抽屉（淡入）、开关滑块、分段选中块、caret、Toast（淡入）、骨架扫光（transform）、未读点显隐、列头滚动边不透明度、移动抽屉位移。
+**不该动：** 列表行进出、计数跳动、正文、设置分区/页面切换、任何 `width/height/top/left` 过渡。列表与阅读滚动只更新缓存的几何与 `transform`，不在滚动热路径读取布局。
 
 `prefers-reduced-motion` 下：
 
-- `.skeleton { animation: none !important; opacity: 0.7 }`——不能只把 `animation-duration` 压到 0.001ms，那会让无限 shimmer 变成高频闪烁；保留静态中性渐变，不清成透明；
+- `.skeleton { animation: none !important; opacity: 0.7 }`，`.skeleton::after { animation: none !important; display: none }`——不能只把 `animation-duration` 压到 0.001ms，那会让无限 shimmer 变成高频闪烁；保留静态中性渐变，不清成透明；
 - `.btn:active`、`.icon-btn:active` 清除 transform；
 - 开关、调色盘手柄等局部过渡 `transition: none`；
 - 全局 `animation-duration` / `transition-duration` 收到 0.001ms 并限制 iteration count。
@@ -551,7 +555,7 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 | **44×44** | 优先值，来自 Apple HIG 44pt | 独立图标按钮绘制 32 + `::before inset: -6px` 扩到 44；行尾「更多」绘制 24 + `inset: -10px` 扩到 44 |
 | **28** | 行内桌面判据下限（WCAG 2.2 SC 2.5.8 24 + 4px 余量） | 桌面行内元素，热区受行高约束 |
 
-桌面导航行高 32，相邻行中心距就是行高，伪元素扩到 44×44 只是优先热区，不能把它当成相邻行之间互不重力的保证（重叠区按 DOM 顺序命中）；触屏由 `@media (pointer: coarse)` 把 `.row-more` 常驻、给行右内边距让位（`space-5` = 40px），不把鼠标悬停当唯一入口。
+桌面导航行高 32，相邻行中心距就是行高，伪元素扩到 44×44 只是优先热区，不能把它当成相邻行之间互不重力的保证（重叠区按 DOM 顺序命中）；触屏由 `@media (pointer: coarse)` 把文章行 `.row-more` 常驻、给 `.entry-open` 右内边距让位（`space-5` = 40px），不把鼠标悬停当唯一入口。订阅树的行尾按钮已移除（会压住右对齐的未读计数），树行操作走右键/菜单键与既有的长按入口。
 
 ---
 
@@ -581,14 +585,14 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 
 - 普通 Toast（`data-kind="info"`）：**HUD 玻璃** `--hs-glass-hud-bg` + `glass-filter-strong` + pill 圆角 + `elevation-1, glass-sheen` + `--hs-ink-inverse` 字。浅色下是深玻璃（`rgb(36 36 38 / 0.84)`，白字在其不透明基底 `#242426` 上约 **15.5:1**，叠在浅色纸面上按 84% alpha 合成后实测仍约 **9.27:1**），深色下是浅玻璃（`rgb(245 245 247 / 0.86)`，`#1d1d1f` 字合成后约 **11.81:1**）。降低透明度开启时 HUD 直接切不透明 `#242426` / `#F5F5F7`。HUD 使用反色玻璃是 Apple 的通知惯例，区别于内容纸面，不做装饰。
 - 错误 Toast（`data-kind="error"`）：`--hs-danger-container` 底 + `--hs-danger` 字，对比度 **5.55（浅）/ 8.79（深）**；与 info 保持同一几何（pad 8/16、gap 8、max-width 460、12px 字、16px 图标），只换语义色对。
-- 位置与无障碍：全局单栈，居中于阅读栏或内容栏（默认 `left: calc(var(--hs-sidebar-w) + var(--hs-list-w) + 2px); right: 0`，两栏外壳 `.app[data-shell="two"]` 时改为 `left: calc(var(--hs-sidebar-w) + 1px)`），底部 `space-3`（24px）；容器 `aria-live="polite"`，错误项自身 `role="alert"`。
+- 位置与无障碍：全局单栈，居中于阅读栏或内容栏（默认 `left: calc(var(--hs-sidebar-w) + var(--hs-list-w) + 2px); right: 0`；App 把外壳状态镜像到根节点 `:root[data-shell="two"]`，两栏时栈改为 `left: calc(var(--hs-sidebar-w) + 1px)`，避免用 `:has()` 扫描整份文档），底部 `space-3`（24px）；容器 `aria-live="polite"`，错误项自身 `role="alert"`。
 
 ### 7.3 四类状态
 
 | 状态 | 落点 |
 | --- | --- |
 | 空 | 20px RSS 图标（`ink-4`）+ 15px/600 标题（`ink-2`）+ 12px 说明（`ink-4`），容器 `.center-state` 居中、最大说明宽 320px，不画大插画 |
-| 加载 | `.skeleton` 渐变 `surface-2 → surface-3 → surface-2`（1.4s shimmer），形状与真实行一致，容器 `aria-hidden`、外层 `aria-busy` |
+| 加载 | `.skeleton` 静态渐变 `surface-2 → surface-3 → surface-2`，`::after` 伪元素做 1.4s 中性扫光（仅 `transform: translateX`），形状与真实行一致，容器 `aria-hidden`、外层 `aria-busy` |
 | 错误 | 内联错误条 + 重试按钮；表单错误用 `.error-text` |
 | 部分失败（某源抓取失败） | 行内 14px 三角警示（`--hs-warning`）+ 可访问说明，行底色与高度不变 |
 
@@ -610,14 +614,14 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 | 颜色不是唯一线索 | 见 5.5 形状互斥表与 2.3 的 `container` / `on-brand-container` 配对 |
 | CSP 约束 | 所有样式来自 `app.css` 与 `tokens.css`；组件只写自定义属性 `style`，由 `node scripts/check-inline-styles.mjs` 门禁 |
 
-### 8.1 行尾「更多」按钮（已落地）
+### 8.1 文章行尾「更多」按钮（已落地）
 
-订阅源、分类、列表、文章四类对象的操作很多挂在 `onContextMenu` 上。触屏没有右键，`s/r/b` 快捷键在手机上也不存在，因此右键菜单必须有行尾入口：
+文章等对象的操作很多挂在 `onContextMenu` 上。触屏没有右键，`s/r/b` 快捷键在手机上也不存在，因此文章行保留行尾入口；**订阅源、分类、列表所在的侧栏树行已移除行尾按钮**——它绝对定位在行尾，会压住右对齐的未读计数；树行操作仍由右键/菜单键与既有长按入口承担：
 
-- 组件类名为 `.row-more`，与 `.nav-item` 是兄弟按钮（`.nav-row { position: relative }` 提供定位上下文，不嵌套 `button`）。绘制尺寸 **24×24**、绝对定位 `top: 50%; right: var(--hs-plate-pad); transform: translateY(-50%)`、圆角 6、`ink-3` 色；`::before { content: ""; position: absolute; inset: -10px }` 把热区扩到 **44×44**。
-- **可见性用 `opacity` 而不是 `display`：** `.row-more` 基础态 `display: grid; opacity: 0; pointer-events: none`（保留可 Tab 聚焦性且不挡鼠标点行尾文字），在 `.nav-row:hover`、`.entry:hover`、`.row-more:hover`、`.row-more:focus-visible` 时切为 `opacity: 1; pointer-events: auto`；`@media (pointer: coarse)` 下始终 `opacity: 1; pointer-events: auto`。若写成 `display: none` 再靠 `:focus-visible` 切回，元素进不了 Tab 序列，规则就是死代码。
-- 触屏让位：`@media (pointer: coarse)` 下 `.nav-row:has(.row-more) .nav-item` 与 `.entry:has(.row-more) .entry-open` 右内边距改为 `var(--hs-space-5)`（40px），长标题与计数不钻到按钮下面。
-- 键盘：`Tab` 直达 `.row-more`（聚焦即显），`Enter` / `Space` 触发按钮 `onMore` 打开与右键相同的菜单；菜单键盘导航由 `.ctx-menu` 面板统一处理。
+- 组件类名为 `.row-more`，仅由 `EntryList` 的文章行渲染；绘制尺寸 **24×24**、绝对定位 `top: 50%; right: var(--hs-plate-pad); transform: translateY(-50%)`、圆角 6、`ink-3` 色；`::before { content: ""; position: absolute; inset: -10px }` 把热区扩到 **44×44**。
+- **可见性用 `opacity` 而不是 `display`：** `.row-more` 基础态 `display: grid; opacity: 0; pointer-events: none`（保留可 Tab 聚焦性且不挡鼠标点行尾文字），在 `.entry:hover`、`.row-more:hover`、`.row-more:focus-visible` 时切为 `opacity: 1; pointer-events: auto`；`@media (pointer: coarse)` 下始终 `opacity: 1; pointer-events: auto`。若写成 `display: none` 再靠 `:focus-visible` 切回，元素进不了 Tab 序列，规则就是死代码。
+- 触屏让位：`@media (pointer: coarse)` 下 `.entry-open` 右内边距改为 `var(--hs-space-5)`（40px），长标题不钻到按钮下面（文章行恒有 `.row-more`，不再用 `:has()` 判断）。
+- 键盘：`Tab` 直达 `.row-more`（聚焦即显），`Enter` / `Space` 触发按钮 `onMore` 打开与右键相同的菜单；菜单键盘导航由 `.ctx-menu` 面板统一处理。侧栏树行不再有 `.row-more`，右键与菜单键仍打开同一套菜单。
 
 ---
 
@@ -648,7 +652,7 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 
 ### 9.3 token 清理与 `@reserved` 机制
 
-`node scripts/check-tokens.mjs` 核对样式表中 `var(--hs-*)` 的定义与引用；提交时使用 `--strict`。当前实测口径：检查 4 个样式表，125 个被引用、126 个被定义，`--hs-text-34` 是唯一保留的待用档位，**未标注的 UNUSED 为 0**。
+`node scripts/check-tokens.mjs` 核对样式表中 `var(--hs-*)` 的定义与引用；提交时使用 `--strict`。当前实测口径：检查 4 个样式表，127 个被引用、130 个被定义，保留 3 个待用档位（`--hs-text-34`、`--hs-brand-ring`、`--hs-tracking-caps`），**未标注的 UNUSED 为 0**。
 
 待用档位在 `tokens.css` 对应声明上方写 `@reserved`，脚本据此归入 `RESERVED` 而不是 `UNUSED`（见 3.2）。新增待用 token 必须同时满足「已有明确未来用途」与「注释写明用途与 `@reserved`」；零引用的语义空壳（如已删除的 `--hs-success*`）直接删除，不能靠 `@reserved` 藏住。运行时由 JS 动态写入的自定义属性（`--ctx-*`、`--picker-*`、`--spectrum-*`、`--hue-*`、`--plane-*`、`--thumb-*`、`--draft-color`）必须在 `:root` 预先声明默认值，让 `var()` 引用可解析；组件侧坐标与尺寸只通过这些自定义属性传给 CSS。
 
@@ -661,19 +665,19 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 | E1 | `.rail` | 桌面使用 `background-color: var(--hs-glass-bg)`（0.80 / 0.78）+ `backdrop-filter: var(--hs-glass-filter)`（含 `-webkit-` 前缀），无 sheen；只有 ≤1024px 抽屉才改不透明 `surface` |
 | E2 | `.rail-search input` | 静息用 `--hs-surface-3` 填充；它是玻璃侧栏上的凹槽，不用 `row-hover` 透明叠层当底 |
 | E3 | `.rail-search input:focus` | 底色切 `surface`、`border-color: var(--hs-brand)`，并保留 `outline: 2px solid var(--hs-brand)`，不用 `box-shadow` 焦点环替代 outline |
-| E4 | `.pane-head`、`.reader-head` | 高 `--hs-column-head-h`（56px），静息 `glass-bar-bg` + `glass-filter`，`border-bottom: 1px solid transparent`；滚动态由 `.pane:has(.entry-list[data-scrolled="true"]) .pane-head` 或 `.is-scrolled` 切 `glass-bar-scrolled`（86%）并加 `--hs-scroll-edge` |
+| E4 | `.pane-head`、`.reader-head` | 高 `--hs-column-head-h`（56px），静息 `glass-bar-bg` + `glass-filter`，`border-bottom: 1px solid transparent`；滚动态由 `.pane[data-scrolled="true"] .pane-head`、`.reader[data-scrolled="true"] .reader-head`（`ScrollArea` 直接写在列容器上，兼容 `.is-scrolled`）切 `glass-bar-scrolled`（86%）并加 `--hs-scroll-edge`；不用 `:has()` 扫描整列 |
 | E5 | `.col-divider-line`、`.col-divider:hover` / `:focus-visible` | 分隔条宽恒 2px、绝对定位 `right: -0.5px`，hover 与 `:focus-visible` 只改背景色为 `--hs-brand`，不改宽度或 flex 占位，保证相邻列零像素位移且键盘焦点可见 |
 | E6 | `.entry-dot` | 8px 圆点、`--hs-brand`、无光晕，`translateY(4px)` 光学对齐；已读只把背景变透明，8px 栅格列保留不塌缩 |
 | E7 | `.entry[data-read="true"] .entry-title` | `color: var(--hs-ink-title-read); font-weight: 500`；不能退化成与摘要同级的 `ink-2` |
 | E8 | `.signin`、`.signin-card` | `.signin` 背景为 `ground` + `radial-gradient(..., var(--hs-brand-soft), transparent 70%)` 极淡品牌光晕；登录卡用 28px 圆角 + `glass-bg-strong` + `glass-filter-strong` + `glass-edge` + `elevation-2, glass-sheen`，光晕不承担控件对比度 |
 | E9 | `.article-body a` | `color: var(--hs-ink-1); text-decoration: underline; text-decoration-color: var(--hs-ink-4); text-underline-offset: 2px`；正文链接靠下划线而非品牌彩字识别 |
 | E10 | `::selection` | `background: var(--hs-brand-container); color: var(--hs-ink-1)`，不用高饱和大色块 |
-| E11 | `prefers-reduced-motion` | `.skeleton` 必须 `animation: none`，保留静态渐变；不要 `background-image: none`（见 5.9） |
+| E11 | `prefers-reduced-motion` | `.skeleton` 与 `.skeleton::after` 必须 `animation: none !important`，保留静态渐变；`.skeleton` 降为 `opacity: 0.7`；不要 `background-image: none`（见 5.9） |
 | E12 | `.switch` | 40×24、1px `--hs-stroke` 轨道边、`surface-3` 关态底；关态滑块用 `--hs-switch-knob-off`，保证 5:1 左右对比 |
 | E13 | `.choice-row button[aria-pressed="true"]` | 选中块 `surface` + `shadow-1` + 透明 1px 边；`:root[data-theme="dark"]` 与系统深色媒体查询下把 border-color 切到 `var(--hs-stroke)` |
 | E14 | `.rail-search-clear` | 保留 32px 外盒与伪元素扩热区，视觉圆点不撑出搜索框；触控目标满足 24px 下限 |
 | E15 | `.icon-btn` | 绘制 32×32（`--hs-control-h`）、圆角 8（`--hs-radius-md`）、`ink-3`，顶栏字形统一 20px；`::before { inset: -6px }` 扩热区到 44×44；开启态 `[aria-pressed="true"]` 用 `brand-container` 底 + `brand` 字，hover 用 `brand-soft`；press 非禁用态为 `row-selected` 底 + `ink-1` 字 + `scale(0.94)`（阅读工具栏内 press 为 `brand-soft` + `brand`） |
-| **白名单** | `.skeleton` | 允许唯一中性渐变：三色点 HSL 饱和度均为 0 且相邻明度差 ≤ 8%（`surface-2 → surface-3 → surface-2`，浅 97→94→97、深 18→20→18）。判据可判定新渐变是否合格，不靠「骨架屏例外」枚举 |
+| **白名单** | `.skeleton` | 允许唯一中性渐变：三色点 HSL 饱和度均为 0 且相邻明度差 ≤ 8%（`surface-2 → surface-3 → surface-2`，浅 97→94→97、深 18→20→18）；`::after` 扫光层也只用 `transparent` 与中性 `--hs-surface`。判据可判定新渐变是否合格，不靠「骨架屏例外」枚举 |
 
 ### 9.5 `::selection` 的已知弱点
 
@@ -685,7 +689,7 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 
 1. 不引入 CSS-in-JS 或组件库（Radix / shadcn / MUI）。
 2. 不在 React `style` 中写普通 CSS 属性（R10b）；只用自定义属性传几何值。
-3. 不引入外部图标库、图标 webfont 或手写 SVG 路径；图标只从 SF Symbols manifest 生成。
+3. 不引入运行时图标包、图标 webfont 或手写 SVG 路径；图标只从 `scripts/icons.mjs` 的 Remix Icon manifest 生成。
 4. 不恢复兼容前端、主题目录或 `HARK_WEB_DIR` / `HARK_THEME_DIR`；前端只有 `HARK_APP_DIR`。
 5. 不把 `/sync/state`、`/sync/delta`「修好」成 200（R3），不把未知 API 路由回落成 HTML 200（R2）。
 6. 不修改 `webapp/dist`（R7），不手改 `web/`。
@@ -702,7 +706,7 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 | 2 | `node scripts/check-tokens.mjs --strict` | `MISSING 0`、未标注 `UNUSED 0`（RESERVED 3：`--hs-text-34`、`--hs-brand-ring`、`--hs-tracking-caps`） |
 | 3 | `node scripts/check-inline-styles.mjs` | `no style attribute declares an ordinary CSS property` |
 | 4 | `node scripts/check-icon-rules.mjs` | `icon rules ok` |
-| 5 | `node scripts/icons.mjs check` | `sf-symbols.tsx matches manifest (70 glyphs)` |
+| 5 | `node scripts/icons.mjs check` | `remix-icons.tsx matches manifest (70 glyphs)` |
 | 6 | `node scripts/verify-accent.mjs` | 末尾 `FAILS: 0` |
 | 7 | `go vet ./...` 与 `go test ./...` | 9 个测试包全部通过 |
 | 8 | `go build -o dist/hark.exe ./cmd/hark && node scripts/verify.mjs` | `verified — 182 checks passed`（自带本地假源，不访问外网） |
@@ -728,16 +732,16 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 | 5 | `--hs-accent` 与 `--hs-brand` | **保留同源别名，不硬切删 `brand`** | `brand*` 在组件与样式表中仍有大量语义引用，别名保证改一处主题色全生效 |
 | 6 | `ink-4` 能否用在选中行 | **rail 禁止，列表可用** | rail 解析值上 ink-4 为 4.57（浅）/ 4.24（深），列表为 4.88 / 4.79 |
 | 7 | 已读标题用 `ink-2` 还是专用 token | **`--hs-ink-title-read`** | 未读 → 已读对比落差浅 1.75 / 深 1.82，并配合 600→500 字重 |
-| 8 | 抓取失败用 5px 红点还是三角字形 | **14px 三角字形（`SFExclamationmarkTriangle`）+ `--hs-warning`** | 5px 点与 8px 未读点、12px 锁同行时灰度下分不出；形状第一、颜色第二，不改成行背景或行高 |
+| 8 | 抓取失败用 5px 红点还是三角字形 | **14px 三角字形（`RiAlertLine`）+ `--hs-warning`** | 5px 点与 8px 未读点、12px 锁同行时灰度下分不出；形状第一、颜色第二，不改成行背景或行高 |
 | 9 | 触屏行内热区是否必须 44 | **独立按钮伪元素扩到 44；密集桌面行内按行高与 WCAG 24px 下限判** | 相邻行中心距有限，重叠热区归属无法定义 |
 | 10 | 响应式断点 | **1024 与 768** | 1025–1279 通过收窄列宽保住三栏；≤1024 侧栏变抽屉；≤768 列表与阅读交替 |
-| 11 | 行尾「更多」按钮 | **保留，coarse 常驻、fine 下 hover 与 `:focus-visible` 显示** | 触屏与键盘用户打开同一套菜单；用 `opacity` 而非 `display` 隐藏以保留 Tab 序列，不可见时 `pointer-events:none`；24×24 + `inset:-10px` 扩到 44×44 |
+| 11 | 行尾「更多」按钮 | **仅文章行保留（coarse 常驻、fine 下 hover 与 `:focus-visible` 显示）；订阅树行已移除** | 树行按钮会与右对齐的未读计数重叠，操作仍可经右键/菜单键与长按到达；文章行用 `opacity` 而非 `display` 隐藏以保留 Tab 序列，不可见时 `pointer-events:none`；24×24 + `inset:-10px` 扩到 44×44 |
 | 12 | `::selection` 用专用高亮还是 `brand-container` | **`--hs-brand-container`** | 1.10 / 1.29 的弱对比登记为已知弱点（9.5），不新造无依据色值 |
-| 13 | `.skeleton` 的 `linear-gradient` | **白名单允许，仅限中性低明度差渐变** | 目的是禁彩色底与装饰，不是禁手段；`reduced-motion` 停动画保留底 |
+| 13 | `.skeleton` 的 `linear-gradient` | **白名单允许，仅限中性低明度差渐变；扫光用 `::after` 的 `transform` 而不是 `background-position`** | 目的是禁彩色底与装饰，不是禁手段；`transform` 留在合成层，`reduced-motion` 停动画保留底 |
 | 14 | 深色分段选中块 | **加 1px `--hs-stroke` 描边** | 选中块与轨道只差 1.28:1；`#808080` 在两面上分别 3.88 / 3.20 |
 | 15 | 零引用语义 token（`--hs-success*` 等） | **删除** | 成功提示用普通 HUD Toast + `IconCheck`，不养空壳变量 |
-| 16 | 品牌标记是否换成 SF Symbol | **不换** | `BrandMark` 的 h + 信号弧是产品身份，不是工具栏图标；保留 512 网格 58 描边 |
-| 17 | 图标来源与状态字形 | **SF Symbols（`sf-symbols-lib`），70 glyph / 54 Icon，保留各自 viewBox，无光学位移；选中/开启切 Fill 实心、非选中切线框；一次性动作固定字形** | Apple HIG 图标族；避免状态只靠颜色表达，同时保持动作图标稳定 |
+| 16 | 品牌标记是否换成图标库字形 | **不换** | `BrandMark` 的 h + 信号弧是产品身份，不是工具栏图标；保留 512 网格 58 描边，亦符合 Remix Icon License v1.0 §3.3 |
+| 17 | 图标来源与状态字形 | **Remix Icon（`remixicon@4.9.1`，Remix Icon License v1.0），70 glyph / 54 Icon；原生 24×24 网格直接渲染、不二次缩放；`-line` / `-fill` 成对，选中/开启切 Fill 实心、非选中切线框；一次性动作固定字形；阅读原文用指南针、分享用托盘箭头以区分外链方框** | 统一网格与线宽消除紧裁 viewBox 造成的字形大小不一；避免状态只靠颜色表达，同时保持动作图标稳定且轮廓互不撞形 |
 | 18 | 分隔条加粗方式 | **绝对定位恒 2px，只切背景色** | `:hover` 与 `:focus-visible` 共用焦点线索，不产生亚像素重排 |
 | 19 | 登录页品牌表达 | **`.signin` 保留 `brand-soft` 淡径向光晕，卡片用 Liquid Glass** | 光晕不承担对比度；登录卡 28px 圆角 + glass strong |
 | 20 | 正文链接是否用品牌色 | **不用，正文墨色 + `ink-4` 下划线** | 品牌色保持未读与主行动语义；链接靠下划线识别（判据是有下划线，不是字色不同） |
@@ -754,6 +758,9 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 | 29 | 侧栏分组标题大小写与字距 | **标题式大小写（13px/600/ink-4），去掉 CSS `uppercase` 与 `--hs-tracking-caps`（标 `@reserved`）** | HIG Adopting Liquid Glass / Typography：列表与侧栏分组标题使用 title-style capitalization，不再全大写 |
 | 30 | 设置窗与对话框圆角及卡片嵌套 | **设置窗外 28px（`radius-2xl`）/ 内卡 16px（`radius-xl`）+ 不透明 `surface` 底；`.sheet-card` 16px；菜单 12px** | 同心圆角原则（外曲率 = 内缩 + 内曲率方向一致）；内容层表单卡片保持不透明纸面，不套玻璃 |
 | 31 | 降低透明度 / 增强对比度 / 无 backdrop-filter 支持 | **三项全部落地，集中在 tokens.css 与 app.css 末尾统一切换** | 原「无降低透明度专用降级」缺口已关闭；覆盖显式深色、跟随系统深色及 `backdrop-filter` 类选择器兜底 |
+| 32 | 生产环境展开/点击/弹窗/加载卡顿 | **大表面与带模糊的浮层入场只淡入（`fade-in`），不加 scale/translate；`.settings` 去掉 `backdrop-filter` 并改用不透明 `--hs-surface` 底（禁止底层文字透出）；`--hs-glass-filter-strong` 降到 `blur(24px)`；骨架扫光改 `transform`；滚动用缓存几何 + rAF 合并，列头改用容器 `data-scrolled`，toast 用根节点 `data-shell` 而非 `:has()`** | 避免每帧重采样背景模糊、重绘整块骨架与滚动时同步回流；保留 Apple 玻璃材质与减少动态/减少透明度降级 |
+| 33 | 设置导航图标与行几何 | **图标 16px，与 rail 树行同档；行几何复用 rail token（8px 内边距/间距、6px 圆角、14px/400 字重）** | 原先 20px 图标比 13px 标签大一圈，且间距/圆角与侧栏不成套 |
+| 34 | 侧栏树行是否保留行尾「更多」按钮 | **移除，仅文章行保留** | 按钮叠在右对齐未读计数上且与悬停态冲突；树行操作仍可经右键/菜单键与长按到达 |
 
 ---
 
@@ -826,8 +833,8 @@ CSP 是 `style-src 'self'`（R10b）：**所有 `backdrop-filter`、材质与颜
 | [ux-spec.md](ux-spec.md) | 体验规范全文：任务、站点地图、线框、流程、组件行为与验收；行业惯例对照（含 Material 字样）仅作说明 |
 | [account-management.md](account-management.md) | 账号管理：角色模型、权限矩阵、接口、落地批次 |
 | [account-preview.html](account-preview.html) | 账号与登录两个分区的可切换预览 |
-| [design-system-preview.html](design-system-preview.html) | 可切换主题与视口的视觉预览（token 与 SF Symbols 精灵均对齐源码） |
+| [design-system-preview.html](design-system-preview.html) | 可切换主题与视口的视觉预览（token 与 Remix Icon 精灵均对齐源码） |
 | `scripts/check-tokens.mjs` | token 完整性门禁（`--strict` 要求未使用 token 显式标 `@reserved`） |
 | `scripts/check-inline-styles.mjs` | CSP `style-src 'self'` 门禁：禁止 `style` 声明普通 CSS 属性 |
-| `scripts/icons.mjs`、`scripts/icons-preview.mjs` | SF Symbols 生成、manifest 校验与全量字形对照页 |
+| `scripts/icons.mjs`、`scripts/icons-preview.mjs` | Remix Icon 生成、manifest 校验与全量字形对照页 |
 | `scripts/verify-accent.mjs` | 5 套强调色色板在本文 2.2 纸面口径上的对比度门槛断言（`FAILS` 必须为 0） |
