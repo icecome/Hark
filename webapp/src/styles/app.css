@@ -58,9 +58,9 @@ button {
 
 /* ---------------------------------------------------------------- icons
  *
- * Every control glyph is an inline SVG from the vendored Material Symbols Rounded set at optical
- * weight 300 (see `webapp/src/components/icon-base.tsx`). Three rules keep the set coherent, and
- * they live here rather than inline so a glyph added later inherits them without being told:
+ * Every control glyph is an inline SVG from the vendored SF Symbols set (see
+ * `webapp/src/components/icon-base.tsx`). Three rules keep the set coherent, and they live here
+ * rather than inline so a glyph added later inherits them without being told:
  *
  *   1. No shrink. In a flex row an SVG is the one child with no intrinsic minimum, so it collapses
  *      first when a label is long. This is what broke the caret before it was pinned.
@@ -230,8 +230,11 @@ body.is-scroll-dragging {
  * No backdrop-filter in the drawer breakpoint below 1025px: there the rail is the topmost layer over
  * a scrim, so there is nothing behind it to blur and the filter would only cost a composite. */
 .rail {
-  /* 不透明 surface-2：半透明底叠什么无法预知，13px 文字对比度算不出来（规范 §2.1 / E1） */
-  background-color: var(--hs-surface-2);
+  /* Liquid Glass (regular, sidebar grade): Apple HIG Materials — sidebars take a more opaque
+   * regular glass than toolbars to preserve legibility. No sheen line on a full-height edge. */
+  background-color: var(--hs-glass-bg);
+  backdrop-filter: var(--hs-glass-filter);
+  -webkit-backdrop-filter: var(--hs-glass-filter);
 }
 
 /* ---------------------------------------------------------------- column dividers
@@ -323,9 +326,10 @@ body.is-resizing * {
 /* 与列表头、阅读头同高（56px）：三栏顶线必须落在同一条横线上，差 4px 比任何一条单独好看都更显眼。
  * 头部与搜索框、行板共用同一条 gutter，所以品牌方块、搜索框与每一行都从同一个左边缘开始。 */
 .rail-head {
-  display: flex;
+display: flex;
   align-items: center;
-  gap: var(--hs-space-1);
+  justify-content: space-between;
+  gap: var(--hs-space-2);
   height: var(--hs-column-head-h);
   padding: 0 var(--hs-rail-gutter);
   flex-shrink: 0;
@@ -334,9 +338,8 @@ body.is-resizing * {
 /* 头部的新增按钮收成 20px 的裸字形，不带图标按钮的 32px 板：32px 的板要么越过 gutter，要么让字形
  * 落在搜索框右边缘之内 6px，而这两个右边缘必须重合——眼睛比的是字形的光学边缘，不是可点击的盒子。 */
 .rail-head .icon-btn {
-  width: 20px;
-  height: 20px;
-  margin-right: 0;
+width: var(--hs-control-h);
+  height: var(--hs-control-h);
 }
 
 .brand {
@@ -355,13 +358,13 @@ body.is-resizing * {
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 27px;
-  height: 27px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--hs-radius-md);
   background-color: var(--hs-brand-fill);
   color: var(--hs-on-brand);
   flex-shrink: 0;
-  box-shadow: var(--hs-shadow-1);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2);
 }
 
 /* The wordmark is set in the reading face, not the interface face.
@@ -372,7 +375,7 @@ body.is-resizing * {
  * the interface's -0.014em closes the counters of the R and the e. */
 .brand-name {
   font-family: var(--hs-font-read);
-  font-size: var(--hs-text-17);
+  font-size: var(--hs-text-20);
   font-weight: 600;
   letter-spacing: -0.008em;
   white-space: nowrap;
@@ -387,7 +390,7 @@ body.is-resizing * {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  margin: 0 var(--hs-rail-gutter) var(--hs-space-2);
+  margin: 0 var(--hs-rail-gutter) var(--hs-space-1);
 }
 
 .rail-search-icon {
@@ -405,7 +408,7 @@ body.is-resizing * {
 
 /* A field with no outline at rest, on the row-hover grey.
  *
- * Fluent 2 draws a text field as an underline, MD3 gives it an outline, Apple fills it. The fill is
+ * Apple fills a text field rather than underlining it. The fill is
  * the only one that works on a translucent rail: an outline sits on top of the material, and a 1px
  * line on glass is exactly the furniture the tone step was meant to remove. The border exists from
  * the start and is transparent, so focus does not move the text by a pixel when it paints. */
@@ -414,7 +417,7 @@ body.is-resizing * {
   height: var(--hs-control-h);
   padding: 0 var(--hs-space-4);
   border: 1px solid transparent;
-  border-radius: var(--hs-radius-sm);
+  border-radius: var(--hs-radius-md);
   background-color: var(--hs-surface-3);
   font-size: var(--hs-text-13);
   outline: none;
@@ -491,22 +494,10 @@ body.is-resizing * {
  * cannot give five 11px captions even spacing, and layers / text / forum / image / video are five
  * clearly distinguishable shapes. */
 .view-row {
-  display: grid;
-  /* Five glyphs: "all views" plus the four content types. The track count has to match the button
-   * count exactly - a six-track grid with five buttons leaves an empty track on the right that
-   * reads as a broken layout, and a five-track grid with six buttons wraps the sixth onto a second
-   * row. lib/views.ts owns the count; this declaration mirrors it. */
+display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-auto-rows: 32px;
-  grid-auto-flow: row;
-  align-items: center;
-  /* No gap: `gap` shrinks each track and leaves the union short of the field's width, which is
-   * what put the last glyph inside the right edge. Spacing between the glyphs comes from the cell
-   * being wider than its 24px icon, not from a gutter between cells. */
+  grid-auto-rows: var(--hs-control-h);
   gap: 0;
-  /* Equal tracks, equal gaps. `minmax(0, 1fr)` rather than `1fr` so a caption can never inflate a
-   * track past the rail; the tracks are then identical and the glyphs are centred in them, so the
-   * spacing between neighbours is uniform by construction. */
   margin: 0 var(--hs-rail-gutter) var(--hs-space-2);
 }
 
@@ -533,8 +524,8 @@ body.is-resizing * {
    * is the gutter. */
   width: auto;
   min-width: 0;
-  height: 32px;
-  border-radius: var(--hs-radius-sm);
+  height: var(--hs-control-h);
+  border-radius: var(--hs-radius-md);
   color: var(--hs-ink-3);
   transition:
     color var(--hs-dur-1) var(--hs-ease-standard),
@@ -543,11 +534,11 @@ body.is-resizing * {
 
 /* A 32px cell is a 32px hit area, and these are the row's primary controls. The pseudo-element
  * widens the target to 44px vertically without changing the painted plate or the track widths -
- * the same trick `.row-more` uses, and the one ux-spec §10 lists as missing for this control. */
+ * the same trick `.row-more` uses. */
 .view-btn::before {
   content: "";
   position: absolute;
-  inset: -6px 0;
+  inset: -4px 0;
 }
 
 .view-btn:hover {
@@ -556,15 +547,12 @@ body.is-resizing * {
 }
 
 .view-btn[aria-pressed="true"] {
-  color: var(--hs-brand);
+color: var(--hs-brand);
+  background-color: var(--hs-brand-container);
 }
 
-/* The optical inset is a property of the Material Symbols path, not of the icon size, so the same
- * 0.09em applies at 24px as it did at 20px. Without it the first view icon's painted edge sat right
- * of the search field's icon above it, which is the visible symptom in the report. */
-.view-btn > svg {
-  margin-left: -0.09em;
-}
+/* SF Symbols carry their own bounding box and are centred by `preserveAspectRatio`, so the glyph
+ * needs no optical pull: the painted ink is already on the axis of its slot. */
 
 /* The first and last glyphs are inset by half a track, not pinned to the row's edges.
  *
@@ -581,6 +569,11 @@ body.is-resizing * {
  * Two lines were tried here and both were worse: a 10px caption under a 20px glyph inside a 30px
  * cell wrapped the row onto a second line, and a 44px cell pushed the subscription tree down
  * without making any glyph easier to tell apart. */
+
+.view-btn[aria-pressed="true"]:hover {
+  background-color: var(--hs-brand-soft);
+}
+
 .view-btn-label {
   display: none;
   font-size: var(--hs-text-11);
@@ -786,8 +779,8 @@ body.is-resizing * {
 
 /* The arrow carries the direction, so the word does not have to: "未读 ↓" is shorter than
  * "未读降序" and reads at a glance. It is a glyph from the same set as every other control, turned a
- * quarter rather than a second vendored path: `arrow_back` rotated is exactly Material's own up and
- * down arrow, so the direction costs no extra data and cannot drift from the set's weight. */
+ * quarter rather than adding a second symbol: the same arrow turned up or down reads as the sort
+ * direction, so it costs no extra glyph and cannot drift from the set's weight. */
 .view-sort-dir {
   transform: rotate(90deg);
 }
@@ -796,8 +789,8 @@ body.is-resizing * {
   transform: rotate(-90deg);
 }
 
-/* A group label is a caption, not a heading: 11px, 600, +0.06em tracking, upper case. MD3 calls
- * this the label-small role; the tracking is what keeps capitalised text legible at this size, and
+/* A group label is a caption, not a heading: 11px, 600, +0.06em tracking, upper case. The tracking
+ * is what keeps capitalised text legible at this size, and
  * the weight keeps it from vanishing into the material. */
 /* The label has no glyph, so it pays for the empty slot in its left padding. That single number
  * is what puts a section caption on the text axis instead of 24px to the left of the rows it
@@ -816,10 +809,10 @@ body.is-resizing * {
    * The four sides are written out because the rail body's own 8px of scroll padding sits outside
    * this box: a `0 ... 0 ...` shorthand left the caption at 48 instead of 40. */
   padding: 0 var(--hs-plate-pad) 0 calc(var(--hs-rail-text) - var(--hs-rail-icon-gap) - var(--hs-space-1));
-  font-size: var(--hs-text-12);
+  /* Adopting Liquid Glass (grouped lists): sidebar group titles use sentence case, not all caps,
+   * and drop the positive tracking. Chinese labels are unaffected; Latin labels stop shouting. */
+  font-size: var(--hs-text-13);
   font-weight: 600;
-  letter-spacing: var(--hs-tracking-caps);
-  text-transform: uppercase;
   color: var(--hs-ink-4);
 }
 
@@ -904,39 +897,52 @@ body.is-resizing * {
  *
  * The accent is still spent, but only where it means one thing: focus rings, the unread dot, a
  * filled primary button, and the five view glyphs. */
-.nav-item[aria-current="true"] {
-  background-color: var(--hs-row-selected);
-  color: var(--hs-ink-1);
-  font-weight: 500;
-}
+
 
 /* 行尾「更多」按钮（规范 §8.1）：触屏与键盘用户打开同一套菜单的入口。
-   指针粗粒度时常驻；精细指针（鼠标）下右键已可达，隐藏以免挤占窄 rail。 */
+   元素始终可 Tab 聚焦（display:grid + opacity:0，display:none 会把它移出 Tab 序列）；
+   不可见时关闭 pointer-events，避免挡住行尾文字与计数。 */
 .row-more {
   position: absolute;
   top: 50%;
   right: var(--hs-plate-pad);
   transform: translateY(-50%);
-  display: none;
+  display: grid;
   place-items: center;
   width: 24px;
   height: 24px;
   border-radius: var(--hs-radius-sm);
   color: var(--hs-ink-3);
+  opacity: 0;
+  pointer-events: none;
   transition:
     background-color var(--hs-dur-1) var(--hs-ease-standard),
-    color var(--hs-dur-1) var(--hs-ease-standard);
+    color var(--hs-dur-1) var(--hs-ease-standard),
+    opacity var(--hs-dur-1) var(--hs-ease-standard);
 }
 .row-more::before {
   content: "";
   position: absolute;
   inset: -10px; /* 24 + 20 = 44 热区 */
 }
-.row-more:hover { background-color: var(--hs-row-hover); color: var(--hs-ink-1); }
+.row-more:hover,
+.nav-row:hover .row-more,
+.entry:hover .row-more {
+  opacity: 1;
+  pointer-events: auto;
+  background-color: var(--hs-row-hover);
+  color: var(--hs-ink-1);
+}
+.row-more:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  background-color: var(--hs-row-hover);
+  color: var(--hs-ink-1);
+}
 /* nav-row 是定位上下文：更多按钮与 nav-item 是兄弟，避免 button 嵌套 button（非法 HTML）。 */
 .nav-row { position: relative; }
 @media (pointer: coarse) {
-  .row-more { display: grid; }
+  .row-more { opacity: 1; pointer-events: auto; }
   /* 为行尾按钮让位，避免文字被压住。文章行同样需要一个：按钮绝对定位在行尾，长标题会钻到它下面。 */
   .nav-row:has(.row-more) .nav-item { padding-right: var(--hs-space-5); }
   .entry:has(.row-more) .entry-open { padding-right: var(--hs-space-5); }
@@ -953,22 +959,10 @@ body.is-resizing * {
   color: var(--hs-ink-3);
 }
 
-/* Glyphs are pulled left inside their slot by the amount their own path is inset.
- *
- * Material Symbols paths sit on a 960-unit grid that the ink never fills, and every glyph leaves a
- * different margin: measured with getBBox over the rail's own icons, the search glass insets 97
- * units, an inbox 95, a chevron 101 and a star 124. Rendered at 16px that is 1.5 to 2.1 CSS px of
- * empty space on the left of every icon - and because the inset differs per glyph, aligning the
- * svg *boxes* made the ink ragged even after the boxes were aligned. This offset cancels the
- * average inset so the painted edge, not the element edge, sits on the axis.
- *
- * The value is in em, so it scales with the glyph: 0.09em is ~1.45px at 16px and ~1.1px at 13px.
- * This is a compromise by construction - a per-glyph value would need a lookup table that the next
- * icon added to the set would silently break. */
+/* SF Symbols sit on their own bounding box and are centred in the slot, so the rail's icons share
+ * one left axis without a per-glyph offset. */
 .nav-item .nav-icon > svg {
   flex-shrink: 0;
-  margin-left: -0.09em;
-  margin-right: 0.09em;
 }
 
 /* A feed's lettered mark fills its tile, so it needs no optical offset; the tile *is* the ink. */
@@ -977,8 +971,23 @@ body.is-resizing * {
   margin: 0;
 }
 
-.nav-item[aria-current="true"] .nav-icon {
-  color: var(--hs-ink-2);
+/* HIG Sidebars: on a neutral grey selection plate, the selected row's glyph takes the accent
+ * colour (Finder / Notes convention). Same rule for folder/site rows (.nav-row[aria-current]).
+ * Icon rule sits after the base .nav-item .nav-icon so ink-3 never wins by cascade order. */
+.nav-item[aria-current="true"],
+.nav-item[aria-current="true"]:hover {
+  background-color: var(--hs-row-selected);
+  color: var(--hs-ink-1);
+  font-weight: 500;
+}
+
+.nav-item[aria-current="true"] .nav-icon,
+.nav-row[aria-current="true"] .nav-caret-btn {
+  color: var(--hs-accent);
+}
+
+.nav-row[aria-current="true"]:hover {
+  background-color: var(--hs-row-selected);
 }
 
 /* The label takes the rest of the row. `text-indent` mirrors the icon slot on a row that has no
@@ -1068,23 +1077,7 @@ body.is-resizing * {
   transition: color var(--hs-dur-1) var(--hs-ease-standard);
 }
 
-/* The caret's ink is inset further than a star's.
- *
- * Measured on the rail: the star's first painted pixel lands at 13 and the caret's at 16.5, though
- * both sit in the same 16px slot. Two causes add up - the chevron path starts at x=295 of 960
- * (its ink is a wide chevron, not a left-aligned mark like a star) and the 0.09em optical offset
- * above is a star-sized value. The caret gets its own offset so its painted edge lands on the same
- * axis: -0.09em put it at 16.5, so a further 3.5px (0.22em at 16px) brings it to 13.
- *
- * This is the one glyph in the rail that needs a larger correction than the shared value, so it is
- * written here rather than folded into the shared rule - a shared rule that fit both would have to
- * move the star off its axis instead. */
-.nav-caret-btn > svg {
-  margin-left: -0.31em;
-}
-
-/* Rotating a chevron about its own centre keeps its bounding box, so the offset above holds in
- * both states: an open caret is the same width as a closed one turned 90 degrees. */
+/* Rotating a chevron about its own centre keeps its bounding box, so the caret turns in place. */
 
 .nav-caret-btn:hover {
   color: var(--hs-ink-1);
@@ -1193,12 +1186,12 @@ body.is-resizing * {
 
 /* The header has no bottom rule at rest.
  *
- * Fluent's depth rule is that a stroke appears when two surfaces need separating, not because a
- * region has a name. At rest the header and the list are the same white, so the boundary is stated
- * by the typography and the row's top edge; the moment a row scrolls under it, `is-scrolled` paints
- * the rule plus a 14px penumbra, which is the cue that says "there is content under here". Four
- * permanent horizontals (top bar, column head, footer, byline) turned the window into a table; this
- * leaves one, and only while it is doing work.
+ * Apple separates a toolbar from content with a hairline only while content is under it. At rest
+ * the header and the list share one surface, so the boundary is stated by the typography and the
+ * row's top edge; the moment a row scrolls under it, `is-scrolled` paints the rule plus a 14px
+ * penumbra, which is the cue that says "there is content under here". Four permanent horizontals
+ * (top bar, column head, footer, byline) turned the window into a table; this leaves one, and only
+ * while it is doing work.
  */
 /* 三栏列头统一 56px。
  *
@@ -1212,38 +1205,41 @@ body.is-resizing * {
   flex-shrink: 0;
   height: var(--hs-column-head-h);
   padding: 0 var(--hs-space-2);
-  background-color: var(--hs-surface);
+  background-color: var(--hs-glass-bar-bg);
+  backdrop-filter: var(--hs-glass-filter);
+  -webkit-backdrop-filter: var(--hs-glass-filter);
   border-bottom: 1px solid transparent;
   transition:
+    background-color var(--hs-dur-2) var(--hs-ease-standard),
     box-shadow var(--hs-dur-2) var(--hs-ease-standard),
     border-color var(--hs-dur-2) var(--hs-ease-standard);
 }
 
-/* The edge is driven by the list's own scroll box, not by state: .pane-head is a sibling of the
- * scroll area inside .pane, so :has() lets the header react to the content without a listener,
- * without a re-render, and without the two getting out of step after a route change. The
- * .is-scrolled class stays as the explicit arm for anything that sets it by hand. */
+/* Scroll edge effect (Adopting Liquid Glass): as rows pass beneath a toolbar, the glass grows
+ * more opaque rather than dropping a heavy shadow or showing hard-clipped text at its edge. */
 .pane:has(.entry-list[data-scrolled="true"]) .pane-head,
 .pane-head.is-scrolled {
+  background-color: var(--hs-glass-bar-scrolled);
   box-shadow: var(--hs-scroll-edge);
 }
 
-/* 17px/600 for the column title: MD3's title-medium sits at 16, Apple's Headline at 17, and 17 is
+/* 17px/600 for the column title: Apple's Headline, and 17 is
  * the size the article's byline is set against two columns over. -0.018em is the tracking Apple
  * applies from 17px up; below that the interface goes to zero. */
 .pane-title-row {
-  display: flex;
+display: flex;
   align-items: center;
   gap: var(--hs-space-1);
   height: var(--hs-control-h);
   flex: 1;
   min-width: 0;
-  padding: 0 var(--hs-space-1);
+  margin: 0;
+  padding: 0;
 }
 
 .pane-title {
   min-width: 0;
-  flex: 1;
+  flex: 0 1 auto;
   font-size: var(--hs-text-17);
   font-weight: 600;
   letter-spacing: -0.018em;
@@ -1253,9 +1249,12 @@ body.is-resizing * {
 }
 
 .pane-sub {
-  flex-shrink: 0;
-  font-size: var(--hs-text-11);
-  color: var(--hs-ink-4);
+flex-shrink: 0;
+  margin-left: 0;
+  margin-right: 0;
+  font-size: var(--hs-text-13);
+  font-weight: 400;
+  color: var(--hs-ink-3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1291,6 +1290,10 @@ body.is-resizing * {
   background-color: var(--hs-row-selected);
 }
 
+.entry[data-active="true"]:hover {
+  background-color: var(--hs-row-selected);
+}
+
 /* Four columns: the unread dot, the feed mark, the text, and the article's picture.
  *
  * The mark and the picture are siblings of the text rather than inline parts of it, which is what
@@ -1301,7 +1304,7 @@ body.is-resizing * {
  */
 .entry-open {
   display: grid;
-  grid-template-columns: 8px 36px minmax(0, 1fr);
+  grid-template-columns: 8px 32px minmax(0, 1fr);
   align-items: start;
   gap: var(--hs-space-1);
   width: 100%;
@@ -1314,17 +1317,17 @@ body.is-resizing * {
 /* A row with a picture gets a fourth track; a row without one keeps the three-track grid, so the
  * thumbnail column costs nothing on a text-only row. */
 .entry-open[data-has-thumb="true"] {
-  grid-template-columns: 8px 36px minmax(0, 1fr) 76px;
+  grid-template-columns: 8px 32px minmax(0, 1fr) 72px;
 }
 
 /* A list that does not draw read state has no unread-dot column: the gutter is only there to hold
  * the dot, and leaving it empty would indent the mark by a track that says nothing. */
 .entry-list.no-read-state .entry-open {
-  grid-template-columns: 36px minmax(0, 1fr);
+  grid-template-columns: 32px minmax(0, 1fr);
 }
 
 .entry-list.no-read-state .entry-open[data-has-thumb="true"] {
-  grid-template-columns: 36px minmax(0, 1fr) 76px;
+  grid-template-columns: 32px minmax(0, 1fr) 72px;
 }
 
 /* The unread marker: an 8px accent disc in the left gutter, which is how Apple Mail and
@@ -1357,10 +1360,10 @@ body.is-resizing * {
  * The inset ring is a 1px hairline rather than a fill: a filled grey square at 36px was a heavier
  * block than the headline beside it, and the ring gives the same edge with a quarter of the ink. */
 .entry-mark {
-  display: grid;
+display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--hs-radius-md);
   object-fit: cover;
   flex-shrink: 0;
@@ -1392,14 +1395,19 @@ body.is-resizing * {
  * takes the truncation; the time keeps its own width, because "4 小时前" split across two lines
  * would spill out of the band and over the headline below it. */
 .entry-meta {
-  display: flex;
+display: flex;
   align-items: center;
   gap: var(--hs-space-1);
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
-  font-size: var(--hs-text-11);
-  color: var(--hs-ink-4);
+  font-size: var(--hs-text-12);
+  line-height: 16px;
+  color: var(--hs-ink-3);
+}
+
+.entry[data-active="true"] .entry-meta {
+  color: var(--hs-ink-3);
 }
 
 .entry-meta > span:last-child {
@@ -1459,8 +1467,8 @@ body.is-resizing * {
  * each decide its own height turns forty rows into a mosaic. `object-fit: cover` fills the box
  * without distorting. The fade to 80% on a read row is the visual half of the ink step above. */
 .entry-thumb {
-  width: 76px;
-  height: 60px;
+width: 72px;
+  height: 48px;
   border-radius: var(--hs-radius-sm);
   object-fit: cover;
   background-color: var(--hs-surface-3);
@@ -2351,10 +2359,12 @@ body.is-resizing * {
   flex-shrink: 0;
   position: relative;
   z-index: 2;
-  background-color: var(--hs-surface);
-  /* 去玻璃：半透明头在内容滚过时其下颜色不可预测，无法验算对比度（规范 E4） */
+  background-color: var(--hs-glass-bar-bg);
+  backdrop-filter: var(--hs-glass-filter);
+  -webkit-backdrop-filter: var(--hs-glass-filter);
   border-bottom: 1px solid transparent;
   transition:
+    background-color var(--hs-dur-2) var(--hs-ease-standard),
     box-shadow var(--hs-dur-2) var(--hs-ease-standard),
     border-color var(--hs-dur-2) var(--hs-ease-standard);
 }
@@ -2362,6 +2372,7 @@ body.is-resizing * {
 /* Same wiring as the list header: the reader's scroll box states it, the glass bar reacts. */
 .reader:has(.reader-scroll[data-scrolled="true"]) .reader-head,
 .reader-head.is-scrolled {
+  background-color: var(--hs-glass-bar-scrolled);
   box-shadow: var(--hs-scroll-edge);
 }
 
@@ -2401,13 +2412,22 @@ body.is-resizing * {
   visibility: visible;
 }
 
-/* 图标组靠右。七个 32px 的控件共 224px，在阅读栏最窄的 380px 里仍留得下标题。 */
+/* 图标组靠右。Adopting Liquid Glass (Toolbars): group items that act on the same thing and keep
+ * related actions together — 收藏 / 提取 / 外链（文章本身）、已读 / 分享（动作）、复制（导出）三组，
+ * 组间 4px 间隙；常态不叠自定义胶囊背景，只让玻璃工具栏承载（Adopting Liquid Glass: remove custom
+ * toolbar backgrounds that interfere with the system material）。7 个 32px + 3×4px = 236px。 */
 .reader-tools {
   display: flex;
   align-items: center;
   gap: 0;
   margin-left: auto;
   flex-shrink: 0;
+}
+
+
+.reader-tools .icon-btn:active:not(:disabled) {
+  background-color: var(--hs-brand-soft);
+  color: var(--hs-brand);
 }
 
 .reader-scroll {
@@ -2435,7 +2455,7 @@ body.is-resizing * {
 /* The headline is set in the reading face at 32px, not the interface face at 34.
  *
  * Three decisions in one line: the face says "this is text, not chrome"; 32px is Apple's Large Title
- * radius where MD3's display-small is 36, and 32 is what fits a Chinese headline of 18 characters
+ * and is what fits a Chinese headline of 18 characters
  * into two lines at 680px; -0.021em is the tracking Apple applies at Large Title, which is the only
  * size where the serif's side bearings need pulling in. `text-wrap: balance` is worth its cost here
  * and nowhere else - it stops a two-line CJK headline breaking 3 characters before the end. */
@@ -2676,7 +2696,7 @@ body.is-resizing * {
   gap: var(--hs-space-1);
   height: var(--hs-control-h);
   padding: 0 var(--hs-space-2);
-  border-radius: var(--hs-radius-sm);
+  border-radius: var(--hs-radius-md);
   border: 1px solid var(--hs-line-2);
   background-color: var(--hs-surface);
   color: var(--hs-ink-1);
@@ -2694,7 +2714,7 @@ body.is-resizing * {
   background-color: var(--hs-surface-2);
 }
 
-/* A button shrinks to 98% while pressed, on top of the MD3 state layer.
+/* A button shrinks to 98% while pressed, on top of the fill step.
  *
  * The layer alone is the specification, but at 28px tall and 1px of border it changes so little
  * that a click reads as "nothing happened, then the result appeared". 2% is the smallest scale that
@@ -2742,16 +2762,16 @@ body.is-resizing * {
   color: var(--hs-ink-2);
 }
 
-/* L1 state layer, not a fill: a quiet button borrows the accent hue without competing with the
- * one primary action on the screen. */
+/* Secondary / cancel buttons (HIG Buttons): quiet neutral label, neutral hover fill, no accent
+ * wash — accent is reserved for primary actions, selection and unread. */
 .btn-quiet:hover {
-  background-color: var(--hs-brand-soft);
-  color: var(--hs-accent);
+  background-color: var(--hs-row-hover);
+  color: var(--hs-ink-1);
 }
 
 .btn-quiet:active {
-  background-color: var(--hs-brand-ring);
-  color: var(--hs-accent);
+  background-color: var(--hs-row-selected);
+  color: var(--hs-ink-1);
 }
 
 .btn-danger {
@@ -2772,7 +2792,7 @@ body.is-resizing * {
   font-size: var(--hs-text-12);
 }
 
-/* 32px box, 6px radius: MD3 icon-button, rounded to Apple's continuous curve.
+/* 32px box, 6px radius: an Apple icon button on its continuous curve.
  *
  * The press scale is the one motion on this element. 0.94 of 32px is a 1.9px shrink, which is the
  * smallest movement that still registers under a click and the largest that does not shift the row
@@ -2791,7 +2811,7 @@ body.is-resizing * {
   place-items: center;
   width: var(--hs-control-h);
   height: var(--hs-control-h);
-  border-radius: var(--hs-radius-sm);
+  border-radius: var(--hs-radius-md);
   color: var(--hs-ink-3);
   transition:
     background-color var(--hs-dur-1) var(--hs-ease-standard),
@@ -2803,7 +2823,46 @@ body.is-resizing * {
   content: "";
   position: absolute;
   inset: -6px;
-  border-radius: var(--hs-radius-sm);
+  border-radius: var(--hs-radius-md);
+}
+
+/* Unread filter icon: hollow dot at rest, solid dot when engaged (same 25.8px frame as its siblings). */
+.unread-filter-fill {
+  display: none;
+}
+.icon-btn[aria-pressed="true"] .unread-filter-outline {
+  display: none;
+}
+.icon-btn[aria-pressed="true"] .unread-filter-fill {
+  display: block;
+}
+
+/* Refresh button while a feed reload is in flight: keep the glyph spinning on a 1s linear loop. */
+.icon-btn[data-loading="true"] svg {
+  animation: hs-spin 0.9s linear infinite;
+}
+@keyframes hs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Toolbar groups: 8px between siblings inside a group, 16px between groups. */
+.tool-group {
+display: flex;
+  align-items: center;
+  gap: 0;
+}
+.tool-group + .tool-group {
+margin-left: var(--hs-space-1);
+}
+
+.pane-actions {
+display: flex;
+  align-items: center;
+  gap: 0;
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .icon-btn:hover {
@@ -2811,7 +2870,9 @@ body.is-resizing * {
   color: var(--hs-ink-1);
 }
 
-.icon-btn:active {
+.icon-btn:active:not(:disabled) {
+  background-color: var(--hs-row-selected);
+  color: var(--hs-ink-1);
   transform: scale(var(--hs-press-scale));
 }
 
@@ -2842,7 +2903,7 @@ body.is-resizing * {
 }
 
 .field > label {
-  font-size: var(--hs-text-12);
+  font-size: var(--hs-text-13);
   font-weight: 550;
   color: var(--hs-ink-2);
 }
@@ -2911,7 +2972,7 @@ textarea.input {
 }
 
 .hint {
-  font-size: var(--hs-text-11);
+  font-size: var(--hs-text-12);
   color: var(--hs-ink-4);
 }
 
@@ -2980,10 +3041,12 @@ textarea.input {
   top: var(--picker-y, 0px);
   width: var(--picker-w, auto);
   max-height: var(--picker-max-h, none);
-  border: 1px solid var(--hs-line);
+  border: 1px solid var(--hs-glass-edge);
   border-radius: var(--hs-radius-lg);
-  background-color: var(--hs-surface);
-  box-shadow: var(--hs-elevation-1);
+  background-color: var(--hs-glass-bg-strong);
+  backdrop-filter: var(--hs-glass-filter-strong);
+  -webkit-backdrop-filter: var(--hs-glass-filter-strong);
+  box-shadow: var(--hs-elevation-1), var(--hs-glass-sheen);
   animation: ctx-in var(--hs-dur-1) var(--hs-ease-enter);
   transform-origin: top center;
 }
@@ -3004,7 +3067,7 @@ textarea.input {
 }
 
 .picker-item[data-active="true"] {
-  background-color: var(--hs-surface-3);
+  background-color: var(--hs-menu-highlight);
 }
 
 /* Creating a folder is an action, not a value: it takes the accent ink so it reads as "this will
@@ -3053,10 +3116,12 @@ textarea.input {
   left: var(--ctx-x, 0px);
   top: var(--ctx-y, 0px);
   visibility: var(--ctx-visibility, visible);
-  border: 1px solid var(--hs-line);
+  border: 1px solid var(--hs-glass-edge);
   border-radius: var(--hs-radius-lg);
-  background-color: var(--hs-surface);
-  box-shadow: var(--hs-elevation-1);
+  background-color: var(--hs-glass-bg-strong);
+  backdrop-filter: var(--hs-glass-filter-strong);
+  -webkit-backdrop-filter: var(--hs-glass-filter-strong);
+  box-shadow: var(--hs-elevation-1), var(--hs-glass-sheen);
   animation: ctx-in var(--hs-dur-1) var(--hs-ease-enter);
   transform-origin: top left;
 }
@@ -3111,8 +3176,19 @@ textarea.input {
   transition: background-color var(--hs-dur-1) var(--hs-ease-standard);
 }
 
-.ctx-item[data-active="true"] {
-  background-color: var(--hs-surface-3);
+/* HIG Menus / Buttons: a highlighted menu row inverts onto the accent fill (macOS menu
+ * convention), which also makes keyboard ArrowUp/ArrowDown unambiguous without relying on a
+ * hair-thin grey difference. `data-active` already tracks pointer hover AND arrow keys. */
+.ctx-item[data-active="true"]:not(:disabled) {
+  background-color: var(--hs-brand-fill);
+  color: var(--hs-on-brand);
+}
+
+.ctx-item[data-active="true"]:not(:disabled) .ctx-icon,
+.ctx-item[data-active="true"]:not(:disabled) .ctx-check,
+.ctx-item[data-active="true"]:not(:disabled) .ctx-key,
+.ctx-item[data-active="true"]:not(:disabled) .ctx-chevron {
+  color: var(--hs-on-brand);
 }
 
 .ctx-item:disabled {
@@ -3188,7 +3264,7 @@ textarea.input {
   z-index: 40;
   display: flex;
   justify-content: flex-end;
-  background-color: rgb(0 0 0 / 0.28);
+  background-color: var(--hs-scrim);
   animation: fade-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
@@ -3197,9 +3273,11 @@ textarea.input {
   flex-direction: column;
   width: min(560px, 100%);
   height: 100%;
-  background-color: var(--hs-surface);
-  border-left: 1px solid var(--hs-line);
-  box-shadow: var(--hs-elevation-2);
+  background-color: var(--hs-glass-bg-strong);
+  backdrop-filter: var(--hs-glass-filter-strong);
+  -webkit-backdrop-filter: var(--hs-glass-filter-strong);
+  border-left: 1px solid var(--hs-glass-edge);
+  box-shadow: var(--hs-elevation-2), var(--hs-glass-sheen);
   animation: slide-in var(--hs-dur-3) var(--hs-ease-enter);
 }
 
@@ -3290,9 +3368,9 @@ textarea.input {
    * over the corner, so the card reads as "rounded on top, square at the bottom". Every other
    * rounded container in this file (.settings, .card) already clips; this one was the exception. */
   overflow: hidden;
-  border: 1px solid var(--hs-line);
-  border-radius: var(--hs-radius-lg);
-  box-shadow: var(--hs-elevation-2);
+  border: 1px solid var(--hs-glass-edge);
+  border-radius: var(--hs-radius-xl);
+  box-shadow: var(--hs-elevation-2), var(--hs-glass-sheen);
   animation: dialog-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
@@ -3315,8 +3393,7 @@ textarea.input {
  * sits, and it is where the eye already is after reading a form top to bottom; a row pinned to the
  * left makes the commit action the furthest thing from that edge, and every surface that did it
  * looked like it belonged to a different product. Cancel sits to its left, which is the order both
- * macOS and Material use: the destructive-ish choice is never under the pointer that just finished
- * typing.
+ * macOS uses: the destructive-ish choice is never under the pointer that just finished typing.
  */
 .dialog-actions {
   display: flex;
@@ -3453,7 +3530,7 @@ textarea.input {
  *
  * A segmented control, not a `<select>`: the four views are the product's own taxonomy and the
  * glyph is what tells them apart, so the choice has to be visible before it is opened. Selection is
- * the accent plate rather than the primary fill — the same MD3 rule the theme picker follows, so a
+ * the accent plate rather than the primary fill — the same rule the theme picker follows, so a
  * stored preference does not look like an action waiting to be pressed.
  */
 .view-choice {
@@ -3466,12 +3543,12 @@ textarea.input {
 .view-choice-btn {
   display: grid;
   justify-items: center;
-  gap: 0;
+  gap: var(--hs-space-1);
   padding: var(--hs-space-1) 0;
-  border-radius: var(--hs-radius-sm);
+  border-radius: var(--hs-radius-md);
   color: var(--hs-ink-3);
-  font-size: var(--hs-text-11);
-  line-height: 1.2;
+  font-size: var(--hs-text-12);
+  line-height: 16px;
   transition:
     background-color var(--hs-dur-1) var(--hs-ease-standard),
     color var(--hs-dur-1) var(--hs-ease-standard);
@@ -3498,7 +3575,7 @@ textarea.input {
 
 /* ---------------------------------------------------------------- settings modal
  *
- * A large centred window over a dimmed reader, the shape Folo and Outlook both use: wide enough
+ * A large centred window over a dimmed reader: wide enough
  * for a two-column layout (section rail plus pane) but still visibly a layer over the reading
  * screen, so it reads as "adjust something, then come back" rather than a separate destination.
  * The reader stays mounted underneath, so closing returns to the same article and scroll position.
@@ -3511,7 +3588,7 @@ textarea.input {
   display: grid;
   place-items: center;
   padding: var(--hs-space-3);
-  background-color: rgb(0 0 0 / 0.36);
+  background-color: var(--hs-scrim);
   animation: fade-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
@@ -3524,10 +3601,14 @@ textarea.input {
   width: min(1040px, 100%);
   height: min(720px, 100%);
   overflow: hidden;
-  border: 1px solid var(--hs-line);
-  border-radius: var(--hs-radius-xl);
-  background-color: var(--hs-surface);
-  box-shadow: var(--hs-elevation-2);
+  border: 1px solid var(--hs-glass-edge);
+  /* Concentric corners (Adopting Liquid Glass): 28px sheet radius, with 8px inset + 16px card
+   * radius (--hs-radius-xl) so nested .card curves stay parallel to the container. */
+  border-radius: var(--hs-radius-2xl);
+  background-color: var(--hs-glass-bg-strong);
+  backdrop-filter: var(--hs-glass-filter-strong);
+  -webkit-backdrop-filter: var(--hs-glass-filter-strong);
+  box-shadow: var(--hs-elevation-2), var(--hs-glass-sheen);
   animation: modal-in var(--hs-dur-2) var(--hs-ease-enter);
 }
 
@@ -3541,32 +3622,32 @@ textarea.input {
    * the title by 8px. */
   padding: 0 var(--hs-space-2) 0 var(--hs-space-3);
   border-bottom: 1px solid var(--hs-line);
-  background-color: var(--hs-surface);
+  background-color: transparent;
   flex-shrink: 0;
 }
 
 .settings-head h1 {
   margin: 0;
   flex: 1;
-  font-size: var(--hs-text-15);
+  font-size: var(--hs-text-17);
   font-weight: 650;
   letter-spacing: var(--hs-tracking-heading);
 }
 
 .settings-body {
   display: grid;
-  grid-template-columns: 208px minmax(0, 1fr);
+  grid-template-columns: 216px minmax(0, 1fr);
   min-height: 0;
 }
 
 .settings-nav {
   min-height: 0;
   border-right: 1px solid var(--hs-line);
-  background-color: var(--hs-surface-2);
+  background-color: transparent;
 }
 
 .settings-nav .scroll-view {
-  padding: var(--hs-space-2) var(--hs-space-1);
+  padding: var(--hs-space-2);
 }
 
 .settings-nav-item {
@@ -3574,9 +3655,9 @@ textarea.input {
   align-items: center;
   gap: var(--hs-space-1);
   width: 100%;
-  height: 32px;
+  height: var(--hs-control-h);
   padding: 0 var(--hs-space-1);
-  border-radius: var(--hs-radius-sm);
+  border-radius: var(--hs-radius-md);
   font-size: var(--hs-text-13);
   color: var(--hs-ink-2);
   text-align: left;
@@ -3590,23 +3671,27 @@ textarea.input {
   color: var(--hs-ink-1);
 }
 
-/* The selected section uses the window's one row-selection vocabulary: a neutral plate, ink-1 and a
- * 100-weight step, exactly like a rail row. It used to put accent ink on that neutral plate, which
- * is two idioms at once — the plate said "row", the ink said "control" — and it spent accent on a
- * surface the accent budget keeps it away from. */
+/* Settings section list uses the same sidebar idiom as the rail: neutral plate, medium weight,
+ * accent glyph on the current item so current location has both a shape and an icon cue. */
 .settings-nav-item[aria-current="page"] {
   background-color: var(--hs-row-selected);
   color: var(--hs-ink-1);
   font-weight: 500;
 }
 
+.settings-nav-item[aria-current="page"]:hover {
+  background-color: var(--hs-row-selected);
+}
+
 .settings-nav-item svg {
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
   color: var(--hs-ink-3);
 }
 
 .settings-nav-item[aria-current="page"] svg {
-  color: var(--hs-ink-2);
+  color: var(--hs-accent);
 }
 
 .settings-main {
@@ -3614,7 +3699,7 @@ textarea.input {
 }
 
 .settings-main .scroll-view {
-  padding: var(--hs-space-3) var(--hs-space-4) 72px;
+  padding: var(--hs-space-3) var(--hs-space-4) 80px;
 }
 
 .settings-content {
@@ -3626,7 +3711,7 @@ textarea.input {
 }
 
 .settings-pane-title {
-  margin: 0;
+  margin: 0 0 var(--hs-space-3);
   font-size: var(--hs-text-24);
   font-weight: 650;
   letter-spacing: var(--hs-tracking-title);
@@ -3639,29 +3724,30 @@ textarea.input {
  * `top:50%` + `translateY(-50%)` is banned: the on state needs translateX and two transforms
  * overwrite each other. */
 .switch {
-  position: relative;
+position: relative;
   box-sizing: border-box;
   width: 40px;
   height: 24px;
   flex-shrink: 0;
   border: 1px solid var(--hs-stroke);
-  border-radius: 999px;
+  border-radius: var(--hs-radius-pill);
   background-color: var(--hs-surface-3);
   transition: background-color var(--hs-dur-2) var(--hs-ease-standard);
 }
 
-.switch[aria-checked="true"] {
+.switch[aria-checked="true"] { border-color: var(--hs-brand-fill);
   background-color: var(--hs-brand-fill);
 }
 
 .switch-knob {
-  position: absolute;
+position: absolute;
   box-sizing: border-box;
   top: 3px;
   left: 3px;
   width: 16px;
   height: 16px;
-  border-radius: 999px;
+  border-radius: var(--hs-radius-pill);
+  box-shadow: var(--hs-shadow-1);
   background-color: var(--hs-switch-knob-off);
   transition:
     transform var(--hs-dur-2) var(--hs-ease-standard),
@@ -3669,7 +3755,7 @@ textarea.input {
 }
 
 .switch[aria-checked="true"] .switch-knob {
-  background-color: var(--hs-switch-knob-on);
+background-color: var(--hs-switch-knob-on);
   transform: translateX(16px);
 }
 
@@ -3679,6 +3765,9 @@ textarea.input {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .icon-btn[data-loading="true"] svg {
+    animation: none;
+  }
   .switch,
   .switch-knob {
     transition: none;
@@ -3718,7 +3807,7 @@ textarea.input {
 
 .feed-table-row {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) 120px 72px 72px 160px;
+  grid-template-columns: 24px minmax(0, 1fr) 128px 72px 72px 168px;
   align-items: center;
   gap: var(--hs-space-1);
   padding: var(--hs-space-1) var(--hs-space-2);
@@ -3888,7 +3977,7 @@ textarea.input {
  * the rail states the tab and the edit sheet still sets it. */
 @media (max-width: 1000px) {
   .feed-table-row {
-    grid-template-columns: 18px minmax(0, 1fr) 104px 72px 160px;
+    grid-template-columns: 24px minmax(0, 1fr) 104px 72px 168px;
   }
 
   .feed-table-row > :nth-child(4) {
@@ -3935,21 +4024,22 @@ textarea.input {
 }
 
 .section-title {
-  margin: 0 0 var(--hs-space-1);
-  font-size: var(--hs-text-13);
-  font-weight: 650;
+margin: 0 0 var(--hs-space-1);
+  font-size: var(--hs-text-15);
+  font-weight: 600;
   letter-spacing: var(--hs-tracking-heading);
 }
 
 .section-desc {
-  margin: 0 0 var(--hs-space-2);
-  font-size: var(--hs-text-12);
+margin: 0 0 var(--hs-space-2);
+  font-size: var(--hs-text-13);
   color: var(--hs-ink-3);
   line-height: var(--hs-leading-snug);
 }
 
-/* An MD3 outlined card: 12px corner, one hairline, no shadow. Elevation here would be a shadow on
- * a surface that already sits on a recessed panel, which is two cues for one step. */
+/* A grouped card inside the settings window: 12px corner, one hairline, no shadow. Elevation
+ * here would be a shadow on a surface that already sits on a glass panel, which is two cues for
+ * one step. */
 .card {
   border: 1px solid var(--hs-line);
   border-radius: var(--hs-radius-lg);
@@ -3957,11 +4047,19 @@ textarea.input {
   overflow: hidden;
 }
 
+/* Inside a glass settings sheet (24px radius, 8px inset) the card uses a 16px concentric radius
+ * (24 - 8 = 16) and stays an opaque paper surface so form labels and text never read through glass. */
+.settings .card {
+  border-color: var(--hs-line);
+  border-radius: var(--hs-radius-xl);
+  background-color: var(--hs-surface);
+}
+
 .row-between {
-  display: flex;
+display: flex;
   align-items: center;
   gap: var(--hs-space-2);
-  padding: var(--hs-space-2) var(--hs-space-2);
+  padding: var(--hs-space-2);
 }
 
 .row-between + .row-between {
@@ -3997,19 +4095,18 @@ textarea.input {
 }
 
 .row-title {
-  font-size: var(--hs-text-13);
-  font-weight: 550;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+font-size: var(--hs-text-14);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--hs-ink-1);
+  overflow-wrap: break-word;
 }
 
 .row-sub {
-  font-size: var(--hs-text-11);
-  color: var(--hs-ink-4);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+margin-top: 4px;
+  font-size: var(--hs-text-13);
+  line-height: 20px;
+  color: var(--hs-ink-3);
 }
 
 .feed-row {
@@ -4070,27 +4167,23 @@ textarea.input {
  * picker's: on an 8px grid the only legal value below 8 is 0, and a tray that hugs its segments is
  * the shape a segmented control has anyway. The selected segment is still told apart by the plate. */
 .choice-row {
-  display: flex;
+display: inline-flex;
   gap: 0;
   padding: 0;
-  border-radius: var(--hs-radius-sm);
+  border-radius: var(--hs-radius-md);
   background-color: var(--hs-surface-3);
 }
 
 .choice-row button {
-  height: var(--hs-control-h-sm);
-  padding: 0 var(--hs-space-1);
-  border-radius: var(--hs-radius-xs);
-  font-size: var(--hs-text-12);
+height: var(--hs-control-h);
+  padding: 0 var(--hs-space-2);
+  border-radius: var(--hs-radius-md);
+  font-size: var(--hs-text-13);
   color: var(--hs-ink-3);
-  transition:
-    background-color var(--hs-dur-1) var(--hs-ease-standard),
-    color var(--hs-dur-1) var(--hs-ease-standard),
-    box-shadow var(--hs-dur-1) var(--hs-ease-standard);
 }
 
-/* A segmented control follows MD3: the selected segment is the tonal container, not the primary
- * fill. A solid accent chip inside a grey tray made the control the loudest thing in the settings
+/* A segmented control follows Apple's rule: the selected segment is a raised neutral plate, not the
+ * primary fill. A solid accent chip inside a grey tray made the control the loudest thing in the settings
  * pane, and it borrowed the fill that belongs to a primary button - so a two-state preference looked
  * like an action waiting to be pressed. The weight step goes with it: a selection that changes the
  * label's weight reflows the label, and the state is the plate's job. */
@@ -4098,7 +4191,18 @@ textarea.input {
   background-color: var(--hs-surface);
   color: var(--hs-ink-1);
   box-shadow: var(--hs-shadow-1);
-  border: 1px solid transparent; /* 深色下改为 --hs-stroke（规范 §5.4 / E13） */
+  border: 1px solid transparent;
+}
+
+/* 深色选中块与轨道的明度差太小，用控件描边补足边界（规范 §5.4 / E13）。 */
+:root[data-theme="dark"] .choice-row button[aria-pressed="true"] {
+  border-color: var(--hs-stroke);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .choice-row button[aria-pressed="true"] {
+    border-color: var(--hs-stroke);
+  }
 }
 
 .choice-row button[aria-pressed="true"] svg {
@@ -4581,8 +4685,8 @@ textarea.input {
 }
 
 .skeleton-mark {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--hs-radius-md);
 }
 
@@ -4658,16 +4762,18 @@ textarea.input {
   max-width: 460px;
   padding: var(--hs-space-1) var(--hs-space-2);
   border-radius: var(--hs-radius-pill);
-  background-color: var(--hs-ink-1);
+  background-color: var(--hs-glass-hud-bg);
+  backdrop-filter: var(--hs-glass-filter-strong);
+  -webkit-backdrop-filter: var(--hs-glass-filter-strong);
   color: var(--hs-ink-inverse);
   font-size: var(--hs-text-12);
-  box-shadow: var(--hs-elevation-1);
+  box-shadow: var(--hs-elevation-1), var(--hs-glass-sheen);
   animation: toast-in var(--hs-dur-3) var(--hs-ease-enter);
 }
 
 .toast[data-kind="error"] {
-  background-color: var(--hs-danger);
-  color: #fff;
+  background-color: var(--hs-danger-container);
+  color: var(--hs-danger);
 }
 
 /* ---------------------------------------------------------------- sign in */
@@ -4685,10 +4791,12 @@ textarea.input {
 .signin-card {
   width: min(360px, 100%);
   padding: var(--hs-space-4);
-  border: 1px solid var(--hs-line);
+  border: 1px solid var(--hs-glass-edge);
   border-radius: var(--hs-radius-2xl);
-  background-color: var(--hs-surface);
-  box-shadow: var(--hs-elevation-1);
+  background-color: var(--hs-glass-bg-strong);
+  backdrop-filter: var(--hs-glass-filter-strong);
+  -webkit-backdrop-filter: var(--hs-glass-filter-strong);
+  box-shadow: var(--hs-elevation-2), var(--hs-glass-sheen);
 }
 
 .signin-brand {
@@ -4801,7 +4909,7 @@ textarea.input {
    * template at this breakpoint would silently ignore the dividers. The resize effect already
    * pulls the columns in when the window is this narrow. */
   .article {
-    padding: var(--hs-space-4) var(--hs-space-3) 96px;
+    padding: var(--hs-space-4) var(--hs-space-3) 80px;
   }
 
   .article-title {
@@ -4875,7 +4983,7 @@ textarea.input {
     position: fixed;
     inset: 0;
     z-index: 20;
-    background-color: rgb(0 0 0 / 0.24);
+    background-color: var(--hs-scrim);
   }
 
   .rail-toggle {
@@ -4977,7 +5085,7 @@ textarea.input {
   }
 
   .article {
-    padding: var(--hs-space-3) var(--hs-space-3) 72px;
+    padding: var(--hs-space-3) var(--hs-space-3) 80px;
   }
 
   .article-title {
@@ -5092,11 +5200,11 @@ textarea.input {
 .tag {
   display: inline-flex;
   align-items: center;
-  height: 18px;
+  height: 24px;
   padding: 0 var(--hs-space-1);
   border: 1px solid var(--hs-line-2);
   border-radius: var(--hs-radius-sm);
-  font-size: var(--hs-text-11);
+  font-size: var(--hs-text-12);
   font-weight: 550;
   color: var(--hs-ink-3);
   white-space: nowrap;
@@ -5574,7 +5682,7 @@ textarea.input {
   display: flex;
   align-items: center;
   gap: var(--hs-space-1);
-  padding: 6px 10px;
+  padding: var(--hs-space-1);
   font-size: var(--hs-text-12);
   cursor: pointer;
 }
@@ -5638,4 +5746,60 @@ textarea.input {
 
 .add-feed-sheet {
   width: min(480px, 100%);
+}
+
+/* Fallback for engines without backdrop-filter: raise glass alpha so chrome stays legible
+ * without sampling. Never used on iOS/macOS modern WebKit/Chromium, which both ship it. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --hs-glass-bg: #F4F4F6;
+    --hs-glass-bar-bg: #F6F6F8;
+    --hs-glass-bar-scrolled: #F3F3F5;
+    --hs-glass-bg-strong: #F8F8FA;
+  }
+
+  :root[data-theme="dark"] {
+    --hs-glass-bg: #272729;
+    --hs-glass-bar-bg: #252527;
+    --hs-glass-bar-scrolled: #272729;
+    --hs-glass-bg-strong: #2A2A2C;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]):not([data-theme="dark"]) {
+      --hs-glass-bg: #272729;
+      --hs-glass-bar-bg: #252527;
+      --hs-glass-bar-scrolled: #272729;
+      --hs-glass-bg-strong: #2A2A2C;
+    }
+  }
+}
+
+/* Hard stop for backdrop sampling under Reduce Transparency on any element that still opts into
+ * its own filter token, so custom token specificity can never re-enable glass blur. */
+@media (prefers-reduced-transparency: reduce) {
+  .rail,
+  .pane-head,
+  .reader-head,
+  .ctx-menu,
+  .sheet,
+  .settings,
+  .toast {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --hs-glass-bg-strong: #FAFAFC;
+  }
+  :root[data-theme="dark"] {
+    --hs-glass-bg-strong: #2C2C2E;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]):not([data-theme="dark"]) {
+      --hs-glass-bg-strong: #2C2C2E;
+    }
+  }
 }

@@ -1,18 +1,22 @@
 /*
- * Hark design tokens — Apple HIG × Material Design 3.
+ * Hark design tokens — Apple Human Interface Guidelines × Liquid Glass (macOS 26).
  *
  * Division of labour:
  *
- *   Colour     MD3 roles. Every surface is a named tone of one neutral ramp, and the accent is a
- *              single hue with container / on-container pairs. Components ask for a role
- *              (`--hs-surface-2`, `--hs-on-accent`), never for a hex.
- *   Structure  Apple HIG. Hairline separators instead of boxes, generous radii, an 8px grid, and
- *              chrome that stays quiet so the article is the only loud thing on screen.
+ *   Colour     Apple system roles. One neutral surface ramp, one accent hue with container /
+ *              on-container pairs. Components ask for a role (`--hs-surface-2`, `--hs-on-brand`),
+ *              never for a hex.
+ *   Material   Liquid Glass. Chrome that floats above content is a translucent layer: a tinted
+ *              fill, a blur + saturate backdrop filter, a specular hairline and a soft ambient
+ *              shadow. The values live under `--hs-glass-*` so light and dark tune the material
+ *              separately.
+ *   Structure  Apple HIG. Hairline separators instead of boxes, generous continuous radii, an
+ *              8px grid, and chrome that stays quiet so the article is the only loud thing on
+ *              screen.
  *   Type       Apple's optical scale for the interface, a serif for the reading column. The reader
  *              is the product, so body copy gets its own family, measure and line-height.
  *
- * The namespace is `--hs-` (hark studio) rather than `--hk-`, so a stale theme file served from
- * /theme cannot shadow these values.
+ * The namespace is `--hs-` (hark studio).
  */
 
 :root {
@@ -20,19 +24,14 @@
 
   /* ---------------------------------------------------------------- accent
    *
-   * Apple system blue. `#0071e3` is the shade that holds 4.5:1 against white for text; `#007aff`
-   * is the iOS fill and reads too light at small sizes on a white surface.
-   */
-  /* The ink values and the fill values are separate jobs, so they are separate tokens:
+   * Apple system blue, split by job rather than by shade:
    *
-   *   --hs-accent       text on a surface, a hairline, a 6px dot. Must clear 4.5:1 on every surface
-   *                     it lands on, which is surface-3/4 as well as white, so it is the darker
-   *                     #005cb8 (6.52 on white, 5.05 on surface-4).
-   *   --hs-accent-fill  a filled plate - primary button, switch track, brand tile. Nothing is read
-   *                     on top of it except --hs-on-accent, which clears 6.29 there.
+   *   --hs-accent       ink: text, icons, the 8px unread dot. Clears 4.5:1 on every text surface
+   *                     including surface-3 and the resolved selected rows.
+   *   --hs-accent-fill  fill: primary button, switch track, brand tile. Carries --hs-on-brand,
+   *                     which clears 4.5:1 on the fill and its hover state.
    *
-   * #0071e3 was doing both jobs. As ink it failed at 3.64 on surface-4 and 4.31 on the sidebar's
-   * ground; as a pale container treatment it left --hs-ink-4 near 3:1.
+   * Dark lifts the ink for dark surfaces and pairs the brighter fill with dark ink on top.
    */
   /* The seven editable roles. `useAppearance` writes these as inline properties on :root when a
    * colour is chosen; the values below are the default (blue) fallback before React mounts. */
@@ -53,6 +52,40 @@
   --draft-color: var(--hs-accent-swatch);
   --plane-hue: 208;
 
+  /* Geometry that a component measures at runtime and hands to CSS through a custom property.
+   *
+   * The same rule as `--draft-color` above: every name a stylesheet reads in `var()` is declared
+   * here, even though the value is always replaced before first paint. `check-tokens.mjs` treats a
+   * `var()` as a required declaration regardless of whether a fallback is written, so a property
+   * that only ever arrives through `setProperty()` fails the gate unless it is declared. The
+   * declarations are therefore the contract, not the default: keep them in step with the names the
+   * components write and with the fallbacks in app.css.
+   *
+   *   --ctx-*       ContextMenu placement, from a measured rect
+   *   --picker-*    CategoryPicker popover placement, from the picker's own box
+   *   --spectrum-*  AccentPicker spectrum cursor offset inside the pane
+   *   --hue-*       accent hue handle offset along its track
+   *   --plane-*     accent saturation/lightness handle offset (x, y are separate fractions)
+   *   --thumb-*     ScrollArea thumb height and scroll offset
+   *
+   * Values mirror the fallbacks in app.css so an unwritten property renders exactly like a
+   * missing one.
+   */
+  --ctx-x: 0px;
+  --ctx-y: 0px;
+  --ctx-visibility: visible;
+  --picker-x: 0px;
+  --picker-y: 0px;
+  --picker-w: auto;
+  --picker-max-h: none;
+  --spectrum-top: 0px;
+  --spectrum-left: 0px;
+  --hue-x: 0%;
+  --plane-x: 0%;
+  --plane-y: 0%;
+  --thumb-h: 40px;
+  --thumb-y: translateY(0);
+
   /* Components keep using the old brand names. Aliases mean one write changes every surface:
    * unread dots, focus rings, buttons and the switch track included. */
   --hs-brand: var(--hs-accent);
@@ -62,6 +95,7 @@
   --hs-focus: var(--hs-brand);
   --hs-brand-container: var(--hs-accent-container);
   --hs-brand-soft: rgb(0 117 219 / 0.1);
+  /* @reserved --hs-brand-ring: accent ring grade kept in sync by accent.ts, not used by quiet buttons. */
   --hs-brand-ring: rgb(0 117 219 / 0.32);
 
   /* Switch knobs. Off must clear 3:1 on its own track; on is tuned against the accent fill. */
@@ -86,36 +120,49 @@
   --hs-surface-2: #F7F7F7;
   --hs-surface-3: #F0F0F0;
 
-  /* The rail is translucent material over the ground, not an opaque column: whatever scrolls under
-   * it tints it. 78% opacity plus a 30px saturate/blur is the value the preview settles on — enough
-   * to read as glass, opaque enough that 13px text keeps its contrast. */
-  /* The rail's material is a token, not a literal in `.rail`, because the right saturation depends
-   * on what is behind the glass. On a light ground 180% is Apple's recipe and reads as neutral
-   * grey. On a near-black ground the same value amplifies the few units of blue in the fill and the
-   * rail drifts visibly toward blue-violet next to the strictly neutral column beside it; the dark
-   * block below lowers it. */
-  /* Liquid Glass: the chrome that content scrolls beneath. */
+  /* ---------------------------------------------------------------- material (Liquid Glass)
+   *
+   * Apple HIG Materials (Change log 2025-09-09) and Adopting Liquid Glass:
+   * Liquid Glass belongs to the functional layer (sidebars, toolbars, menus, popovers, sheets),
+   * never the content layer, and larger chrome takes a more opaque regular variant so text keeps
+   * its contrast over whatever scrolls beneath it.
+   *
+   *   glass-bg          sidebar material: more opaque regular glass (80% alpha)
+   *   glass-bar-bg      column toolbar resting material: lighter regular glass (72% alpha)
+   *   glass-bar-scrolled  column toolbar once content scrolls underneath (86% alpha): "scroll
+   *                       edge" legibility comes from opacity + blur, not from a dark shadow
+   *   glass-bg-strong   floating menu / popover / dialog / settings (88% alpha)
+   *   glass-hud-bg      HUD toast (dark glass in light mode, light glass in dark mode)
+   *   glass-edge        outer hairline on floating layers
+   *   glass-sheen       top inner specular edge on floating layers (not on full-height sidebars)
+   *
+   * Saturation stays moderate so pale blue casts do not tint chrome. */
+  --hs-glass-bg: rgb(248 248 250 / 0.80);
+  --hs-glass-bar-bg: rgb(250 250 252 / 0.72);
+  --hs-glass-bar-scrolled: rgb(250 250 252 / 0.86);
+  --hs-glass-bg-strong: rgb(252 252 253 / 0.88);
+  --hs-glass-hud-bg: rgb(36 36 38 / 0.84);
+  --hs-glass-edge: rgb(0 0 0 / 0.10);
+  --hs-glass-filter: blur(24px) saturate(160%);
+  --hs-glass-filter-strong: blur(40px) saturate(170%);
+  --hs-glass-sheen: inset 0 1px 0 rgb(255 255 255 / 0.55);
 
   /* Row states are neutral, not tonal. A hovered or selected row is the same grey in the rail and
-   * in the list, which is what makes the two columns read as one source list. */
+   * in the list, which is what makes the two columns read as one source list. Menu highlight is a
+   * dedicated neutral so rows inside translucent menus never borrow a content card colour. */
   --hs-row-hover: rgb(0 0 0 / 0.04);
   --hs-row-selected: rgb(0 0 0 / 0.065);
+  --hs-menu-highlight: rgb(0 0 0 / 0.07);
+  --hs-scrim: rgb(0 0 0 / 0.28);
 
   /* ---------------------------------------------------------------- ink */
   --hs-ink-1: #242424;
   --hs-ink-2: #424242;
   --hs-ink-3: #616161;
-  /* The quietest visible ink: placeholders, disabled text, and the caption band (timestamps, feed
-   * names in a row, counts, hints). Those are real text, so the floor is 4.5:1 on every surface a
-   * caption can land on, not only on white.
-   *
-   * The ramp is #1d1d1f -> #48484a -> #5f5f64 -> #68686d. #7a7a7f was the previous step and read
-   * 4.27 on white but only 3.92 on surface-2 and 3.50 on the ground, which failed exactly where
-   * captions live; #8e8e93 before that was 3.26. #68686d measures 5.54 / 5.09 / 4.70 / 4.29 across
-   * surface, surface-2, surface-3 and surface-4 - it clears the floor on the first three, and the
-   * only surface it misses is surface-4, which no caption sits on (that step is a disabled plate).
-   * It keeps a visible step below --hs-ink-3 (6.35 on white), so the hierarchy the ramp encodes is
-   * unchanged: each step is quieter than the one above it, none of them unreadable. */
+  /* The quietest visible ink: placeholders, timestamps, feed names, counts, hints. Those are real
+   * text, so the floor is 4.5:1 on every surface a caption can land on, not only on white: #676767
+   * measures 5.66 on surface, 5.28 on surface-2, 4.96 on surface-3 and 5.10 on ground. It stays a
+   * step below --hs-ink-3 (6.19 on surface) so the four-step hierarchy remains legible. */
   --hs-ink-4: #676767;
   /* 已读条目标题专用状态色（非层级色）。复用 ink-2 时深色落差仅 1.33:1，看不出已读。 */
   --hs-ink-title-read: #4A4A4A;
@@ -128,12 +175,12 @@
    * Two hairline weights, both drawn as alpha over whatever is under them so a line over the glass
    * rail and a line over a white column look like the same line:
    *
-   *   line    the only real separator. Fluent 2 strokeWidthThin, Apple 1px hairline.
+   *   line    the only real separator, an Apple 1px hairline.
    *   line-2  an outline a control needs in order to read as a control (inputs, buttons).
    *
-   * Fluent's rule is that a stroke is a structural boundary, not decoration. Four of them at once
-   * (top bar, column head, footer, byline) cuts the window into a table, so the headers drop their
-   * border at rest and grow one only while content is passing under them.
+   * A stroke is a structural boundary, not decoration. Four of them at once (top bar, column head,
+   * footer, byline) cuts the window into a table, so the headers drop their border at rest and grow
+   * one only while content is passing under them.
    */
   --hs-line: rgb(0 0 0 / 0.09);
   --hs-line-2: rgb(0 0 0 / 0.12);
@@ -142,24 +189,18 @@
   /* ---------------------------------------------------------------- status */
   --hs-danger: #B3261E;
   --hs-danger-container: #FCE8E6;
-  /* --hs-success and --hs-danger only clear 4.5:1 on surface-2: at 4.17 on surface-3/4 they are
-   * dots, hairlines and glyphs, never text. Text that says "saved" or "failed" uses the -text pair,
-   * which is one step darker and clears 5.4:1 on all four light surfaces. */
-  /* Status ink is a glyph-and-text colour, so each one clears 4.5:1 on surface-4, the darkest
-   * surface a badge can land on, not only on white. */
+  /* Status ink is a glyph-and-text colour: each clears 4.5:1 on surface-3 and on the resolved
+   * selected rows, not only on white. There is no success pair — confirmations use ordinary ink. */
   --hs-warning: #6B4400;
 
   /* ---------------------------------------------------------------- radii
    *
-   * Three systems, reconciled. Each step is 2px apart so nesting never lands two radii a pixel
-   * apart, which reads as a mistake rather than as a hierarchy:
+   * Apple HIG continuous curvature. Each step is 2px apart so nesting never lands two radii a pixel
+   * apart, which reads as a mistake rather than as a hierarchy: the optical curve of a 12px squircle
+   * is close to a 16px border-radius, so the large steps run one notch wider.
    *
-   *   MD3 shape tokens   extra-small 4, small 8, medium 12, large 16, extra-large 28
-   *   Apple              continuous curvature; the optical curve of a 12px squircle is close to a
-   *                      16px border-radius, so the large steps run one notch wider than MD3's
-   *
-   * Rows and controls sit at 6-8 (MD3 small), icon wells and thumbnails at 8, dialogs and sheets at
-   * 16 (MD3 large), the sign-in card at 28 (MD3 extra-large).
+   * Rows and controls sit at 6-8, icon wells and thumbnails at 8, dialogs and sheets at 16, the
+   * sign-in card at 28.
    */
   --hs-radius-xs: 4px;
   --hs-radius-sm: 6px;
@@ -171,22 +212,20 @@
 
   /* ---------------------------------------------------------------- elevation
    *
-   * MD3 says elevation is a tonal step, and only uses a shadow when the surface needs protection
-   * from a busy background. Three levels, one name each — a level with two names is a level that
-   * drifts, and the two spellings had already diverged (`shadow-3` and `elevation-1` were the same
-   * intent with different numbers, `shadow-4` and `elevation-2` were byte-identical):
+   * Apple HIG elevates with soft ambient shadows, not hard drop shadows. Three levels, one name
+   * each — a level with two names is a level that drifts:
    *
    *   shadow-1     a raised chip inside a column (the pressed half of a segmented control)
    *   elevation-1  a floating layer: menu, toast, popover, picker
    *   elevation-2  a modal window: settings, dialog, sheet, drawer
    *
    * The scroll edge is its own value: a 14px penumbra that only appears while content is under a
-   * header, which is the Fluent answer to "the header and the content are the same tone".
+   * header, which is the answer to "the header and the content are the same tone".
    */
-  --hs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.05);
-  --hs-elevation-1: 0 8px 24px -8px rgb(0 0 0 / 0.24), 0 2px 6px -2px rgb(0 0 0 / 0.10);
-  --hs-elevation-2: 0 24px 64px -16px rgb(0 0 0 / 0.28), 0 8px 20px -8px rgb(0 0 0 / 0.12);
-  --hs-scroll-edge: 0 1px 0 var(--hs-line), 0 8px 14px -12px rgb(0 0 0 / 0.35);
+  --hs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.04);
+  --hs-elevation-1: 0 12px 32px -8px rgb(0 0 0 / 0.16), 0 2px 8px -2px rgb(0 0 0 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.04);
+  --hs-elevation-2: 0 32px 80px -16px rgb(0 0 0 / 0.26), 0 8px 24px -8px rgb(0 0 0 / 0.12), 0 0 0 1px rgb(0 0 0 / 0.05);
+  --hs-scroll-edge: 0 1px 0 var(--hs-line), 0 8px 16px -12px rgb(0 0 0 / 0.16);
   /* A handle that sits on a saturated gradient (the accent picker's hue strip and plane). The 1px
    * ring is what separates it from the colour under it; the 3px drop is what makes it read as a
    * handle rather than as a dot. */
@@ -194,8 +233,6 @@
   /* A hairline drawn on a picture that sits on the near-black lightbox scrim: the app's own
    * --hs-line is black-alpha, which is invisible there. */
   --hs-scrim-line: rgb(255 255 255 / 0.14);
-
-  /* MD3 state layers: the interaction overlay for any control. */
 
   /* ---------------------------------------------------------------- type */
   --hs-font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
@@ -208,9 +245,8 @@
 
   /* The scale is Apple's text styles snapped to whole pixels, because that is what the optical
    * sizes already are: Caption 11/12, Footnote 13, Subhead 15, Body 13-15, Headline 17, Title 20,
-   * Title2 24, LargeTitle 32/34. MD3's typescale is the cross-check for the roles, not the numbers:
-   * its label-large is 14 and its title-large is 22, which land between these steps and would add
-   * two more.
+   * Title2 24, LargeTitle 32/34. Each rung has one role; a size between two rungs would add a
+   * second step that the hierarchy does not need.
    *
    * The list headline is 15 and the article body is 17. That 2px gap plus a 200 weight step is what
    * separates "a row to scan" from "text to read"; setting both at 14 lost it.
@@ -230,7 +266,7 @@
    * at which a Chinese headline of 18 characters still fits two lines at the 680px measure. */
   --hs-text-32: 32px;
   /* @reserved The large title, reserved for the product name on the "about" pane. No surface draws it yet;
-   * it is a rung of the scale, not a leftover. See docs/design/design-system.md §typography. */
+   * it is a rung of the scale, not a leftover. See docs/design/design-system.md §3.2. */
   --hs-text-34: 34px;
 
   --hs-leading-tight: 1.24;
@@ -245,6 +281,7 @@
   --hs-tracking-title: -0.021em;
   --hs-tracking-heading: -0.014em;
   --hs-tracking-body: -0.003em;
+  /* @reserved --hs-tracking-caps: sidebar captions use sentence case now; kept for Latin caps grades. */
   --hs-tracking-caps: 0.05em;
 
   /* The height of one article row in the timeline.
@@ -270,7 +307,7 @@
    *   hit areas       a pseudo-element that only widens a pointer target (`inset: -3px` and friends)
    *   hairlines       1px rules, and the ±1px offsets that make two of them meet
    *   centring        the switch knob's 3px inset, a `top: 50%` + half-height pull
-   *   optical offsets the em-based pulls that put a glyph's ink on an axis (`-0.09em`)
+   *   optical offsets the em-based pulls that put a glyph's ink on an axis
    *
    * The article body's own rhythm is in em for the same reason: it has to scale with the reader's
    * three type sizes.
@@ -357,36 +394,36 @@
 
   /* Two curves, split by direction — not by taste:
    *
-   *   ease-enter     MD3 emphasised decelerate, cubic-bezier(0.05, 0.7, 0.1, 1). Entering elements
-   *                  decelerate; the page never accelerates anything on its own. Used by every
-   *                  `animation:` (a keyframe runs once, in one direction).
-   *   ease-standard  MD3 standard, cubic-bezier(0.2, 0, 0, 1). It accelerates away and decelerates
-   *                  back, which is what a state change that runs both directions needs. Used by
-   *                  every `transition:` — a hover fill, a drawer, a caret turn all run on the way
-   *                  in *and* on the way out, and a decelerate-only curve makes the way out start
-   *                  at full speed and read as a snap.
+   *   ease-enter     decelerate, cubic-bezier(0.05, 0.7, 0.1, 1). Entering elements decelerate; the
+   *                  page never accelerates anything on its own. Used by every `animation:` (a
+   *                  keyframe runs once, in one direction).
+   *   ease-standard  standard, cubic-bezier(0.2, 0, 0, 1). It accelerates away and decelerates back,
+   *                  which is what a state change that runs both directions needs. Used by every
+   *                  `transition:` — a hover fill, a drawer, a caret turn all run on the way in *and*
+   *                  on the way out, and a decelerate-only curve makes the way out start at full
+   *                  speed and read as a snap.
    */
   --hs-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
   --hs-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
-  /* Press feedback. Apple scales the control under the finger by ~2-6% and calls it done; MD3 uses
-   * a state layer and no scale. Here both are used, because a 26px icon hit area is too small for
-   * a state layer alone to register. */
+  /* Press feedback. Apple scales the control under the finger by ~2-6% and calls it done. Both a
+   * subtle scale and a fill change are used here, because a 32px icon hit area is too small for a
+   * fill change alone to register. */
   --hs-press-scale: 0.94;
   --hs-press-scale-btn: 0.98;
 }
 
 /* ---------------------------------------------------------------- dark
  *
- * Not an inversion. MD3 dark steps the accent from tone 40 to tone 80 because 40 on black is
- * unreadable; surfaces are true-black to #1c1c1e so an OLED screen spends nothing on chrome.
+ * Not an inversion. The accent steps lighter because a mid-tone ink is unreadable on black;
+ * surfaces sit between #1c1c1c and #333333 so an OLED screen spends little on chrome while the
+ * glass material keeps something to refract.
  */
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* #0a84ff is the fill here, not the ink: on white text it is 3.65:1, so --hs-on-accent turns dark.
-   * As ink it only clears 4.5:1 on the window ground (4.66) and fails on surface-2 upward (4.30,
-   * 3.82, 3.11), so text and icons take #6cb4ff (5.19 even on surface-4). */
+  /* #299BFF is the fill here, not the ink: white text on it is only 3.06:1, so --hs-on-brand turns
+   * dark (#0A0A0A, 6.81:1). Text and icons take #57AEFF (6.50:1 on surface, 5.05 on container). */
   /* Dark fallback for the same seven roles; inline writes from useAppearance take precedence. */
   --hs-accent: #57AEFF;
   --hs-accent-fill: #299BFF;
@@ -412,18 +449,21 @@
   --hs-surface-2: #2D2D2D;
   --hs-surface-3: #333333;
 
-  /* The dark rail is the same neutral as the surface ramp, not a blue-tinted one: the previous
-   * rgb(38 38 41) carried two units of blue, and 180% saturation turned that into the visible cast.
-   * The fill is now level with #232326 (surface-2) and the saturation drops to 120%, which is enough
-   * to tint what scrolls under without shifting the hue. */
-
+  --hs-glass-bg: rgb(40 40 42 / 0.78);
+  --hs-glass-bar-bg: rgb(38 38 40 / 0.70);
+  --hs-glass-bar-scrolled: rgb(40 40 42 / 0.86);
+  --hs-glass-bg-strong: rgb(44 44 46 / 0.88);
+  --hs-glass-hud-bg: rgb(245 245 247 / 0.86);
+  --hs-glass-edge: rgb(255 255 255 / 0.14);
+  --hs-glass-filter: blur(24px) saturate(130%);
+  --hs-glass-filter-strong: blur(40px) saturate(140%);
+  --hs-glass-sheen: inset 0 1px 0 rgb(255 255 255 / 0.10);
 
   --hs-ink-1: #F5F5F5;
   --hs-ink-2: #D6D6D6;
   --hs-ink-3: #B0B0B0;
-  /* Same floor as the light ramp, measured against the dark surfaces: #8e8e93 read 3.48 on
-   * surface-4, #949499 reads 5.64 on surface and 3.76 on surface-4. It stays a step below
-   * --hs-ink-3 (7.19 on surface), so the dark ramp keeps the same order as the light one. */
+  /* Same floor as the light ramp, measured against the dark surfaces: #A3A3A3 reads 6.08 on surface
+   * and 4.72 on the resolved dark rail selected row, and stays a step below --hs-ink-3 (7.07). */
   --hs-ink-4: #A3A3A3;
   --hs-ink-title-read: #B8B8B8;
   --hs-ink-inverse: #1d1d1f;
@@ -431,6 +471,8 @@
 
   --hs-row-hover: rgb(255 255 255 / 0.05);
   --hs-row-selected: rgb(255 255 255 / 0.08);
+  --hs-menu-highlight: rgb(255 255 255 / 0.10);
+  --hs-scrim: rgb(0 0 0 / 0.48);
 
   /* Alpha, not a hex: a line over the translucent rail and a line over a raised card have to read
    * as the same stroke, which an opaque grey cannot do in two different contexts. */
@@ -442,10 +484,10 @@
   --hs-danger-container: #3B1F1D;
   --hs-warning: #F0C674;
 
-  --hs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
-  --hs-elevation-1: 0 8px 24px -8px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.35);
-  --hs-elevation-2: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.5);
-  --hs-scroll-edge: 0 1px 0 var(--hs-line), 0 8px 14px -12px rgb(0 0 0 / 0.8);
+  --hs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(0 0 0 / 0.25);
+  --hs-elevation-1: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(0 0 0 / 0.2);
+  --hs-elevation-2: 0 32px 80px -16px rgb(0 0 0 / 0.75), 0 8px 24px -8px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(0 0 0 / 0.25);
+  --hs-scroll-edge: 0 1px 0 var(--hs-line), 0 8px 16px -12px rgb(0 0 0 / 0.4);
   --hs-shadow-handle: 0 0 0 1px rgb(0 0 0 / 0.7), 0 1px 3px rgb(0 0 0 / 0.45);
   --hs-scrim-line: rgb(255 255 255 / 0.14);
 }
@@ -479,6 +521,17 @@
     --hs-surface-2: #2D2D2D;
     --hs-surface-3: #333333;
 
+    --hs-glass-bg: rgb(40 40 42 / 0.78);
+    --hs-glass-bar-bg: rgb(38 38 40 / 0.70);
+    --hs-glass-bar-scrolled: rgb(40 40 42 / 0.86);
+    --hs-glass-bg-strong: rgb(44 44 46 / 0.88);
+    --hs-glass-hud-bg: rgb(245 245 247 / 0.86);
+    --hs-glass-edge: rgb(255 255 255 / 0.14);
+    --hs-glass-filter: blur(24px) saturate(130%);
+    --hs-glass-filter-strong: blur(40px) saturate(140%);
+    --hs-glass-sheen: inset 0 1px 0 rgb(255 255 255 / 0.10);
+    --hs-menu-highlight: rgb(255 255 255 / 0.10);
+    --hs-scrim: rgb(0 0 0 / 0.48);
 
     --hs-ink-1: #F5F5F5;
     --hs-ink-2: #D6D6D6;
@@ -499,11 +552,85 @@
     --hs-danger-container: #3B1F1D;
     --hs-warning: #F0C674;
 
-    --hs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
-    --hs-elevation-1: 0 8px 24px -8px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.35);
-    --hs-elevation-2: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 8px 20px -8px rgb(0 0 0 / 0.5);
-    --hs-scroll-edge: 0 1px 0 var(--hs-line), 0 8px 14px -12px rgb(0 0 0 / 0.8);
+    --hs-shadow-1: 0 1px 2px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(0 0 0 / 0.25);
+    --hs-elevation-1: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(0 0 0 / 0.2);
+    --hs-elevation-2: 0 32px 80px -16px rgb(0 0 0 / 0.75), 0 8px 24px -8px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(0 0 0 / 0.25);
+    --hs-scroll-edge: 0 1px 0 var(--hs-line), 0 8px 16px -12px rgb(0 0 0 / 0.4);
     --hs-shadow-handle: 0 0 0 1px rgb(0 0 0 / 0.7), 0 1px 3px rgb(0 0 0 / 0.45);
     --hs-scrim-line: rgb(255 255 255 / 0.14);
+  }
+}
+
+/* Reduce Transparency (HIG Materials: appearance changes with user accessibility settings).
+ * Every glass surface resolves to an opaque surface and drops its backdrop sampling, so nothing
+ * behind chrome can ever compete with labels or menu items. Placed after the dark blocks so
+ * dark + reduce-transparency keeps dark surfaces. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --hs-glass-bg: #F7F7F8;
+    --hs-glass-bar-bg: #F9F9FA;
+    --hs-glass-bar-scrolled: #F7F7F8;
+    --hs-glass-bg-strong: #FAFAFB;
+    --hs-glass-hud-bg: #242426;
+    --hs-glass-filter: none;
+    --hs-glass-filter-strong: none;
+    --hs-glass-sheen: none;
+    --hs-menu-highlight: #E8E8EA;
+  }
+
+  :root[data-theme="dark"] {
+    --hs-glass-bg: #28282A;
+    --hs-glass-bar-bg: #262628;
+    --hs-glass-bar-scrolled: #28282A;
+    --hs-glass-bg-strong: #2C2C2E;
+    --hs-glass-hud-bg: #F5F5F7;
+    --hs-glass-filter: none;
+    --hs-glass-filter-strong: none;
+    --hs-glass-sheen: none;
+    --hs-menu-highlight: #3E3E40;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --hs-glass-bg: #28282A;
+    --hs-glass-bar-bg: #262628;
+    --hs-glass-bar-scrolled: #28282A;
+    --hs-glass-bg-strong: #2C2C2E;
+    --hs-glass-hud-bg: #F5F5F7;
+    --hs-glass-filter: none;
+    --hs-glass-filter-strong: none;
+    --hs-glass-sheen: none;
+    --hs-menu-highlight: #3E3E40;
+  }
+}
+
+/* Increase Contrast: chrome and menus get firmer edges, and toolbar text over translucent glass
+ * steps up to full ink. */
+@media (prefers-contrast: more) {
+  :root {
+    --hs-line: rgb(0 0 0 / 0.22);
+    --hs-line-2: rgb(0 0 0 / 0.30);
+    --hs-glass-edge: rgb(0 0 0 / 0.26);
+  }
+
+  :root[data-theme="dark"] {
+    --hs-line: rgb(255 255 255 / 0.28);
+    --hs-line-2: rgb(255 255 255 / 0.36);
+    --hs-glass-edge: rgb(255 255 255 / 0.34);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]):not([data-theme="dark"]) {
+      --hs-line: rgb(255 255 255 / 0.28);
+      --hs-line-2: rgb(255 255 255 / 0.36);
+      --hs-glass-edge: rgb(255 255 255 / 0.34);
+    }
+  }
+
+  .icon-btn,
+  .ctx-icon,
+  .nav-item .nav-icon {
+    color: var(--hs-ink-1);
   }
 }

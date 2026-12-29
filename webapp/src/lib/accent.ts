@@ -63,7 +63,7 @@ function contrast(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 
-/** A 套 papers, including the two resolved selected-row values (verify-accent.mjs §14.2). */
+/** 内容纸面与两种选中行解析值（verify-accent.mjs）。 */
 const LIGHT_PAPERS = ["#FFFFFF", "#F7F7F7", "#F0F0F0", "#F3F3F3", "#E7E7E7", "#EEEEEE"]
 const DARK_PAPERS = ["#252525", "#2D2D2D", "#333333", "#1C1C1C", "#3E3E3E", "#363636"]
 

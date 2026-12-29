@@ -262,12 +262,12 @@ export const Rail = memo(function Rail({
       <div className="rail-head">
         <div className="brand">
           <span className="brand-mark" aria-hidden>
-            <BrandMark size={17} />
+            <BrandMark size={20} />
           </span>
           <span className="brand-name">Hark</span>
         </div>
         <button className="icon-btn" data-rail-hit onClick={onAddFeed} title="添加订阅" aria-label="添加订阅">
-          <IconPlus size={16} />
+          <IconPlus size={20} />
         </button>
       </div>
 
@@ -312,7 +312,7 @@ export const Rail = memo(function Rail({
           aria-label="全部视图"
           onClick={() => onViewChange(ALL_VIEWS)}
         >
-          <IconLayers size={24} />
+          <IconLayers size={20} filled={view === ALL_VIEWS} />
           <span className="view-btn-label">全部</span>
         </button>
         {VIEWS.map((item) => (
@@ -325,7 +325,7 @@ export const Rail = memo(function Rail({
             aria-label={item.label}
             onClick={() => onViewChange(item.value)}
           >
-            <ViewIcon value={item.value} size={24} />
+            <ViewIcon value={item.value} size={20} filled={view === item.value} />
             <span className="view-btn-label">{item.label}</span>
           </button>
         ))}
@@ -336,7 +336,7 @@ export const Rail = memo(function Rail({
          * that is not a subscription, so it belongs above the tree rather than under it. */}
         <div className="nav-group">
           <NavItem
-            icon={<IconStar size={16} />}
+            icon={<IconStar size={16} filled={selection.kind === "starred"} />}
             label="收藏"
             active={selection.kind === "starred"}
             onClick={() => onSelect({ kind: "starred" })}
@@ -382,7 +382,12 @@ export const Rail = memo(function Rail({
             {lists.map((list) => (
               <NavItem
                 key={list.id}
-                icon={<IconLayers size={16} />}
+                icon={
+                  <IconLayers
+                    size={16}
+                    filled={selection.kind === "list" && selection.listId === list.id}
+                  />
+                }
                 label={list.title}
                 count={list.feedIds.reduce(
                   (sum, id) => sum + (feeds.find((feed) => feed.id === id)?.unread ?? 0),

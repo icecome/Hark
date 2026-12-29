@@ -8,7 +8,8 @@ import { FeedAvatar } from "./FeedAvatar"
 import { EntryImage } from "./EntryImage"
 import { ScrollArea } from "./ScrollArea"
 import {
-  IconCheck,
+  IconCircle,
+  IconDoneAll,
   IconDot,
   IconImage,
   IconMenu,
@@ -106,43 +107,45 @@ export const EntryList = memo(function EntryList({
       <div className="pane-head">
         <div className="pane-title-row">
           <button className="icon-btn rail-toggle" onClick={onOpenRail} aria-label="打开侧栏订阅列表">
-            <IconMenu size={16} />
+            <IconMenu size={20} />
           </button>
           <h1 className="pane-title">{title}</h1>
           {subtitle && <span className="pane-sub">{subtitle}</span>}
 
-          <button
-            className="icon-btn"
-            onClick={onRefresh}
-            title="刷新所有订阅源，然后重新加载列表"
-            aria-label="刷新所有订阅源，然后重新加载列表"
-            disabled={loading}
-          >
-            <IconRefresh size={16} />
-          </button>
-          {showReadState && (
-            <>
-              <button
-                className="icon-btn"
-                onClick={onToggleUnreadOnly}
-                title={unreadOnly ? "当前只显示未读，点击显示全部文章" : "当前显示全部文章，点击只看未读"}
-                aria-label={unreadOnly ? "当前只显示未读，点击显示全部文章" : "当前显示全部文章，点击只看未读"}
-                aria-pressed={unreadOnly}
-              >
-                {/* One glyph in both states. The accent plate the button takes while the filter is on
-                  * is what says "on", so the glyph never changes shape and the button never resizes. */}
-                <IconDot size={16} />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={onMarkAllRead}
-                title="将当前列表全部标记为已读"
-                aria-label="将当前列表全部标记为已读"
-              >
-                <IconCheck size={16} />
-              </button>
-            </>
-          )}
+          <div className="pane-actions">
+            <button
+              className="icon-btn"
+              onClick={onRefresh}
+              title="刷新所有订阅源，然后重新加载列表"
+              aria-label="刷新所有订阅源，然后重新加载列表"
+              disabled={loading}
+              data-loading={loading ? "true" : undefined}
+            >
+              <IconRefresh size={20} />
+            </button>
+            {showReadState && (
+              <>
+                <button
+                  className="icon-btn"
+                  onClick={onToggleUnreadOnly}
+                  title={unreadOnly ? "当前只显示未读，点击显示全部文章" : "当前显示全部文章，点击只看未读"}
+                  aria-label={unreadOnly ? "当前只显示未读，点击显示全部文章" : "当前显示全部文章，点击只看未读"}
+                  aria-pressed={unreadOnly}
+                >
+                  <IconCircle size={20} className="unread-filter-outline" />
+                  <IconDot size={20} className="unread-filter-fill" />
+                </button>
+                <button
+                  className="icon-btn"
+                  onClick={onMarkAllRead}
+                  title="将当前列表全部标记为已读"
+                  aria-label="将当前列表全部标记为已读"
+                >
+                  <IconDoneAll size={20} />
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
 

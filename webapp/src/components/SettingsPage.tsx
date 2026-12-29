@@ -37,17 +37,16 @@ import { useToast } from "./Toast"
 import {
   IconDownload,
   IconEditSquare,
+  IconInbox,
   IconInfo,
   IconKeyboard,
   IconLayers,
   IconLock,
-  IconMonitor,
-  IconMoon,
   IconPen,
   IconRefresh,
-  IconRss,
   IconSettings,
   IconSun,
+  IconTransfer,
   IconTrash,
   IconUpload,
   IconUser,
@@ -70,17 +69,17 @@ export type SettingsSection =
 export const SETTINGS_SECTIONS: {
   id: SettingsSection
   label: string
-  icon: React.ReactNode
+  icon: (filled: boolean) => React.ReactNode
 }[] = [
-  { id: "general", label: "通用", icon: <IconSettings size={16} /> },
-  { id: "appearance", label: "外观", icon: <IconSun size={16} /> },
-  { id: "feeds", label: "订阅源", icon: <IconRss size={16} /> },
-  { id: "lists", label: "列表", icon: <IconLayers size={16} /> },
-  { id: "opml", label: "导入与导出", icon: <IconDownload size={16} /> },
-  { id: "shortcuts", label: "快捷键", icon: <IconKeyboard size={16} /> },
-  { id: "account", label: "账号", icon: <IconUser size={16} /> },
-  { id: "signin", label: "登录", icon: <IconLock size={16} /> },
-  { id: "about", label: "关于", icon: <IconInfo size={16} /> },
+  { id: "general", label: "通用", icon: (filled) => <IconSettings size={20} filled={filled} /> },
+  { id: "appearance", label: "外观", icon: (filled) => <IconSun size={20} filled={filled} /> },
+  { id: "feeds", label: "订阅源", icon: (filled) => <IconInbox size={20} filled={filled} /> },
+  { id: "lists", label: "列表", icon: (filled) => <IconLayers size={20} filled={filled} /> },
+  { id: "opml", label: "导入与导出", icon: (filled) => <IconTransfer size={20} filled={filled} /> },
+  { id: "shortcuts", label: "快捷键", icon: (filled) => <IconKeyboard size={20} filled={filled} /> },
+  { id: "account", label: "账号", icon: (filled) => <IconUser size={20} filled={filled} /> },
+  { id: "signin", label: "登录", icon: (filled) => <IconLock size={20} filled={filled} /> },
+  { id: "about", label: "关于", icon: (filled) => <IconInfo size={20} filled={filled} /> },
 ]
 
 /** Turns a URL segment into a section, falling back to 通用 for anything unrecognised. */
@@ -209,7 +208,7 @@ export function SettingsPage({
                   aria-current={item.id === section ? "page" : undefined}
                   onClick={() => onSection(item.id)}
                 >
-                  {item.icon}
+                  {item.icon(item.id === section)}
                   {item.label}
                 </button>
               ))}
@@ -456,9 +455,9 @@ function AppearancePane({
           <Choice<ThemeMode>
             value={appearance.theme}
             options={[
-              { value: "system", label: "自动", icon: <IconMonitor size={14} /> },
-              { value: "light", label: "浅色", icon: <IconSun size={14} /> },
-              { value: "dark", label: "深色", icon: <IconMoon size={14} /> },
+              { value: "system", label: "自动" },
+              { value: "light", label: "浅色" },
+              { value: "dark", label: "深色" },
             ]}
             onChange={(theme) => onAppearance({ theme })}
           />
@@ -521,9 +520,6 @@ function Choice<T extends string | number>({
   options: { value: T; label: string; icon?: React.ReactNode }[]
   onChange: (next: T) => void
 }) {
-  // The glyph is the same in every option. The pressed state is the button's own fill and ink
-  // (see `.choice-row button[aria-pressed]`), which is what makes the chosen theme obvious without
-  // asking the icon to carry a second meaning at 13px.
   return (
     <>
       {options.map((option) => (

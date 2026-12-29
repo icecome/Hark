@@ -277,7 +277,7 @@ export function EditFeedSheet({ feed, categories, onClose, onSaved }: EditFeedSh
                     disabled={busy}
                     onClick={() => setView(item.value)}
                   >
-                    <ViewIcon value={item.value} size={22} />
+                    <ViewIcon value={item.value} size={20} filled={view === item.value} />
                     <span>{item.label}</span>
                   </button>
                 ))}
