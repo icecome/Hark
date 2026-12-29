@@ -263,7 +263,7 @@ async function http(path, options = {}) {
     ...options,
     redirect: "manual",
     headers: {
-      // The binary compresses build and theme files when the client accepts gzip. Node's fetch
+      // The binary compresses build files when the client accepts gzip. Node's fetch
       // then reports `content-encoding: gzip` and hands back the compressed bytes instead of
       // decoding them, so an assertion on the text of tokens.css would read the gzip stream and
       // fail for a reason that has nothing to do with the file. Asking for identity keeps this
@@ -334,11 +334,10 @@ async function main() {
       ...process.env,
       HARK_ADDR: `:${PORT}`,
       HARK_DATA_DIR: dataDir,
-      // No HARK_WEB_DIR and no HARK_APP_DIR: this run must pass on a checkout that never built
-      // a frontend. The defaults are webapp/dist and web, both relative to the working directory;
-      // on a clean checkout neither exists, so the server answers with its explanatory page and
-      // the shell check accepts either that or a real build.
-      HARK_THEME_DIR: join(ROOT, "theme"),
+      // No HARK_APP_DIR: this run must pass on a checkout that never built a frontend. The default
+      // is webapp/dist relative to the working directory; on a clean checkout it does not exist, so
+      // the server answers with its explanatory page and the shell check accepts either that or a
+      // real build.
       HARK_FETCH_INTERVAL_MINUTES: "120",
       // The fixtures listen on 127.0.0.1, which production refuses. This flag is the documented
       // opt-out for exactly that case; the address rule itself is tested in internal/netguard.
@@ -1205,37 +1204,19 @@ async function main() {
     res = await http("/subscriptions")
     check("a second account starts with no subscriptions", res.json?.data?.length === 0, JSON.stringify(res.json?.data?.length))
 
-    // ------------------------------------------------------------ theme + shell
+    // ------------------------------------------------------------ shell
     //
-    // These assertions deliberately do not read the web shell. That shell is a build artifact of
-    // an external renderer: it is not in version control, and a checkout that never ran that
-    // build has nothing to read. Asserting on its contents made this script fail on every clean
-    // clone for a reason unrelated to the code under test.
+    // These assertions deliberately do not read the web shell. That shell is a build artifact: it
+    // is not in version control, and a checkout that never ran the build has nothing to read.
+    // Asserting on its contents made this script fail on every clean clone for a reason unrelated
+    // to the code under test.
     //
-    // What can be checked without it is what this repository actually owns: the theme package is
-    // served file by file, and a page route answers HTML rather than the JSON 404 the API guard
-    // would otherwise produce.
+    // What can be checked without it is what this repository actually owns: the retired theme
+    // route is gone, and a page route answers HTML rather than the JSON 404 the API guard would
+    // otherwise produce.
     jar.clear()
     res = await http("/theme/tokens.css")
-    check("the theme tokens are served", res.status === 200 && res.text.includes("--hk-canvas"))
-
-    // Every file the theme layer ships. The list is duplicated from the injection in router.go on
-    // purpose: a file added there but not here would go unserved and unnoticed.
-    const themeFiles = [
-      "tokens.css",
-      "layout.css",
-      "components.css",
-      "contracts.js",
-      "layout.js",
-      "nav.js",
-      "session.js",
-      "content.js",
-      "theme.js",
-    ]
-    for (const file of themeFiles) {
-      const r = await http(`/theme/${file}`)
-      check(`/theme/${file} is served`, r.status === 200, String(r.status))
-    }
+    check("the retired theme route answers 404", res.status === 404, String(res.status))
 
     // A page route must answer HTML. Which HTML depends on whether a frontend was built: the app
     // shell (200) when one was, the explanatory page (503) when none was. Both are correct, and

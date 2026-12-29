@@ -46,7 +46,6 @@ $DistDir = Join-Path $Root "dist"
 $Bin = Join-Path $DistDir "hark.exe"
 $WebDir = Join-Path $Root "webapp"
 $WebDist = Join-Path $WebDir "dist"
-$ThemeDir = Join-Path $Root "theme"
 
 if (-not $IsWindows) {
     $Bin = Join-Path $DistDir "hark"
@@ -211,7 +210,6 @@ Write-Step "启动服务"
 $env:HARK_ADDR = ":$Port"
 $env:HARK_DATA_DIR = $DataDir
 $env:HARK_APP_DIR = $WebDist
-$env:HARK_THEME_DIR = $ThemeDir
 
 $proc = Start-Process -FilePath $Bin `
     -WorkingDirectory $Root `

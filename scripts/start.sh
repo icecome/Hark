@@ -37,7 +37,6 @@ DIST_DIR="$ROOT/dist"
 BIN="$DIST_DIR/hark"
 WEB_DIR="$ROOT/webapp"
 WEB_DIST="$WEB_DIR/dist"
-THEME_DIR="$ROOT/theme"
 
 step() { printf '\033[36m==> %s\033[0m\n' "$1"; }
 ok()   { printf '\033[32m  ok  %s\033[0m\n' "$1"; }
@@ -159,7 +158,6 @@ step "启动服务"
 export HARK_ADDR=":$PORT"
 export HARK_DATA_DIR="$DATA_DIR"
 export HARK_APP_DIR="$WEB_DIST"
-export HARK_THEME_DIR="$THEME_DIR"
 
 "$BIN" >>"$LOG" 2>>"$ERRLOG" &
 PID=$!

@@ -10,8 +10,7 @@
  *   node scripts/verify-accent.mjs                 输出 5 套 × 9 项全表，末尾 FAILS 计数
  *   node scripts/verify-accent.mjs --derive 207 1  从 hue=207 sat=1.0 推导一整套并验证
  *
- * 纸面口径：以 docs/design/design-system.md 2.2 的 A 套为准（目标视觉），
- * 不是 webapp/src/styles/tokens.css 的现值（B 套，旧视觉）。
+ * 纸面口径：以 docs/design/design-system.md 2.2 的色阶为准，与 webapp/src/styles/tokens.css 现值一致。
  */
 
 import { readFileSync } from 'node:fs'
@@ -39,7 +38,7 @@ function hueOf(hex) {
 }
 const minOver = (fg, surfaces) => Math.min(...surfaces.map((s) => CR(fg, s)))
 
-/** A 套纸面：浅 4 张 + 两个选中态解析值；深 4 张 + 两个选中态解析值 */
+/** 内容纸面：浅 4 张 + 两个选中态解析值；深 4 张 + 两个选中态解析值 */
 const LIGHT = ['#FFFFFF', '#F7F7F7', '#F0F0F0', '#F3F3F3', '#E7E7E7', '#EEEEEE']
 const DARK = ['#252525', '#2D2D2D', '#333333', '#1C1C1C', '#3E3E3E', '#363636']
 

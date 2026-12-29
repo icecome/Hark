@@ -102,7 +102,6 @@ async function main() {
       ...process.env,
       HARK_ADDR: PORT,
       HARK_DATA_DIR: DATA,
-      HARK_THEME_DIR: join(ROOT, "theme"),
       HARK_FETCH_INTERVAL_MINUTES: "600",
       HARK_ALLOW_PRIVATE_FETCH: "true",
     },
