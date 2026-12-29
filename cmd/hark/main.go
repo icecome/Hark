@@ -1,7 +1,8 @@
-// Command hark is a self-hosted backend for the Folo reader.
+// Command hark is a self-hosted RSS reader backend.
 //
-// It serves three things from one process and one SQLite file: the bundled web renderer, the JSON
-// API that renderer expects, and the plain-HTML pages for first-run setup and account management.
+// It serves three things from one process and one SQLite file: the bundled web app, the
+// Folo-shaped compatibility API, and the plain-HTML pages for first-run setup and account
+// management.
 package main
 
 import (
@@ -150,8 +151,7 @@ func run() error {
 	go func() {
 		log.Printf("listening on %s", cfg.Addr)
 		log.Printf("  data      %s", cfg.DBPath())
-		log.Printf("  web       %s", cfg.WebDir)
-		log.Printf("  theme     %s", cfg.ThemeDir)
+		log.Printf("  app       %s", cfg.AppDir)
 		log.Printf("  interval  %s", cfg.FetchInterval)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
@@ -226,7 +226,7 @@ func bootstrapAdmin(st *store.Store, cfg *config.Config) error {
 // randomID returns an id for the administrator created on first boot.
 //
 // Snowflake-shaped, like every other id: the client's isBizId check accepts only a 13-to-19 digit
-// decimal string, and a hex id makes the account look missing to the renderer.
+// decimal string, and a hex id makes the account look missing to compatibility clients.
 func randomID() string {
 	return snowflake.NextID()
 }

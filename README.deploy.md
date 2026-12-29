@@ -49,16 +49,9 @@ docker compose logs hark | grep token
 
 ## 前端
 
-镜像里有两个前端，由环境变量决定用哪一个：
+只有一个前端：`webapp/`，使用 `/api/v1` 契约，镜像构建时自动编译到 `/app`。`HARK_APP_DIR` 指向的目录里有 `index.html` 时服务它，否则返回 503 说明页。
 
-| 目录 | 说明 |
-| --- | --- |
-| `webapp/` | 本项目自建前端，使用 `/api/v1` 契约；镜像构建时自动编译到 `/app` |
-| `web/` | 第三方渲染层构建产物，配合 `theme/` 主题包；作为回退保留 |
-
-`HARK_APP_DIR` 指向的目录里有 `index.html` 时优先服务自建前端，否则回退到 `web/`。切回兼容界面只需把 `HARK_APP_DIR` 置空，不需要重新构建镜像。
-
-### 本地构建自建前端
+### 本地构建前端
 
 ```sh
 cd webapp
@@ -68,20 +61,16 @@ npm run build   # 先 tsc 类型检查，再 vite build，产物在 webapp/dist
 
 `npm run dev` 会把接口请求代理到 `127.0.0.1:8080`，也就是服务端默认端口。改了 `HARK_ADDR` 就同步改 `webapp/vite.config.ts` 的 proxy。
 
-### 兼容前端（可选）
-
-本项目只自带一个前端：`webapp/` 编译出的产物。旧渲染层是可选的回退路径，仓库不提供检出或刷新它的脚本，也不把它的产物纳入版本控制。需要时自行准备产物目录，并把 `HARK_WEB_DIR` 指过去；`HARK_APP_DIR` 有 `index.html` 时优先用它。
-
 ## 接口
 
 两套接口共用同一批数据表：
 
 | 接口面 | 前缀 | 契约来源 |
 | --- | --- | --- |
-| 自建前端接口 | `/api/v1/*` | 本项目定义，字段拼写完整，时间用 RFC 3339 |
-| 兼容接口 | `/subscriptions`、`/entries`、`/reads` 等根级路径 | 既有渲染层契约，不能改名 |
+| 本项目前端接口 | `/api/v1/*` | 本项目定义，字段拼写完整，时间用 RFC 3339 |
+| 兼容接口 | `/subscriptions`、`/entries`、`/reads` 等根级路径 | 既有客户端契约，不能改名 |
 
-**故意返回 404**：`/sync/state`、`/sync/delta`。渲染层探测到 404 会把同步引擎标记为不可用并退回全量刷新，这是省掉增量同步复杂度的关键。
+**故意返回 404**：`/sync/state`、`/sync/delta`。客户端探测到 404 会把同步引擎标记为不可用并退回全量刷新，这是省掉增量同步复杂度的关键。
 
 字段与端点清单见 [docs/api/v1.md](docs/api/v1.md) 与 [docs/api/compat.md](docs/api/compat.md)。
 
@@ -99,21 +88,6 @@ npm run build   # 先 tsc 类型检查，再 vite build，产物在 webapp/dist
 | RSSHub 路由 | `rsshub://` 前缀按 `HARK_RSSHUB` 展开为完整地址 |
 | 全文提取 | `go-readability`，提取后回写数据库，二次打开不重复下载 |
 
-## 主题
-
-`theme/` 是独立目录，可整体替换，只作用于兼容前端：
-
-| 文件 | 职责 |
-| --- | --- |
-| `contracts.js` | DOM 契约与自检 `Hark.check()` |
-| `layout.js`、`nav.js`、`session.js`、`content.js` | 按契约给结构节点打标记、做页面级处理 |
-| `theme.js` | 统一调度，一个 `MutationObserver` 驱动全部模块 |
-| `tokens.css` | 设计令牌，改配色只改这个文件 |
-| `layout.css` | 结构与布局 |
-| `components.css` | 组件外观 |
-
-服务端返回 `index.html` 时把这些文件追加进去，**不改渲染层源码**。升级前端不会丢主题，删掉这些文件就回到渲染层原样。结构见 [docs/architecture/theme.md](docs/architecture/theme.md)。
-
 ## 命名约定
 
 | 位置 | 规则 |
@@ -122,20 +96,19 @@ npm run build   # 先 tsc 类型检查，再 vite build，产物在 webapp/dist
 | 环境变量 | `HARK_*` |
 | 数据库文件 | `data/hark.db` |
 | 会话 cookie | `hark_session` |
-| 主题变量前缀 | `--hk-*` |
-| DOM 结构标记 | `data-hk-*` |
+| 前端 CSS 变量前缀 | `--hs-*` |
 | 二进制 | `hark` |
 
-兼容接口沿用既有渲染层的字段写法（`view`、`feeds` 等），这部分是契约而非本项目命名，不能改。完整规则见 [docs/reference/naming.md](docs/reference/naming.md)。
+兼容接口沿用既有客户端的字段写法（`view`、`feeds` 等），这部分是契约而非本项目命名，不能改。完整规则见 [docs/reference/naming.md](docs/reference/naming.md)。
 
 ## 开发与验证
 
 ```sh
 go build -o dist/hark.exe ./cmd/hark
 go vet ./...
-go test ./...                    # 5 个包共 66 个测试函数
+go test ./...                    # 9 个包共 207 个测试函数
 
-node scripts/verify.mjs          # 端到端验收，105 项检查，自带假源
+node scripts/verify.mjs          # 端到端验收，182 项检查，自带假源
 ```
 
 `verify.mjs` 起真实进程与本地假源，用 HTTP 驱动整个产品，不访问外网。
@@ -144,7 +117,7 @@ node scripts/verify.mjs          # 端到端验收，105 项检查，自带假�
 
 ```sh
 HARK_ADDR=":8099" HARK_DATA_DIR="./.testdata/a" \
-HARK_APP_DIR="./webapp/dist" HARK_WEB_DIR="./web" HARK_THEME_DIR="./theme" \
+HARK_APP_DIR="./webapp/dist" \
 ./dist/hark.exe
 ```
 
@@ -170,7 +143,6 @@ HARK_APP_DIR="./webapp/dist" HARK_WEB_DIR="./web" HARK_THEME_DIR="./theme" \
 
 | 方向 | 状态 |
 | --- | --- |
-| 主题层 primitives 组件替换 | 未开始 |
 | AI 摘要与翻译中继 | 未开始 |
 | SMTP 邮箱验证与邮件重置密码 | 未开始 |
 

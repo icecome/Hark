@@ -22,7 +22,7 @@ go test ./...
 node scripts/verify.mjs
 ```
 
-自建前端有改动时追加：
+前端有改动时追加：
 
 ```bash
 cd webapp && npm run build
@@ -30,7 +30,7 @@ cd webapp && npm run build
 
 `npm run build` 内含 `tsc -b`，类型不通过就中断。不要通过放宽 `tsconfig.json` 的严格度让构建通过。
 
-判据：以上命令退出码全为 0，且 `verify.mjs` 输出 `verified — 191 checks passed`。
+判据：以上命令退出码全为 0，且 `verify.mjs` 输出 `verified — 182 checks passed`。
 
 ## 提交规范
 
@@ -51,14 +51,14 @@ git status --porcelain
 git diff --cached --stat
 ```
 
-暂存区里不能出现构建产物（`dist/`、`web/`、`webapp/dist/`）、运行时数据（`data/`、`.demo/`、`.testdata/`、`*.db`）与凭据。
+暂存区里不能出现构建产物（`dist/`、`webapp/dist/`）、运行时数据（`data/`、`.demo/`、`.testdata/`、`*.db`）与凭据。
 
 ## 代码要求
 
 | 层面 | 要求 |
 | --- | --- |
 | 依赖方向 | 单向：`handlers → middleware → auth → store → models → database`。禁止反向 import |
-| 空集合 | 返回空数组，不返回 `null`（渲染层会因此白屏） |
+| 空集合 | 返回空数组，不返回 `null`（兼容客户端会因此白屏） |
 | 未实现端点 | 返回 JSON 404，不回落 HTML 页面 |
 | 错误处理 | 包装用 `fmt.Errorf("上下文: %w", err)`，不丢弃错误 |
 | 资源释放 | 文件、连接、锁配对释放 |

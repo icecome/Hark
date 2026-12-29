@@ -18,13 +18,13 @@
 | 2 | `responsePolicy` | 响应前先写 `Content-Security-Policy: default-src 'self' …`（`style-src 'self'`，不含 `unsafe-inline`）；数据响应由写出方改用 `frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'` |
 | 3 | `noStaleTimestamps` | 非 2xx 响应删掉 `Last-Modified`，避免 404 泄露构建时间 |
 | 4 | `staticCacheRule` | `/assets/` 下带哈希的产物为 `public, max-age=31536000, immutable`，其余仍是 `no-store` |
-| 5 | `gzipStatic` | `/assets/` 与 `/theme/` 下可压缩类型（JS、CSS、SVG、JSON 等，且正文不小于 1 KB）按 `Accept-Encoding` 做 gzip |
+| 5 | `gzipStatic` | `/assets/` 下可压缩类型（JS、CSS、SVG、JSON 等，且正文不小于 1 KB）按 `Accept-Encoding` 做 gzip |
 | 6 | 请求体上限 | 默认 256 KB，`/subscriptions/import` 为 4 MB |
 | 7 | 会话解析 | 读 `hark_session` cookie，命中则把账号挂到 context；**不拒绝**请求 |
 
-缓存控制是必需的：渲染层有 Service Worker，缓存过的数据响应会长期留在客户端，退出登录后仍能读到旧数据。会话解析不拒绝请求，是为了让公开路径不必区分有无 cookie。
+缓存控制是必需的：兼容客户端可能带有 Service Worker 之类的缓存层，缓存过的数据响应会长期留在客户端，退出登录后仍能读到旧数据。会话解析不拒绝请求，是为了让公开路径不必区分有无 cookie。
 
-前五个中间件必须在任何路由注册之前挂上：gin 在注册路由时就固定了该路由的处理器链，晚一步注册的中间件不会作用于已注册的路由。两套前端都通过 NoRoute 兜底，首屏与静态资源同样走这五个中间件。
+前五个中间件必须在任何路由注册之前挂上：gin 在注册路由时就固定了该路由的处理器链，晚一步注册的中间件不会作用于已注册的路由。前端通过 NoRoute 兜底，首屏与静态资源同样走这五个中间件。
 
 `responsePolicy` 在处理器运行**之前**就写入 `Content-Security-Policy`，需要数据策略的处理器（JSON、图片、文件）在自己的写出点把它改成数据策略并立即写出。原因不是风格：`net/http` 在状态被逻辑写出后会用头 map 的副本回答 `Header()`，处理器返回之后再改头不会到达客户端。这一条在 httptest 的 recorder 上不复现，只有真实连接受影响，所以回归测试用 `httptest.NewServer` 而不是 recorder 断言。
 
@@ -43,7 +43,7 @@
 | GET | `/status/configs` | `status.Configs` |
 | GET | `/better-auth/get-providers` | `auther.GetProviders` |
 
-`/status/configs` 刻意公开：渲染层在登录前就会调用它，既读功能开关也当作可达性探针。要求登录会返回 401，探针判定接口不可达，读者永远到不了登录页。
+`/status/configs` 刻意公开：兼容客户端在登录前就会调用它，既读功能开关也当作可达性探针。要求登录会返回 401，探针判定接口不可达，读者永远到不了登录页。
 
 `/health` 只返回 `{"status":"ok"}`。抓取间隔与 RSSHub 实例地址不在这里返回：该接口对公网可达，而这两项只对运维有用，随便一个匿名请求就能读到轮询窗口与依赖的外部服务。运维需要时用 `hark stats`、日志或配置文件。
 
@@ -125,7 +125,7 @@
 | GET | `/subscriptions/export` | `org.ExportOPML` |
 | POST | `/subscriptions/import` | `org.ImportOPML` |
 
-`/lists` 与 `/lists/list` 指向同一处理器：渲染层实际调用的是后者，旧路径保留兼容。
+`/lists` 与 `/lists/list` 指向同一处理器：兼容客户端实际调用的是后者，旧路径保留兼容。
 
 ### 5.5 其它
 
@@ -167,7 +167,7 @@
 
 ### 6.1 账号与会话
 
-账号管理走 `/api/v1`，与兼容前端那组 `/api/admin/*` 并存。处理器在每次请求里重复管理员判定：角色是账号行上的属性，路由表是本文件的属性，把判定放在查询旁边才不会因为某次搬动路由而放大权限。
+账号管理走 `/api/v1`，与兼容接口那组 `/api/admin/*` 并存。处理器在每次请求里重复管理员判定：角色是账号行上的属性，路由表是本文件的属性，把判定放在查询旁边才不会因为某次搬动路由而放大权限。
 
 | 方法 | 路径 | 处理器 | 权限 |
 | --- | --- | --- | --- |
@@ -204,17 +204,16 @@
 
 非管理员访问返回 403。
 
-## 8. 主题与外壳
+## 8. 外壳与兜底
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/theme/*filepath` | 静态服务 `HARK_THEME_DIR` |
 | GET | `/settings` | 双重语义，见下 |
 | 兜底 | 其余路径 | `NoRoute` |
 
 ### 8.1 /settings 的双重语义
 
-`/settings` 既是自建前端的一个页面，也是渲染层的数据路径。因此这条路由在 API 分组之外注册：
+`/settings` 既是本项目前端的一个页面，也是兼容接口的数据路径。因此这条路由在 API 分组之外注册：
 
 | 条件 | 行为 |
 | --- | --- |
@@ -232,7 +231,7 @@
 1. API 调用 → JSON 404，`code: 1404`。
 2. 构建产物中的真实文件 → 从磁盘返回。
 3. 带扩展名且非 `.html` → 404。
-4. 其余 → 返回 `index.html`，并按需注入主题。
+4. 其余 → 返回 `index.html`。
 
 API 调用的识别规则（`isAPICall`），按顺序判断：
 

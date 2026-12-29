@@ -13,7 +13,7 @@
 | 项目 | 版本要求 | 验证命令 |
 | --- | --- | --- |
 | Go | 1.26 或以上 | `go version` |
-| Node.js | 22 或以上（只在需要改自建前端时） | `node -v` |
+| Node.js | 22 或以上（只在需要改前端时） | `node -v` |
 | 已构建的前端 | `webapp/dist/index.html` 存在 | `ls webapp/dist/index.html` |
 
 SQLite 驱动是纯 Go 实现，因此不需要 CGO、不需要本地 C 编译器。
@@ -40,7 +40,7 @@ go build -o dist/hark.exe ./cmd/hark
 ./dist/hark.exe
 ```
 
-默认读 `data/`、`theme/`、`webapp/dist`。要换端口或换数据目录时再显式覆盖：
+默认读 `data/` 与 `webapp/dist`。要换端口或换数据目录时再显式覆盖：
 
 ```bash
 HARK_ADDR=":8099" HARK_DATA_DIR="./.testdata/a" ./dist/hark.exe
@@ -50,9 +50,7 @@ HARK_ADDR=":8099" HARK_DATA_DIR="./.testdata/a" ./dist/hark.exe
 | --- | --- | --- |
 | `HARK_ADDR` | `:8080` | 监听端口 |
 | `HARK_DATA_DIR` | `data` | 数据目录；指向别处便于删除重建 |
-| `HARK_APP_DIR` | `webapp/dist` | 自建前端产物；不存在时自动回退到 `HARK_WEB_DIR` |
-| `HARK_WEB_DIR` | `web` | 兼容前端产物；只在本仓库之外准备好该目录时才需要设置 |
-| `HARK_THEME_DIR` | `theme` | 主题包 |
+| `HARK_APP_DIR` | `webapp/dist` | 前端构建产物；缺失 `index.html` 时返回 503 说明页 |
 
 路径默认相对当前工作目录，所以服务与维护子命令必须从同一个目录启动，否则会打开两个不同的数据库。子命令每次都会打印它实际打开的路径，见 [docs/reference/cli.md](../reference/cli.md)。
 
@@ -60,7 +58,7 @@ HARK_ADDR=":8099" HARK_DATA_DIR="./.testdata/a" ./dist/hark.exe
 
 ## 4. 前端构建
 
-### 4.1 自建前端
+### 4.1 前端
 
 ```bash
 cd webapp
@@ -70,9 +68,7 @@ npm run build
 
 `build` 先执行 `tsc -b`（类型检查，失败即中断），再执行 `vite build`，产物在 `webapp/dist`。
 
-### 4.2 兼容前端（可选）
-
-本项目只自带一个前端：`webapp/` 编译出的 `webapp/dist`。若还要挂载旧渲染层，需要在本仓库之外准备好它的构建产物目录，然后把 `HARK_WEB_DIR` 指过去。仓库不再提供检出或刷新该产物的脚本，也不把产物纳入版本控制。
+仓库只有这一套前端。
 
 ## 5. 开发模式
 
@@ -97,7 +93,7 @@ cd webapp && npm run dev
 | 编译 | `go build -o dist/hark.exe ./cmd/hark` | 退出码 0 |
 | 静态检查 | `go vet ./...` | 无输出 |
 | 单元测试 | `go test ./...` | 全部 `ok` |
-| 端到端验收 | `node scripts/verify.mjs` | 输出 `verified — 183 checks passed` |
+| 端到端验收 | `node scripts/verify.mjs` | 输出 `verified — 182 checks passed` |
 | 服务可达 | `curl -sI http://127.0.0.1:8099/health` | 200 |
 | 探针 | `HARK_ADDR=":8099" ./dist/hark.exe -health` | 退出码 0 |
 
@@ -109,7 +105,6 @@ cd webapp && npm run dev
 | --- | --- |
 | 正常停止 | Ctrl+C，进程优雅关闭 |
 | 清空数据重来 | 停止后删除 `HARK_DATA_DIR` 目录 |
-| 只切回旧界面 | `HARK_APP_DIR=""` 且 `HARK_WEB_DIR` 指向外部准备的产物目录，重启 |
 
 删除数据目录前确认绝对路径是本机工作区内的目录，不要对生产数据执行。
 

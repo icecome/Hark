@@ -14,9 +14,9 @@
 
 | 阶段 | 基础镜像 | 产出 |
 | --- | --- | --- |
-| `webapp` | `node:22-alpine` | 自建前端编译产物 `/app/dist` |
+| `webapp` | `node:22-alpine` | 前端编译产物 `/app/dist` |
 | `server` | `golang:1.26-alpine` | 静态二进制 `/hark`（`CGO_ENABLED=0`） |
-| 运行阶段 | `gcr.io/distroless/static-debian12:nonroot` | 上述两者 + `theme/` |
+| 运行阶段 | `gcr.io/distroless/static-debian12:nonroot` | 上述两者 |
 
 运行镜像里没有 shell、没有包管理器、没有 libc 依赖。可执行文件只有 `/hark`，因此探活由二进制自身的 `-health` 完成。
 
@@ -25,8 +25,7 @@
 | 路径 | 内容 | 来源 |
 | --- | --- | --- |
 | `/hark` | 服务二进制 | `server` 阶段构建 |
-| `/app` | 自建前端产物 | `webapp` 阶段构建 |
-| `/theme` | 主题包 | 构建上下文中的 `theme/` |
+| `/app` | 前端产物 | `webapp` 阶段构建 |
 | `/data` | SQLite 与运行时状态 | 卷，持久化 |
 
 ## 2. 前置条件
@@ -185,7 +184,6 @@ docker compose up -d
 | 只回滚镜像 | `IMAGE_TAG=<旧版本> docker compose up -d` |
 | 代码回滚 | `git checkout <旧提交>` 后重新 `--build` |
 | 数据回滚 | 停服务，用备份覆盖 `/data`，再启动 |
-| 只想切回旧界面 | `HARK_APP_DIR=""`，重启，不重建镜像 |
 
 ## 8. 验收判据
 
@@ -198,7 +196,7 @@ docker compose up -d
 | 首页可访问 | `curl -sI http://<主机>:8080/` | 200 |
 | 健康接口 | `curl -s http://<主机>:8080/health` | 200，返回健康状态 |
 | 初始化页 | 浏览器打开 `/setup` | 页面可输入令牌 |
-| 主题生效 | `curl -s http://<主机>:8080/ \| grep '/theme/'` | 列出十个主题文件（使用兼容前端时） |
+| 已删除的 `/theme/` 返回 404 | `curl -sI http://<主机>:8080/theme/tokens.css` | 404 |
 | 数据持久化 | 重启容器后登录 | 会话与订阅仍在 |
 
 healthcheck 由 `docker-compose.yml` 定义，间隔 30 秒，超时 5 秒，重试 3 次，启动后等待 10 秒。

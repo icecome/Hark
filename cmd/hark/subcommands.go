@@ -177,7 +177,7 @@ func backfillMedia(args []string) error {
 //
 // Every id the client receives goes through isBizId, which accepts only a 13-to-19 digit decimal
 // string with a plausible timestamp in its high bits. Rows written before that was understood
-// carry hex ids, which makes them invisible to the renderer: the entry list renders, but opening an
+// carry hex ids, which makes them invisible to compatibility clients: the entry list renders, but opening an
 // article reports "not found".
 //
 // This rewrites ids and every foreign key that points at them, in one transaction, so a failure

@@ -4,59 +4,74 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>踪声 · 界面设计方案预览</title>
+<!--
+  Design system preview (self-contained)
+  - Palette, glass material, shadows, spacing and type tokens mirror webapp/src/styles/tokens.css.
+  - Icons are SF Symbols extracted from webapp/src/components/sf-symbols.tsx (fill, each glyph's native viewBox).
+  - Chrome and overlays use Liquid Glass; content paper surfaces stay opaque neutral grey.
+-->
 <style>
-/* ============================================================================
-   hark redesign preview — a static rendering of docs/design/design-system.md.
-   Not the app. No build step, no dependency. Values mirror the token table so the
-   two can be diffed line by line.
-
-   Palette law enforced here:
-     - every ground is neutral (light #fff..#f0f0f0, dark #1c1c1c..#333)
-     - no colour, gradient or translucent material as a background
-     - brand colour appears only on: primary fill, unread dot, selected view glyph,
-       focus ring, brand mark. Nothing else.
-   ============================================================================ */
-:root{
+.accent-swatch[data-preset="blue"]{background:#0075DB}
+.accent-swatch[data-preset="violet"]{background:#AB45DE}
+.accent-swatch[data-preset="red"]{background:#b8281e}
+.accent-swatch[data-preset="green"]{background:#36835c}
+.accent-swatch[data-preset="amber"]{background:#c2550c}
+html[data-theme="dark"] .accent-swatch[data-preset="blue"]{background:#1492FF}
+html[data-theme="dark"] .accent-swatch[data-preset="violet"]{background:#BE70E6}
+html[data-theme="dark"] .accent-swatch[data-preset="red"]{background:#e66e65}
+html[data-theme="dark"] .accent-swatch[data-preset="green"]{background:#6ec499}
+html[data-theme="dark"] .accent-swatch[data-preset="amber"]{background:#f3873f}
+:root {
   color-scheme:light;
-  --brand:#005a9e; --brand-fill:#005a9e; --brand-fill-h:#004f8b; --on-brand:#fff;
-  --brand-container:#e8f1fb; --on-brand-container:#004578; --focus-ring:#005a9e;
-  --ground:#f3f3f3; --surface:#fff; --surface-2:#f7f7f7; --surface-3:#f0f0f0;
-  --ink-1:#242424; --ink-2:#424242; --ink-3:#616161; --ink-4:#676767;
-  --ink-title-read:#4a4a4a;
-  --line:rgb(0 0 0/.09); --line-2:rgb(0 0 0/.12); --stroke:#8a8a8a;
+  --ground:#F3F3F3; --surface:#FFFFFF; --surface-2:#F7F7F7; --surface-3:#F0F0F0;
+  --brand:#005A9E; --brand-fill:#0075DB; --brand-fill-h:#006DC6; --brand-fill-press:#005FAE;
+  --brand-container:#EBF5FF; --on-brand:#FFFFFF; --on-brand-container:var(--brand); --focus-ring:var(--brand);
+  --ink-1:#242424; --ink-2:#424242; --ink-3:#616161; --ink-4:#676767; --ink-title-read:#4A4A4A;
+  --line:rgb(0 0 0/.09); --line-2:rgb(0 0 0/.12); --line-strong:rgb(0 0 0/.18);
+  --stroke:#8A8A8A;
   --row-hover:rgb(0 0 0/.04); --row-selected:rgb(0 0 0/.065);
-  --danger:#b3261e; --danger-container:#fbe9e7; --success:#0b6a2f;
-  --warning:#6b4400; --warning-container:#fcf0dc;
+  --danger:#B3261E; --danger-container:#FCE8E6; --warning:#6B4400;
+  --glass-bg:rgb(248 248 250 / .80); --glass-bar-bg:rgb(250 250 252 / .72); --glass-bar-scrolled:rgb(250 250 252 / .86);
+  --glass-bg-strong:rgb(252 252 253 / .88); --glass-hud-bg:rgb(36 36 38 / .84);
+  --menu-highlight:rgb(0 0 0 / .07); --scrim:rgb(0 0 0 / .28);
+  --glass-edge:rgb(0 0 0 / .10); --glass-filter:blur(24px) saturate(160%); --glass-filter-strong:blur(40px) saturate(170%);
+  --glass-sheen:inset 0 1px 0 rgb(255 255 255 / .6); --ink-inverse:#FFFFFF;
   --r-xs:4px; --r-sm:6px; --r-md:8px; --r-lg:12px; --r-xl:16px; --r-2xl:28px;
-  --el-1:0 8px 24px -8px rgb(0 0 0/.24),0 2px 6px -2px rgb(0 0 0/.1);
-  --el-2:0 24px 64px -16px rgb(0 0 0/.28),0 8px 20px -8px rgb(0 0 0/.12);
-  --chip:0 1px 2px rgb(0 0 0/.06);
+  --el-1:0 12px 32px -8px rgb(0 0 0/.20),0 2px 8px -2px rgb(0 0 0/.08);
+  --el-2:0 32px 80px -24px rgb(0 0 0/.30),0 8px 24px -12px rgb(0 0 0/.12);
+  --shadow-1:0 1px 2px rgb(0 0 0/.06); --chip:var(--shadow-1);
+  --scroll-edge:0 1px 0 var(--line),0 12px 24px -18px rgb(0 0 0/.18);
+  --rail-w:264px; --list-w:400px; --row-h:112px;
   --font-ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Noto Sans CJK SC",system-ui,sans-serif;
   --font-read:"New York","Iowan Old Style","Charter",Cambria,"Source Han Serif SC","Songti SC","Noto Serif CJK SC",Georgia,serif;
   --font-mono:"SF Mono","Cascadia Mono",ui-monospace,Consolas,monospace;
   --dur-1:100ms; --dur-2:180ms; --dur-3:280ms;
   --ease:cubic-bezier(.2,0,0,1); --ease-in:cubic-bezier(.05,.7,.1,1);
-  --rail-w:264px; --list-w:400px; --row-h:112px;  /* 规范 §4.2：12+16+15×1.4×2+13×1.5×2+3 = 112 */
 }
-html[data-theme="dark"]{
+html[data-theme=dark] {
   color-scheme:dark;
-  --brand:#79b8f2; --brand-fill:#79b8f2; --brand-fill-h:#8cc5f5; --on-brand:#0a0a0a;
-  --brand-container:#27384a; --on-brand-container:#cfe6fb; --focus-ring:#79b8f2;
-  --ground:#1c1c1c; --surface:#252525; --surface-2:#2d2d2d; --surface-3:#333;
-  --ink-1:#f5f5f5; --ink-2:#d6d6d6; --ink-3:#b0b0b0; --ink-4:#a3a3a3;
-  --ink-title-read:#b8b8b8;
-  --line:rgb(255 255 255/.1); --line-2:rgb(255 255 255/.16); --stroke:#808080;
+  --ground:#1C1C1C; --surface:#252525; --surface-2:#2D2D2D; --surface-3:#333333;
+  --brand:#57AEFF; --brand-fill:#299BFF; --brand-fill-h:#52ABFF; --brand-fill-press:#7ABFFF;
+  --brand-container:#1F3951; --on-brand:#0A0A0A; --on-brand-container:var(--brand); --focus-ring:var(--brand);
+  --ink-1:#F5F5F5; --ink-2:#D6D6D6; --ink-3:#B0B0B0; --ink-4:#A3A3A3; --ink-title-read:#B8B8B8;
+  --line:rgb(255 255 255/.10); --line-2:rgb(255 255 255/.16); --line-strong:rgb(255 255 255/.22);
+  --stroke:#808080;
   --row-hover:rgb(255 255 255/.05); --row-selected:rgb(255 255 255/.08);
-  --danger:#f2b8b5; --danger-container:#3B1F1D; --success:#7ed6a2;  /* 与规范 §2.4 / verify 脚本一致 (on=#F2B8B5 = 8.79) */
-  --warning:#f0c674; --warning-container:#3a3226;
-  --el-1:0 8px 24px -8px rgb(0 0 0/.35),0 2px 6px -2px rgb(0 0 0/.2);
-  --el-2:0 24px 64px -16px rgb(0 0 0/.45),0 8px 20px -8px rgb(0 0 0/.3);
-  --chip:0 1px 2px rgb(0 0 0/.4);
+  --danger:#F2B8B5; --danger-container:#3B1F1D; --warning:#F0C674;
+  --glass-bg:rgb(40 40 42 / .78); --glass-bar-bg:rgb(38 38 40 / .70); --glass-bar-scrolled:rgb(40 40 42 / .86);
+  --glass-bg-strong:rgb(44 44 46 / .88); --glass-hud-bg:rgb(245 245 247 / .86);
+  --menu-highlight:rgb(255 255 255 / .10); --scrim:rgb(0 0 0 / .48);
+  --glass-edge:rgb(255 255 255 / .14); --glass-filter:blur(24px) saturate(130%); --glass-filter-strong:blur(40px) saturate(140%);
+  --glass-sheen:inset 0 1px 0 rgb(255 255 255 / .10); --ink-inverse:#1D1D1F;
+  --el-1:0 12px 32px -8px rgb(0 0 0/.6),0 2px 8px -2px rgb(0 0 0/.4);
+  --el-2:0 32px 80px -24px rgb(0 0 0/.75),0 8px 24px -12px rgb(0 0 0/.5);
+  --shadow-1:0 1px 2px rgb(0 0 0/.5);
+  --scroll-edge:0 1px 0 var(--line),0 12px 24px -18px rgb(0 0 0/.45);
 }
+/* Icons are SF Symbols: fill-based, monochrome currentColor, native viewBox per glyph. */
 *{box-sizing:border-box}
 /* 图标统一入口：<svg class="ic" style="--s:16px"><use href="#i-star"/>
-   所有字形来自 Material Symbols Rounded 400（本地 .iconwork 提取），
-   路径本身是圆角闭合曲线，没有一处 stroke-linejoin，缩到 11px 仍保持圆润。 */
+   字形来自 Apple HIG SF Symbols（sf-symbols.tsx 提取），fill 填充、各自原生 viewBox。 */
 .ic{width:var(--s,16px);height:var(--s,16px);display:block;flex-shrink:0;fill:currentColor}
 .ic[data-outline]{fill:currentColor}
 html,body{height:100%}
@@ -106,56 +121,57 @@ html[data-vp=phone]   .app{grid-template-columns:minmax(0,1fr);gap:0}
 /* ---------- rail ---------- */
 .rail{
   display:flex;flex-direction:column;min-width:0;overflow:hidden;
-  background:var(--surface-2);            /* opaque, not glass */
+  background-color:var(--glass-bg);
+  -webkit-backdrop-filter:var(--glass-filter);backdrop-filter:var(--glass-filter);
   border-right:1px solid var(--line);
 }
 html[data-vp=tablet] .rail,html[data-vp=phone] .rail{display:none}
 .rail-head{display:flex;align-items:center;gap:8px;height:56px;padding:0 12px;flex-shrink:0}
 .brand{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
 .brand-mark{
-  display:grid;place-items:center;width:26px;height:26px;border-radius:var(--r-md);
-  background:var(--brand-fill);color:var(--on-brand);flex-shrink:0;
+  display:grid;place-items:center;width:27px;height:27px;border-radius:var(--r-md);
+  background:var(--brand-fill);color:var(--on-brand);flex-shrink:0;box-shadow:var(--shadow-1);
 }
-.brand-name{font-family:var(--font-read);font-size:16px;font-weight:600;letter-spacing:-.008em}
+.brand-name{font-family:var(--font-read);font-size:17px;font-weight:600;letter-spacing:-.008em}
 .ibtn{
-  position:relative;display:grid;place-items:center;width:28px;height:28px;
+  position:relative;display:grid;place-items:center;width:32px;height:32px;
   border-radius:var(--r-sm);color:var(--ink-3);
   transition:background-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease);
 }
-.ibtn::before{content:"";position:absolute;inset:-3px;border-radius:var(--r-sm)}
+.ibtn::before{content:"";position:absolute;inset:-6px;border-radius:var(--r-sm)}
 .ibtn:hover{background:var(--row-hover);color:var(--ink-1)}
 
-.search{position:relative;display:flex;align-items:center;margin:0 12px 12px;flex-shrink:0}
-.search svg{position:absolute;left:9px;color:var(--ink-4);pointer-events:none}
+.search{position:relative;display:flex;align-items:center;margin:0 16px 16px;flex-shrink:0}
+.search svg{position:absolute;left:8px;color:var(--ink-4);pointer-events:none}
 .search input{
   width:100%;height:32px;padding:0 32px;border:1px solid transparent;border-radius:var(--r-sm);
-  background:var(--surface-3);color:var(--ink-1);font-size:12px;
+  background:var(--surface-3);color:var(--ink-1);font-size:13px;
 }
 .search input::placeholder{color:var(--ink-4)}
 .search input:focus{outline:2px solid var(--brand);outline-offset:0;background:var(--surface)}
 
-.views{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:0 12px 12px}
-.view{display:grid;place-items:center;height:28px;border-radius:var(--r-sm);color:var(--ink-3);
+.views{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0 16px 16px}
+.view{display:grid;place-items:center;height:32px;border-radius:var(--r-sm);color:var(--ink-3);
   transition:background-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease)}
 .view:hover{background:var(--row-hover);color:var(--ink-1)}
 .view[aria-pressed=true]{color:var(--brand)}
 
-.rail-body{flex:1;min-height:0;overflow-y:auto;padding:0 12px}
-.nav-group{display:grid;gap:1px;margin-bottom:12px}
-.nav-label{font-size:11px;font-weight:600;color:var(--ink-4);letter-spacing:.04em;
-  padding:8px 8px 4px;text-transform:uppercase}
+.rail-body{flex:1;min-height:0;overflow-y:auto;padding:0 8px}
+.nav-group{display:grid;gap:0;margin-bottom:16px}
+.nav-label{font-size:13px;font-weight:600;color:var(--ink-4);
+  padding:8px 8px 4px}
 .nav-item{
-  display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;
-  border-radius:var(--r-sm);font-size:13px;color:var(--ink-2);text-align:left;
+  display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;
+  border-radius:var(--r-sm);font-size:14px;color:var(--ink-2);text-align:left;
   transition:background-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease);
 }
 .nav-item:hover{background:var(--row-hover);color:var(--ink-1)}
 .nav-item[aria-current=true]{background:var(--row-selected);color:var(--ink-1);font-weight:500}
 .nav-item .slot{width:16px;height:16px;display:grid;place-items:center;flex-shrink:0;color:var(--ink-3)}
-.nav-item[aria-current=true] .slot{color:var(--ink-1)}
+.nav-item[aria-current=true] .slot{color:var(--brand)}
 .nav-item .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nav-item.is-child{padding-left:24px}
-.count{font-size:11px;font-variant-numeric:tabular-nums;color:var(--ink-4);flex-shrink:0}
+.count{font-size:12px;min-width:24px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-4);flex-shrink:0}
 .nav-item[aria-current=true] .count{color:var(--ink-3)}
 /* 行尾标记（私密锁 / 抓取失败 / 已隐藏）必须落在同一视觉基线上。
    做法：三者共用一个 16×16 的固定盒，图标在其中居中——尺寸不同（11/14）但盒相同，
@@ -179,35 +195,38 @@ html[data-vp=tablet] .rail,html[data-vp=phone] .rail{display:none}
 
 /* ---------- pane (list) ---------- */
 .pane{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--surface)}
-.pane-head{display:flex;align-items:center;gap:2px;height:56px;padding:0 12px;
-  flex-shrink:0;border-bottom:1px solid var(--line)}
-.pane-title{font-size:15px;font-weight:600;margin:0 6px 0 0;letter-spacing:-.01em;
+.pane-head{display:flex;align-items:center;gap:2px;height:56px;padding:0 12px;flex-shrink:0;
+  background-color:var(--glass-bar-bg);-webkit-backdrop-filter:var(--glass-filter);backdrop-filter:var(--glass-filter);
+  border-bottom:1px solid transparent;
+  transition:background-color var(--dur-2) var(--ease),box-shadow var(--dur-2) var(--ease)}
+.pane-head.is-scrolled,.pane.is-scrolled .pane-head{background-color:var(--glass-bar-scrolled);box-shadow:var(--scroll-edge)}
+.pane-title{font-size:17px;font-weight:600;margin:0 6px 0 0;letter-spacing:-.018em;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pane-sub{font-size:11px;color:var(--ink-4);flex:1;font-variant-numeric:tabular-nums}
 .pane-head .ibtn:last-child{margin-left:0}
 .pane-head .grow{flex:1}
 .entry-list{flex:1;min-height:0;overflow-y:auto;padding:0 6px}
 .entry{
-  position:relative;border-radius:var(--r-sm);transition:background-color var(--dur-1) var(--ease);
+  position:relative;border-radius:var(--r-md);transition:background-color var(--dur-1) var(--ease);
 }
 .entry:hover{background:var(--row-hover)}
 .entry[data-active=true]{background:var(--row-selected)}
 .entry-open{
-  display:grid;grid-template-columns:8px 32px minmax(0,1fr) auto;gap:10px;align-items:start;
-  width:100%;min-height:var(--row-h);padding:12px 10px 12px 8px;text-align:left;border-radius:inherit;
+  display:grid;grid-template-columns:8px 36px minmax(0,1fr);gap:8px;align-items:start;
+  width:100%;min-height:var(--row-h);padding:8px;text-align:left;border-radius:inherit;
 }
-.entry[data-thumb=true] .entry-open{grid-template-columns:8px 32px minmax(0,1fr) 68px}
-.dot{width:8px;height:8px;margin-top:14px;border-radius:999px;background:var(--brand)}
+.entry[data-thumb=true] .entry-open{grid-template-columns:8px 36px minmax(0,1fr) 76px}
+.dot{width:8px;height:8px;transform:translateY(4px);border-radius:999px;background:var(--brand)}
 .entry[data-read=true] .dot{background:transparent}
-.entry-mark{width:32px;height:32px;border-radius:var(--r-md);display:grid;place-items:center;
-  background:var(--surface-3);color:var(--ink-3);font-size:12px;font-weight:700;margin-top:4px}
-.entry-main{display:grid;gap:2px;min-width:0}
-.entry-meta{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--ink-4);
-  font-variant-numeric:tabular-nums;line-height:16px}
+.entry-mark{width:36px;height:36px;border-radius:var(--r-md);display:grid;place-items:center;
+  background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink-3);font-size:13px;font-weight:600}
+.entry-main{display:grid;grid-template-rows:16px auto minmax(0,1fr);row-gap:8px;min-width:0}
+.entry-meta{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--ink-4);
+  white-space:nowrap;line-height:16px}
 .entry[data-active=true] .entry-meta{color:var(--ink-3)}
 .entry-meta .sep{color:var(--line-2)}
 .entry-title{
-  font-size:15px;font-weight:600;line-height:1.4;color:var(--ink-1);letter-spacing:-.006em;
+  font-size:15px;font-weight:600;line-height:1.4;color:var(--ink-1);letter-spacing:-.008em;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
 }
 .entry[data-read=true] .entry-title{color:var(--ink-title-read);font-weight:500}
@@ -215,20 +234,23 @@ html[data-vp=tablet] .rail,html[data-vp=phone] .rail{display:none}
   font-size:13px;line-height:1.5;color:var(--ink-3);
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
 }
-.thumb{width:68px;height:68px;border-radius:var(--r-md);background:var(--surface-3);
+.thumb{width:76px;height:60px;border-radius:var(--r-sm);background:var(--surface-3);
   display:grid;place-items:center;color:var(--ink-4);margin-top:4px}
 .load-more{display:flex;justify-content:center;padding:12px 0 16px}
 
 /* ---------- reader ---------- */
 .reader{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--surface)}
 html[data-vp=phone] .reader{display:none}
-/* 比列表头高 8px：这一条要放七个控件，48px 里按钮上下只剩 10px */
-.reader-head{display:flex;align-items:center;gap:2px;height:56px;padding:0 16px;
-  flex-shrink:0;border-bottom:1px solid var(--line);background:var(--surface)}
+.reader-head{display:flex;align-items:center;gap:2px;height:56px;padding:0 16px;flex-shrink:0;
+  background-color:var(--glass-bar-bg);-webkit-backdrop-filter:var(--glass-filter);backdrop-filter:var(--glass-filter);
+  border-bottom:1px solid transparent;
+  transition:background-color var(--dur-2) var(--ease),box-shadow var(--dur-2) var(--ease)}
+.reader-head.is-scrolled{background-color:var(--glass-bar-scrolled);box-shadow:var(--scroll-edge)}
 /* 标题只在正文滚走之后出现；动作始终在，短文章里也点得到 */
 .head-title{flex:1;min-width:0;font-size:15px;font-weight:600;color:var(--ink-2);overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap;padding:0 8px}
-.reader-tools{display:flex;align-items:center;gap:2px;margin-left:auto;flex-shrink:0}
+.reader-tools{display:flex;align-items:center;gap:4px;margin-left:auto;flex-shrink:0}
+.reader-tools > :nth-child(3),.reader-tools > :nth-child(5){margin-right:4px}
 .reader-tools .icon-btn{width:32px;height:32px;border-radius:var(--r-md)}
 .reader-scroll{flex:1;min-height:0;overflow-y:auto}
 .article{max-width:680px;margin:0 auto;padding:40px 32px 96px}
@@ -243,10 +265,10 @@ html[data-vp=phone] .reader{display:none}
 .body{font-family:var(--font-read);font-size:17px;line-height:1.75;
   color:var(--ink-1);margin-top:20px}
 .body p{margin:0 0 1em}
-/* 正文内链接用墨色 + ink-4 下划线（规范 E9 / 裁决 20、31）：
+/* 正文内链接用墨色 + ink-4 下划线（规范 E9 / 裁决 20）：
    品牌色只表示未读，正文出现蓝色斑块会稀释该语义。 */
 .body a{color:var(--ink-1);text-decoration:underline;text-decoration-color:var(--ink-4);text-underline-offset:2px}
-/* 24px（--hs-text-24）而非 22px：规范 §1.3 明确排除 MD3 的 title-large 22，字号阶梯无此档 */
+/* 24px 对应 --hs-text-24：字号阶梯没有 22px 档 */
 .body h2{font-size:24px;line-height:1.3;margin:1.6em 0 .6em;letter-spacing:-.021em}
 .body blockquote{margin:1.2em 0;padding:2px 0 2px 16px;border-left:2px solid var(--brand);
   color:var(--ink-3)}
@@ -258,25 +280,26 @@ html[data-vp=phone] .reader{display:none}
 
 /* ---------- controls ---------- */
 .btn{
-  display:inline-flex;align-items:center;justify-content:center;gap:4px;height:32px;
-  padding:0 12px;border-radius:var(--r-sm);border:1px solid var(--stroke);
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--s-1);height:32px;
+  padding:0 var(--s-2);border-radius:var(--r-sm);border:1px solid var(--line-2);
   background:var(--surface);color:var(--ink-1);font-size:13px;font-weight:500;white-space:nowrap;
   transition:background-color var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease),transform var(--dur-1) var(--ease);
 }
-.btn:hover{background:var(--row-hover);border-color:var(--ink-3)}
-.btn:active{transform:scale(.98)}
-.btn-sm{height:28px;padding:0 8px;font-size:12px}
+.btn:hover{background:var(--surface-2)}
+.btn:active{transform:scale(.98);background:var(--surface-3)}
+.btn-sm{height:24px;padding:0 8px;font-size:12px}
 .btn-primary{background:var(--brand-fill);border-color:var(--brand-fill);color:var(--on-brand)}
 .btn-primary:hover{background:var(--brand-fill-h);border-color:var(--brand-fill-h)}
 .btn-quiet{border-color:transparent;background:transparent;color:var(--ink-2)}
 .btn-quiet:hover{background:var(--row-hover);border-color:transparent;color:var(--ink-1)}
+.btn-quiet:active{background:var(--row-selected);color:var(--ink-1)}
 .btn-danger{border-color:transparent;background:transparent;color:var(--danger)}
 .btn-danger:hover{background:var(--danger-container);border-color:transparent}
-.icon-btn{width:28px;height:28px;display:grid;place-items:center;border-radius:var(--r-sm);
+.icon-btn{width:32px;height:32px;display:grid;place-items:center;border-radius:var(--r-sm);position:relative;
   color:var(--ink-3);position:relative;transition:background-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease)}
 .icon-btn:hover{background:var(--row-hover);color:var(--ink-1)}
 .icon-btn[data-on=true]{background:var(--brand-container);color:var(--on-brand-container)}
-.icon-btn-sm{width:24px;height:24px}
+.icon-btn::after{content:"";position:absolute;inset:-6px}.icon-btn-sm{width:24px;height:24px}
 
 /* ---------- panels shown in the gallery ---------- */
 .gallery{padding:24px;height:calc(100vh - 100px);overflow-y:auto;background:var(--ground)}
@@ -297,8 +320,8 @@ html[data-vp=phone] .reader{display:none}
 .type-row{display:flex;align-items:baseline;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}
 .type-row .tag{width:88px;flex-shrink:0;font-size:11px;color:var(--ink-4);font-family:var(--font-mono)}
 .type-row .spec{margin-left:auto;font-size:11px;color:var(--ink-4);font-family:var(--font-mono);flex-shrink:0}
-.kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;
-  border:1px solid var(--stroke);border-radius:var(--r-xs);font-family:var(--font-mono);font-size:10px;color:var(--ink-2)}
+.kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;
+  border:1px solid var(--line-2);border-bottom-width:2px;border-radius:var(--r-xs);background:var(--surface-2);font-family:var(--font-mono);font-size:11px;color:var(--ink-2)}
 .toggle{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2)}
 /* 轨道 40×24 含 1px 边框 → 内容盒 38×22。滑块用「上下 3px、左右 3px」在内容盒内居中：
    22 - 16 = 6，上下各 3；38 - 16 = 22，左 3、右移 16 后剩 3。对称，不靠 top 猜。
@@ -308,7 +331,7 @@ html[data-vp=phone] .reader{display:none}
 .switch::after{
   content:"";position:absolute;top:3px;left:3px;
   width:16px;height:16px;border-radius:999px;box-sizing:border-box;
-  background:var(--surface);border:1px solid var(--line-2);
+  background:var(--surface);
   transition:transform var(--dur-2) var(--ease),border-color var(--dur-1) var(--ease)}
 .switch[aria-checked=true]{background:var(--brand-fill);border-color:var(--brand-fill)}
 .switch[aria-checked=true]::after{transform:translateX(16px);border-color:transparent}
@@ -316,20 +339,19 @@ html[data-vp=phone] .reader{display:none}
    曾用 #676767（浅色关态值）——对深色轨道只有 2.23:1，破 3:1 图形阈值。 */
 html[data-theme=dark] .switch::after{background:#A3A3A3;border-color:transparent}
 html[data-theme=dark] .switch[aria-checked=true]::after{background:#1c1c1c}
-.segmented{display:inline-flex;gap:2px;padding:2px;border-radius:var(--r-md);background:var(--surface-3)}
-.segmented button{height:28px;padding:0 12px;border-radius:var(--r-sm);font-size:12px;font-weight:500;
-  color:var(--ink-3);display:inline-flex;align-items:center;gap:5px}
+.segmented{display:inline-flex;gap:0;padding:0;border-radius:var(--r-sm);background:var(--surface-3)}
+.segmented button{height:24px;padding:0 8px;border-radius:var(--r-xs);font-size:12px;font-weight:400;
+  color:var(--ink-3);display:inline-flex;align-items:center;gap:5px;border:1px solid transparent}
 .segmented button[aria-checked=true]{background:var(--surface);color:var(--ink-1);box-shadow:var(--chip)}
-html[data-theme=dark] .segmented button[aria-checked=true]{border:1px solid var(--stroke)}
+html[data-theme=dark] .segmented button[aria-checked=true]{border-color:var(--stroke)}
 .badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:var(--r-xs);
   font-size:11px;font-weight:600;background:var(--surface-3);color:var(--ink-2);font-variant-numeric:tabular-nums}
 .badge.danger{background:var(--danger-container);color:var(--danger)}
-.badge.warn{background:var(--warning-container);color:var(--warning)}
 
 /* ============================================================================
    强调色选择器
-   7 个纯色槽（第 1 槽 = 默认蓝）+ 1 个自定义入口。
-   第 8 位是 button 不是 radio：它没有选中态，混进 radiogroup 会让读屏宣告
+   5 个纯色槽（第 1 槽 = 默认蓝）+ 1 个自定义入口。
+   第 6 位是 button 不是 radio：它没有选中态，混进 radiogroup 会让读屏宣告
    「共 8 项、第 8 项已选中」——一个不成立的状态。
    ========================================================================== */
 .accent-picker{display:flex;flex-direction:column;gap:12px}
@@ -349,9 +371,13 @@ html[data-theme=dark] .segmented button[aria-checked=true]{border:1px solid var(
    中心距 = 28 + 间距，所以间距必须 ≥ 16。
    12 时中心距 40，两个 44 热区会重叠 4px——重叠区的归属无法定义（点左边还是点右边？）。
    间距 16 时中心距 44，热区正好相切；环外径 36，环与环之间还剩 8px 空隙，视觉不粘连。
-   布局总宽 = 7×28 + 6×16 + 16 + 28 = 336（box-shadow 不占布局，环不进总宽）。 */
+   布局总宽 = 5×28 + 4×16 + 16 + 28 = 252（box-shadow 不占布局，环不进总宽）。 */
 .accent-swatches{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .accent-swatches [role=radiogroup]{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.accent-swatch-wrap{position:relative;display:grid;place-items:center;width:28px;height:28px;flex-shrink:0}
+.accent-ring{position:absolute;inset:-2px;display:none;box-sizing:border-box;border:2px solid var(--ink-1);border-radius:999px;pointer-events:none}
+.accent-swatch-wrap[data-selected=true] .accent-ring,.accent-swatch-wrap[data-expanded=true] .accent-ring{display:block}
+.accent-swatch:focus-visible,.accent-custom:focus-visible{outline:2px solid var(--focus-ring);outline-offset:4px}
 .accent-swatch{
   position:relative;width:28px;height:28px;border-radius:999px;flex-shrink:0;
   border:0;padding:0;cursor:pointer;display:grid;place-items:center;
@@ -403,25 +429,24 @@ html[data-theme=dark] .segmented button[aria-checked=true]{border:1px solid var(
   border:2px solid #fff;box-shadow:0 0 0 1px rgb(0 0 0/.28),0 1px 3px rgb(0 0 0/.3);
   cursor:grab;
 }
-.spectrum-handle::after{content:"";position:absolute;inset:2px;border-radius:999px;background:#005A9E}
+.spectrum-handle::after{content:"";position:absolute;inset:2px;border-radius:999px;background:var(--brand-fill)}
 .accent-hint{font-size:11px;color:var(--ink-4);margin-top:6px}
-/* Toast：用「表面抬高 + 发丝线 + 阴影」表达浮层，不用反色实底。
-   现状 background:--ink-1（#242424）在一个全灰界面里是最响的一块色，抢走正文注意力；
-   而它承载的只是「已收藏」这种轻确认。改成 surface 底 + 1px line + el-1 阴影，
-   与 .menu / .sheet 同一套浮层语言，深浅两套都成立。
-   错误项不靠竖条区分——竖条压在 12px 圆角上会切出一个括号形的缺口，
-   既破形又与边框重复表达。错误只由「图标着色 + 文字」承担，形状保持与成功项一致。 */
-.toast{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:var(--r-lg);
-  background:var(--surface);color:var(--ink-1);border:1px solid var(--line);
-  font-size:13px;box-shadow:var(--el-1);max-width:360px}
-.toast svg{flex-shrink:0;color:var(--ink-3)}
-.toast.err svg{color:var(--danger)}
-.toast.ok svg{color:var(--ink-3)}
-.menu{width:200px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
-  padding:4px;box-shadow:var(--el-1)}
+/* Toast：普通确认用 HUD 玻璃（浅主题深玻璃、深主题浅玻璃）+ 反色字 + pill 圆角。
+   错误项改用 danger-container 底 + danger 字（浅 5.55:1 / 深 8.79:1），
+   两者几何同一语言，形状与时长区分不变（信息 2.6s、错误 5.2s）。 */
+.toast{display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;
+  background-color:var(--glass-hud-bg);-webkit-backdrop-filter:var(--glass-filter-strong);backdrop-filter:var(--glass-filter-strong);
+  color:var(--ink-inverse);font-size:12px;box-shadow:var(--el-1),var(--glass-sheen);max-width:460px}
+.toast svg{flex-shrink:0;color:inherit}
+.toast.err{border-radius:var(--r-lg);background-color:var(--danger-container);color:var(--danger)}
+.menu{width:200px;background-color:var(--glass-bg-strong);-webkit-backdrop-filter:var(--glass-filter-strong);backdrop-filter:var(--glass-filter-strong);
+  border:1px solid var(--glass-edge);border-radius:var(--r-lg);
+  padding:8px;box-shadow:var(--el-1),var(--glass-sheen)}
 .menu button{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;
   border-radius:var(--r-sm);font-size:13px;color:var(--ink-2);text-align:left}
-.menu button:hover{background:var(--row-hover);color:var(--ink-1)}
+.menu button:hover{background:var(--menu-highlight);color:var(--ink-1)}
+.menu button[data-active=true]{background:var(--brand-fill);color:var(--on-brand)}
+.menu button[data-active=true] .k{color:var(--on-brand)}
 .menu button .k{margin-left:auto;font-size:11px;color:var(--ink-4)}
 .menu button.dg{color:var(--danger)}
 .menu .divider{height:1px;background:var(--line);margin:4px 0}
@@ -429,7 +454,7 @@ html[data-theme=dark] .segmented button[aria-checked=true]{border:1px solid var(
 .empty .mark{width:44px;height:44px;border-radius:var(--r-lg);background:var(--surface-2);
   display:grid;place-items:center;color:var(--ink-4)}
 .empty .t{font-size:15px;font-weight:600;color:var(--ink-2)}
-.empty .b{font-size:13px;color:var(--ink-4);line-height:1.5;max-width:320px}
+.empty .b{font-size:12px;color:var(--ink-4);line-height:1.5;max-width:320px}
 .skel{border-radius:var(--r-xs);background:linear-gradient(90deg,var(--surface-2) 0%,var(--surface-3) 50%,var(--surface-2) 100%);
   background-size:200% 100%;animation:sh 1.4s linear infinite}
 @keyframes sh{from{background-position:200% 0}to{background-position:-200% 0}}
@@ -438,8 +463,8 @@ html[data-theme=dark] .segmented button[aria-checked=true]{border:1px solid var(
 /* ---------- responsive preview ---------- */
 html[data-vp=tablet] .pane{border-right:1px solid var(--line)}
 html[data-vp=phone] .pane-head{border-bottom:1px solid var(--line)}
-html[data-vp=phone] .entry-open{grid-template-columns:8px 28px minmax(0,1fr);gap:8px}
-html[data-vp=phone] .entry[data-thumb=true] .entry-open{grid-template-columns:8px 28px minmax(0,1fr) 56px}
+html[data-vp=phone] .entry-open{grid-template-columns:8px 32px minmax(0,1fr);gap:8px}
+html[data-vp=phone] .entry[data-thumb=true] .entry-open{grid-template-columns:8px 32px minmax(0,1fr) 56px}
 html[data-vp=phone] .thumb{width:56px;height:56px}
 
 @media (prefers-reduced-motion:reduce){
@@ -447,10 +472,27 @@ html[data-vp=phone] .thumb{width:56px;height:56px}
   .btn:active{transform:none}
   *{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
 }
+@media (prefers-reduced-transparency:reduce){
+  :root, html[data-theme=dark] {
+    --glass-bg:#F7F7F8; --glass-bar-bg:#F9F9FA; --glass-bar-scrolled:#F7F7F8;
+    --glass-bg-strong:#FAFAFB; --glass-hud-bg:#242426; --menu-highlight:#E8E8EA;
+    --glass-filter:none; --glass-filter-strong:none; --glass-sheen:none;
+  }
+  html[data-theme=dark] {
+    --glass-bg:#28282A; --glass-bar-bg:#262628; --glass-bar-scrolled:#28282A;
+    --glass-bg-strong:#2C2C2E; --glass-hud-bg:#F5F5F7; --menu-highlight:#3E3E40;
+  }
+  .rail,.pane-head,.reader-head,.menu,.toast{backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+@media (prefers-contrast:more){
+  :root{--line:rgb(0 0 0/.22);--line-2:rgb(0 0 0/.30);--glass-edge:rgb(0 0 0/.26);--glass-bg-strong:#FAFAFC}
+  html[data-theme=dark]{--line:rgb(255 255 255/.28);--line-2:rgb(255 255 255/.36);--glass-edge:rgb(255 255 255/.34);--glass-bg-strong:#2C2C2E}
+  .icon-btn,.ibtn,.nav-item .slot{color:var(--ink-1)}
+}
 </style>
 </head>
 <body>
-<svg id="icon-sprite" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden"><symbol id="i-rss" viewBox="0 -960 960 960"><path d="M142-142q-22-22-22-53t22-53q22-22 53-22t53 22q22 22 22 53t-22 53q-22 22-53 22t-53-22Zm613 22q-20 0-32.5-14T708-168q-9-109-54-203T537-537q-72-72-166-117t-203-54q-20-2-34-14.5T120-755q0-20 15-32.5t35-10.5q127 9 236.5 60.5T601-601q85 85 136.5 194.5T798-170q2 20-10.5 35T755-120Zm-258 0q-19 0-32.5-13.5T449-167q-8-57-32-106t-62-87q-38-38-85.5-63.5T166-457q-19-3-32.5-16T120-505q0-19 13.5-32t31.5-11q75 8 139.5 40.5T419-424q50 51 81.5 117.5T540-165q2 19-11 32t-32 13Z"/></symbol><symbol id="i-layers" viewBox="0 -960 960 960"><path d="M151-386q-12-8.94-11.5-23.47T152.08-433q8.3-6 18.11-6 9.81 0 17.81 6l292 227 292-227q8.32-6 18.16-6t18.09 5.97q12 8.95 12.38 23.49Q821-395 809-386L517-159q-16.5 13-36.75 13T443-159L151-386Zm292 75L181-515q-23-17.88-23-46.94T181-609l262-204q16.5-13 36.75-13T517-813l262 204q23 17.88 23 46.94T779-515L517-311q-16.5 13-36.75 13T443-311Zm37-47 262-204-262-204-262 204 262 204Zm0-204Z"/></symbol><symbol id="i-article" viewBox="0 -960 960 960"><path d="M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Zm0-600v600-600Zm127 501h215q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H307q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-171h346q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H307q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Zm0-171h346q12.75 0 21.38-8.68 8.62-8.67 8.62-21.5 0-12.82-8.62-21.32-8.63-8.5-21.38-8.5H307q-12.75 0-21.37 8.68-8.63 8.67-8.63 21.5 0 12.82 8.63 21.32 8.62 8.5 21.37 8.5Z"/></symbol><symbol id="i-forum" viewBox="0 -960 960 960"><path d="M850.33-123q-5.33 0-10.83-2t-10.5-7L721-240H300q-24.75 0-42.37-17.63Q240-275.25 240-300v-80h440q24.75 0 42.38-17.63Q740-415.25 740-440v-280h80q24.75 0 42.38 17.62Q880-684.75 880-660v507q0 14-9.5 22t-20.17 8ZM140-425l75-75h405v-320H140v395Zm-30.33 103Q99-322 89.5-330q-9.5-8-9.5-22v-468q0-24.75 17.63-42.38Q115.25-880 140-880h480q24.75 0 42.38 17.62Q680-844.75 680-820v320q0 24.75-17.62 42.37Q644.75-440 620-440H240L131-331q-5 5-10.5 7t-10.83 2ZM140-500v-320 320Z"/></symbol><symbol id="i-image" viewBox="0 -960 960 960"><path d="M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Zm0 0v-600 600Zm86-97h429q8.5 0 12.75-8t-.75-16L590-457q-5-6-12-6t-12 6L446-302l-81-111q-5-6-12-6t-12 6l-86 112q-6 8-1.75 16t12.75 8Z"/></symbol><symbol id="i-video" viewBox="0 -960 960 960"><path d="M140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h520q24 0 42 18t18 42v215l134-134q7-7 16.5-3.46T880-649v338q0 9.92-9.5 13.46Q861-294 854-301L720-435v215q0 24-18 42t-42 18H140Zm0-60h520v-520H140v520Zm0 0v-520 520Z"/></symbol><symbol id="i-podcast" viewBox="0 -960 960 960"><path d="M408-453.92q-29-30.91-29-75.08v-251q0-41.67 29.44-70.83Q437.88-880 479.94-880t71.56 29.17Q581-821.67 581-780v251q0 44.17-29 75.08Q523-423 480-423t-72-30.92ZM480-651Zm-30 501v-106q-96-11-166.5-77.5T202-498q-2-12.85 6.59-21.93 8.6-9.07 21.5-9.07 12.91 0 21.41 9t10.5 22q12 81 74.71 132.5Q399.42-314 479.65-314q81.35 0 143.85-51.5T698-498q2-13 10.68-22 8.67-9 21.5-9 12.82 0 21.32 9.07 8.5 9.08 6.5 21.93-11 97-81 164t-167 78v106q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37Zm59.5-346.5Q521-510 521-529v-251q0-17-11.79-28.5T480-820q-17.42 0-29.21 11.5T439-780v251q0 19 11.5 32.5T480-483q18 0 29.5-13.5Z"/></symbol><symbol id="i-star" viewBox="0 -960 960 960"><path d="m323-245 157-94 157 95-42-178 138-120-182-16-71-168-71 167-182 16 138 120-42 178Zm157-24L294-157q-8 5-17 4.5t-16-5.5q-7-5-10.5-13t-1.5-18l49-212-164-143q-8-7-9.5-15.5t.5-16.5q2-8 9-13.5t17-6.5l217-19 84-200q4-9 12-13.5t16-4.5q8 0 16 4.5t12 13.5l84 200 217 19q10 1 17 6.5t9 13.5q2 8 .5 16.5T826-544L662-401l49 212q2 10-1.5 18T699-158q-7 5-16 5.5t-17-4.5L480-269Zm0-206Z"/></symbol><symbol id="i-folder" viewBox="0 -960 960 960"><path d="M140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h256q12.44 0 23.72 5t19.37 13.09L481-740h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z"/></symbol><symbol id="i-folder-open" viewBox="0 -960 960 960"><path d="M140-160q-23 0-41.5-18.5T80-220v-520q0-23 18.5-41.5T140-800h256q12.44 0 23.72 5t19.37 13.09L481-740h369q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H455l-60-60H140v520l90-355q5-20 21.83-32.5Q268.65-620 289-620h574q29 0 47.5 23t10.5 52l-88 339q-6 24-22 35t-41 11H140Zm63-60h572l84-340H287l-84 340Zm-63-353v-167 167Zm63 353 84-340-84 340Z"/></symbol><symbol id="i-add" viewBox="0 -960 960 960"><path d="M450-450H230q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h220v-220q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v220h220q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H510v220q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-220Z"/></symbol><symbol id="i-search" viewBox="0 -960 960 960"><path d="M378-329q-108.16 0-183.08-75Q120-479 120-585t75-181q75-75 181.5-75t181 75Q632-691 632-584.85 632-542 618-502q-14 40-42 75l242 240q9 8.56 9 21.78T818-143q-9 9-22.22 9-13.22 0-21.78-9L533-384q-30 26-69.96 40.5Q423.08-329 378-329Zm-1-60q81.25 0 138.13-57.5Q572-504 572-585t-56.87-138.5Q458.25-781 377-781q-82.08 0-139.54 57.5Q180-666 180-585t57.46 138.5Q294.92-389 377-389Z"/></symbol><symbol id="i-refresh" viewBox="0 -960 960 960"><path d="M480-160q-133 0-226.5-93.5T160-480q0-133 93.5-226.5T480-800q85 0 149 34.5T740-671v-99q0-13 8.5-21.5T770-800q13 0 21.5 8.5T800-770v194q0 13-8.5 21.5T770-546H576q-13 0-21.5-8.5T546-576q0-13 8.5-21.5T576-606h138q-38-60-97-97t-137-37q-109 0-184.5 75.5T220-480q0 109 75.5 184.5T480-220q75 0 140-39.5T717-366q5-11 16.5-16.5t22.5-.5q12 5 16 16.5t-1 23.5q-39 84-117.5 133.5T480-160Z"/></symbol><symbol id="i-check" viewBox="0 -960 960 960"><path d="m378-332 363-363q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5L399-267q-9 9-21 9t-21-9L175-449q-9-9-8.5-21.5T176-492q9-9 21.5-9t21.5 9l159 160Z"/></symbol><symbol id="i-done-all" viewBox="0 -960 960 960"><path d="M91-445q-9-9-8.5-21.5T92-488q9-9 21.5-9t21.5 9l159 160 11 11 11 11q9 9 9 21t-9 21l-1 1q-9 9-21 9t-21-9L91-445Zm373 117 363-363q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5L485-263q-9 9-21 9t-21-9L261-445q-9-9-8.5-21.5T262-488q9-9 21.5-9t21.5 9l159 160Zm236-320L485-433q-9 9-21 8.5t-21-9.5q-9-9-9-21.5t9-21.5l214-214q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5Z"/></symbol><symbol id="i-close" viewBox="0 -960 960 960"><path d="M480-438 270-228q-9 9-21 9t-21-9q-9-9-9-21t9-21l210-210-210-210q-9-9-9-21t9-21q9-9 21-9t21 9l210 210 210-210q9-9 21-9t21 9q9 9 9 21t-9 21L522-480l210 210q9 9 9 21t-9 21q-9 9-21 9t-21-9L480-438Z"/></symbol><symbol id="i-more-horiz" viewBox="0 -960 960 960"><path d="M207.86-432Q188-432 174-446.14t-14-34Q160-500 174.14-514t34-14Q228-528 242-513.86t14 34Q256-460 241.86-446t-34 14Zm272 0Q460-432 446-446.14t-14-34Q432-500 446.14-514t34-14Q500-528 514-513.86t14 34Q528-460 513.86-446t-34 14Zm272 0Q732-432 718-446.14t-14-34Q704-500 718.14-514t34-14Q772-528 786-513.86t14 34Q800-460 785.86-446t-34 14Z"/></symbol><symbol id="i-settings" viewBox="0 -960 960 960"><path d="M421-80q-14 0-25-9t-13-23l-15-94q-19-7-40-19t-37-25l-86 40q-14 6-28 1.5T155-226L97-330q-8-13-4.5-27t15.5-23l80-59q-2-9-2.5-20.5T185-480q0-9 .5-20.5T188-521l-80-59q-12-9-15.5-23t4.5-27l58-104q8-13 22-17.5t28 1.5l86 40q16-13 37-25t40-18l15-95q2-14 13-23t25-9h118q14 0 25 9t13 23l15 94q19 7 40.5 18.5T669-710l86-40q14-6 27.5-1.5T804-734l59 104q8 13 4.5 27.5T852-580l-80 57q2 10 2.5 21.5t.5 21.5q0 10-.5 21t-2.5 21l80 58q12 8 15.5 22.5T863-330l-58 104q-8 13-22 17.5t-28-1.5l-86-40q-16 13-36.5 25.5T592-206l-15 94q-2 14-13 23t-25 9H421Zm15-60h88l14-112q33-8 62.5-25t53.5-41l106 46 40-72-94-69q4-17 6.5-33.5T715-480q0-17-2-33.5t-7-33.5l94-69-40-72-106 46q-23-26-52-43.5T538-708l-14-112h-88l-14 112q-34 7-63.5 24T306-642l-106-46-40 72 94 69q-4 17-6.5 33.5T245-480q0 17 2.5 33.5T254-413l-94 69 40 72 106-46q24 24 53.5 41t62.5 25l14 112Zm44-210q54 0 92-38t38-92q0-54-38-92t-92-38q-54 0-92 38t-38 92q0 54 38 92t92 38Zm0-130Z"/></symbol><symbol id="i-menu" viewBox="0 -960 960 960"><path d="M150-240q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h660q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-210q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h660q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Zm0-210q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h660q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H150Z"/></symbol><symbol id="i-arrow-back" viewBox="0 -960 960 960"><path d="m274-450 227 227q9 9 9 21t-9 21q-9 9-21 9t-21-9L181-459q-5-5-7-10t-2-11q0-6 2-11t7-10l278-278q9-9 21-9t21 9q9 9 9 21t-9 21L274-510h496q13 0 21.5 8.5T800-480q0 13-8.5 21.5T770-450H274Z"/></symbol><symbol id="i-open-in-new" viewBox="0 -960 960 960"><path d="M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h249q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H180v600h600v-249q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v249q0 24-18 42t-42 18H180Zm600-617L403-360q-9 9-21 8.5t-21-9.5q-9-9-9-21t9-21l377-377H549q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h261q12.75 0 21.38 8.62Q840-822.75 840-810v261q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-188Z"/></symbol><symbol id="i-edit-square" viewBox="0 -960 960 960"><path d="M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h333q15 0 22.5 9.32t7.5 20.5q0 11.18-7.68 20.68-7.69 9.5-22.32 9.5H180v600h600v-336q0-15 9.32-22.5t20.5-7.5q11.18 0 20.68 7.5T840-516v336q0 24-18 42t-42 18H180Zm300-360Zm-120 90v-115q0-12.44 5-23.72T378-548l364-364q9-9 20-13t22-4q11 0 22.32 4.5Q817.63-920 827-911l83 84q8.61 8.96 13.3 19.78 4.7 10.83 4.7 22.02 0 11.2-4.5 22.7T910-742L548-378q-8 8-19.28 13-11.28 5-23.72 5H390q-12.75 0-21.37-8.63Q360-377.25 360-390Zm508-395-84-84 84 84ZM420-420h85l253-253-43-42-43-42-252 251v86Zm295-295-43-42 43 42 43 42-43-42Z"/></symbol><symbol id="i-lock" viewBox="0 -960 960 960"><path d="M220-80q-24.75 0-42.37-17.63Q160-115.25 160-140v-434q0-24.75 17.63-42.38Q195.25-634 220-634h70v-96q0-78.85 55.61-134.42Q401.21-920 480.11-920q78.89 0 134.39 55.58Q670-808.85 670-730v96h70q24.75 0 42.38 17.62Q800-598.75 800-574v434q0 24.75-17.62 42.37Q764.75-80 740-80H220Zm0-60h520v-434H220v434Zm314.5-162.03Q557-324.06 557-355q0-30-22.67-54.5t-54.5-24.5q-31.83 0-54.33 24.5t-22.5 55q0 30.5 22.67 52.5t54.5 22q31.83 0 54.33-22.03ZM350-634h260v-96q0-54.17-37.88-92.08-37.88-37.92-92-37.92T388-822.08q-38 37.91-38 92.08v96ZM220-140v-434 434Z"/></symbol><symbol id="i-visibility-off" viewBox="0 -960 960 960"><path d="M600-620q29 29 42.5 71.5T647-464q0 13-8.5 21.5T617-434q-13 0-21.5-8.5T587-464q11-34 2.5-64.5T559-580q-21-22-52-30t-64 3q-13 0-21.5-8.5T413-637q0-13 8.5-21.5T443-667q42-9 85 4.5t72 42.5ZM490-740q-32 0-64 3t-63 13q-12 4-24-1t-17-16q-5-11 0-22.5t16-15.5q35-11 72-16t75-5q137 0 249.5 75.5T907-526q3 6 5 12.5t2 13.5q0 7-1.5 13.5T908-474q-23 49-55 90.5T779-307q-9 8-20 5.5T741-313q-7-9-5.5-20t10.5-19q36-30 65-66.5t46-81.5q-49-109-148-174.5T490-740Zm-10 540q-136 0-247.5-76T55-472q-4-7-5.5-13.5T48-500q0-8 2-14.5t5-13.5q24-48 55.5-90.5T182-696L77-801q-9-9-8.5-21t8.5-21q9-9 21.5-9t21.5 9l716 716q8 8 8 19.5T836-87q-8 10-20.5 10T794-86L648-229q-41 15-83 22t-85 7ZM223-654q-41 29-72 68t-49 86q52 112 156.5 176T488-260q29 0 58-1.5t55-14.5l-64-64q-14 6-28.5 8t-28.5 2q-71 0-120.5-49.5T310-500q0-14 2.5-28.5T320-557l-97-97Zm305 142Zm-116 58Z"/></symbol><symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></symbol><symbol id="i-delete" viewBox="0 -960 960 960"><path d="M261-120q-24.75 0-42.37-17.63Q201-155.25 201-180v-570h-11q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h158q0-13 8.63-21.5 8.62-8.5 21.37-8.5h204q12.75 0 21.38 8.62Q612-822.75 612-810h158q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5h-11v570q0 24.75-17.62 42.37Q723.75-120 699-120H261Zm157.5-154.63q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Zm166 0q8.5-8.62 8.5-21.37v-339q0-12.75-8.68-21.38-8.67-8.62-21.5-8.62-12.82 0-21.32 8.62-8.5 8.63-8.5 21.38v339q0 12.75 8.68 21.37 8.67 8.63 21.5 8.63 12.82 0 21.32-8.63Z"/></symbol><symbol id="i-warning" viewBox="0 -960 960 960"><path d="M92-120q-9 0-15.5-4T66-135q-4-7-4.5-14.5T66-165l388-670q5-8 11.5-11.5T480-850q8 0 14.5 3.5T506-835l388 670q5 8 4.5 15.5T894-135q-4 7-10.5 11t-15.5 4H92Zm52-60h672L480-760 144-180Zm361.5-65.5Q514-254 514-267t-8.5-21.5Q497-297 484-297t-21.5 8.5Q454-280 454-267t8.5 21.5Q471-237 484-237t21.5-8.5Zm0-111Q514-365 514-378v-164q0-13-8.5-21.5T484-572q-13 0-21.5 8.5T454-542v164q0 13 8.5 21.5T484-348q13 0 21.5-8.5ZM480-470Z"/></symbol><symbol id="i-person" viewBox="0 -960 960 960"><path d="M372-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM160-220v-34q0-38 19-65t49-41q67-30 128.5-45T480-420q62 0 123 15.5T731-360q31 14 50 41t19 65v34q0 25-17.5 42.5T740-160H220q-25 0-42.5-17.5T160-220Zm60 0h520v-34q0-16-9.5-30.5T707-306q-64-31-117-42.5T480-360q-57 0-111 11.5T252-306q-14 7-23 21.5t-9 30.5v34Zm324.5-346.5Q570-592 570-631t-25.5-64.5Q519-721 480-721t-64.5 25.5Q390-670 390-631t25.5 64.5Q441-541 480-541t64.5-25.5ZM480-631Zm0 411Z"/></symbol><symbol id="i-link" viewBox="0 -960 960 960"><path d="M280-255q-94 0-159.5-65.5T55-480q0-94 65.5-160T280-706h112q19.75 0 33.38 14.18 13.62 14.17 13.62 34 0 19.82-13.62 33.32Q411.75-611 392-611H280q-55.33 0-93.17 37.76-37.83 37.77-37.83 93Q149-425 186.83-387q37.84 38 93.17 38h112q19.75 0 33.38 13.68Q439-321.65 439-301.82q0 19.82-13.62 33.32Q411.75-255 392-255H280Zm64-189q-14.75 0-25.37-10.18-10.63-10.17-10.63-26Q308-496 318.13-506q10.12-10 25.87-10h272q14.75 0 25.38 10.18 10.62 10.17 10.62 26Q652-464 641.88-454q-10.13 10-25.88 10H344Zm225 189q-20.75 0-34.37-13.68Q521-282.35 521-302.18q0-19.82 13.63-33.32Q548.25-349 569-349h111q55.33 0 93.17-37.76 37.83-37.77 37.83-93Q811-535 773.17-573q-37.84-38-93.17-38H569q-20.75 0-34.37-13.68Q521-638.35 521-658.18 521-678 534.63-692q13.62-14 34.37-14h111q94 0 160 66t66 160q0 94-66 159.5T680-255H569Z"/></symbol><symbol id="i-share" viewBox="0 -960 960 960"><path d="M686-80q-47.5 0-80.75-33.25T572-194q0-8 5-34L278-403q-16.28 17.34-37.64 27.17Q219-366 194-366q-47.5 0-80.75-33T80-480q0-48 33.25-81T194-594q24 0 45 9.3 21 9.29 37 25.7l301-173q-2-8-3.5-16.5T572-766q0-47.5 33.25-80.75T686-880q47.5 0 80.75 33.25T800-766q0 47.5-33.25 80.75T686-652q-23.27 0-43.64-9Q622-670 606-685L302-516q3 8 4.5 17.5t1.5 18q0 8.5-1 16t-3 15.5l303 173q16-15 36.09-23.5 20.1-8.5 43.07-8.5Q734-308 767-274.75T800-194q0 47.5-33.25 80.75T686-80Z"/></symbol><symbol id="i-title" viewBox="0 -960 960 960"><path d="M413-692H241q-28.33 0-47.17-19.62Q175-731.24 175-759.12t18.83-47.38Q212.67-826 241-826h478q27.83 0 47.42 19.62Q786-786.76 786-758.88t-19.58 47.38Q746.83-692 719-692H548v490q0 28.33-19.47 47.67-19.47 19.33-48 19.33t-48.03-19.83Q413-174.67 413-203v-489Z"/></symbol><symbol id="i-mark-read" viewBox="0 -960 960 960"><path d="M140-172q-25 0-42.5-17.5T80-232v-508q0-25 17.5-42.5T140-800h677q25 0 42.5 17.5T877-740v219q0 12-5 23.5T859-478L631-250l-74-74q-17-17-42-17t-42 17l-42 42q-18 18-15.5 44t20.5 46q5 6 2.5 13t-10.5 7H140Zm338-355L179-718q-12-8-24.5-1.5T141-699q-1 7 2 13t9 10l310 199q8 5 16 5t16-5l310-199q6-4 9.5-10t2.5-13q-2-14-14.5-20.5T777-718L478-527Zm155 361 223-223q9-9 21-8.5t21 9.5q9 9 9 21.5t-9 21.5L654-101q-5 5-10 7t-11 2q-6 0-11-2t-10-7L493-220q-9-9-8.5-21.5T494-263q9-9 21.5-9t21.5 9l96 97Z"/></symbol><symbol id="i-mark-unread" viewBox="0 -960 960 960"><path d="M682-682q-32-32-32-78t32-78q32-32 78-32t78 32q32 32 32 78t-32 78q-32 32-78 32t-78-32ZM140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h402q13 0 21 9t7 22v14.5q0 6.5 1 14.5 4 35 19.5 65.5T631-621l-151 99-303-197q-12-8-24.5-1T140-698q0 6 3 11.5t8 8.5l313 205q8 5 16 5t16-5l179-117q20 10 41 15t44 5q23 0 43.5-5t40.5-15q13-6 24.5.5T880-570v350q0 24-18 42t-42 18H140Z"/></symbol></svg>
+<svg id="icon-sprite" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden"><symbol id="i-add" viewBox="0 0 20.918 20.5762"><g><path d="M11.2305 19.5996L11.2305 0.957031C11.2305 0.439453 10.8008 0 10.2734 0C9.75586 0 9.32617 0.439453 9.32617 0.957031L9.32617 19.5996C9.32617 20.1172 9.75586 20.5566 10.2734 20.5566C10.8008 20.5566 11.2305 20.1172 11.2305 19.5996ZM0.957031 11.2305L19.5996 11.2305C20.1172 11.2305 20.5566 10.8008 20.5566 10.2832C20.5566 9.75586 20.1172 9.32617 19.5996 9.32617L0.957031 9.32617C0.439453 9.32617 0 9.75586 0 10.2832C0 10.8008 0.439453 11.2305 0.957031 11.2305Z" fill="currentColor"/></g></symbol><symbol id="i-arrow-back" viewBox="0 0 23.7598 18.916"><g><path d="M9.45312 18.9062C9.99023 18.9062 10.3906 18.5156 10.3906 17.9883C10.3906 17.7344 10.3027 17.4805 10.1367 17.3047L6.70898 13.8477L1.94336 9.45312L6.70898 5.05859L10.1367 1.5918C10.3027 1.41602 10.3906 1.17188 10.3906 0.917969C10.3906 0.390625 9.99023 0 9.45312 0C9.19922 0 8.96484 0.0878906 8.71094 0.341797L0.322266 8.74023C0.107422 8.94531 0 9.18945 0 9.45312C0 9.7168 0.107422 9.96094 0.322266 10.1562L8.76953 18.6133C8.98438 18.8086 9.19922 18.9062 9.45312 18.9062ZM5.77148 10.4004L22.4609 10.4004C23.0078 10.4004 23.3984 10 23.3984 9.45312C23.3984 8.89648 23.0078 8.50586 22.4609 8.50586L5.77148 8.50586L1.92383 8.71094C1.49414 8.71094 1.18164 9.01367 1.18164 9.45312C1.18164 9.88281 1.49414 10.1855 1.93359 10.1855Z" fill="currentColor"/></g></symbol><symbol id="i-article" viewBox="0 0 25.4785 21.5332"><g><path d="M0.869141 21.5137L15.2051 21.5137C15.7031 21.5137 16.084 21.1426 16.084 20.6543C16.084 20.1562 15.7031 19.7852 15.2051 19.7852L0.869141 19.7852C0.371094 19.7852 0 20.1562 0 20.6543C0 21.1426 0.371094 21.5137 0.869141 21.5137Z" fill="currentColor"/><path d="M0.869141 14.9219L24.2383 14.9219C24.7266 14.9219 25.1172 14.541 25.1172 14.0527C25.1172 13.5645 24.7266 13.1934 24.2383 13.1934L0.869141 13.1934C0.371094 13.1934 0 13.5645 0 14.0527C0 14.541 0.371094 14.9219 0.869141 14.9219Z" fill="currentColor"/><path d="M0.869141 8.33008L15.2051 8.33008C15.7031 8.33008 16.084 7.94922 16.084 7.46094C16.084 6.97266 15.7031 6.5918 15.2051 6.5918L0.869141 6.5918C0.371094 6.5918 0 6.97266 0 7.46094C0 7.94922 0.371094 8.33008 0.869141 8.33008Z" fill="currentColor"/><path d="M0.869141 1.72852L24.2383 1.72852C24.7266 1.72852 25.1172 1.35742 25.1172 0.869141C25.1172 0.380859 24.7266 0 24.2383 0L0.869141 0C0.371094 0 0 0.380859 0 0.869141C0 1.35742 0.371094 1.72852 0.869141 1.72852Z" fill="currentColor"/></g></symbol><symbol id="i-check" viewBox="0 0 21.6797 21.8262"><g><path d="M7.90039 21.8262C8.35938 21.8262 8.70117 21.6211 8.95508 21.25L21.0449 2.29492C21.2402 1.99219 21.3184 1.75781 21.3184 1.52344C21.3184 0.927734 20.9277 0.537109 20.332 0.537109C19.9219 0.537109 19.6777 0.683594 19.4336 1.08398L7.85156 19.3848L1.93359 11.8652C1.66992 11.5039 1.41602 11.3477 1.01562 11.3477C0.419922 11.3477 0 11.7578 0 12.3438C0 12.5977 0.0976562 12.8613 0.3125 13.125L6.80664 21.2305C7.12891 21.6406 7.45117 21.8262 7.90039 21.8262Z" fill="currentColor"/></g></symbol><symbol id="i-close" viewBox="0 0 20.1197 19.7779"><g><path d="M18.1262 0.303967L0.27467 18.1555C-0.0866577 18.5169-0.0964233 19.1321 0.27467 19.5032C0.65553 19.8645 1.261 19.8645 1.63209 19.5032L19.4739 1.65162C19.845 1.2903 19.8547 0.675061 19.4739 0.303967C19.1028-0.0573608 18.4973-0.0671265 18.1262 0.303967ZM19.4739 18.1555L1.63209 0.303967C1.261-0.0573608 0.645764-0.0671265 0.27467 0.303967C-0.0866577 0.684827-0.0866577 1.2903 0.27467 1.65162L18.1262 19.5032C18.4876 19.8645 19.1126 19.8743 19.4739 19.5032C19.845 19.1223 19.845 18.5169 19.4739 18.1555Z" fill="currentColor"/></g></symbol><symbol id="i-delete" viewBox="0 0 24.5703 30.0293"><g><path d="M8.34961 23.9355C8.76953 23.9355 9.04297 23.6621 9.0332 23.2812L8.63281 9.50195C8.62305 9.12109 8.33984 8.86719 7.94922 8.86719C7.5293 8.86719 7.25586 9.13086 7.26562 9.52148L7.66602 23.2812C7.67578 23.6719 7.94922 23.9355 8.34961 23.9355ZM12.1094 23.9355C12.5195 23.9355 12.8125 23.6621 12.8125 23.2812L12.8125 9.52148C12.8125 9.13086 12.5195 8.86719 12.1094 8.86719C11.6992 8.86719 11.4062 9.13086 11.4062 9.52148L11.4062 23.2812C11.4062 23.6621 11.6992 23.9355 12.1094 23.9355ZM15.8594 23.9355C16.2598 23.9355 16.5332 23.6816 16.543 23.291L16.9434 9.52148C16.9531 9.13086 16.6797 8.87695 16.2695 8.87695C15.8789 8.87695 15.5957 9.12109 15.5859 9.51172L15.1855 23.2812C15.1758 23.6621 15.4395 23.9355 15.8594 23.9355ZM6.66992 5.58594L8.37891 5.58594L8.37891 2.90039C8.37891 2.11914 8.91602 1.61133 9.75586 1.61133L14.4336 1.61133C15.2734 1.61133 15.8105 2.11914 15.8105 2.90039L15.8105 5.58594L17.5195 5.58594L17.5195 2.80273C17.5195 1.06445 16.3965 0 14.5312 0L9.6582 0C7.80273 0 6.66992 1.06445 6.66992 2.80273ZM0.810547 6.43555L23.3984 6.43555C23.8477 6.43555 24.209 6.06445 24.209 5.625C24.209 5.17578 23.8477 4.80469 23.3984 4.80469L0.810547 4.80469C0.380859 4.80469 0 5.18555 0 5.625C0 6.07422 0.380859 6.43555 0.810547 6.43555ZM6.37695 27.8906L17.8516 27.8906C19.5312 27.8906 20.7129 26.748 20.8008 25.0684L21.7285 6.21094L19.9805 6.21094L19.1016 24.8926C19.0625 25.6836 18.4668 26.2598 17.6855 26.2598L6.51367 26.2598C5.75195 26.2598 5.14648 25.6738 5.10742 24.8926L4.17969 6.2207L2.49023 6.2207L3.41797 25.0781C3.50586 26.7578 4.66797 27.8906 6.37695 27.8906Z" fill="currentColor"/></g></symbol><symbol id="i-dot" viewBox="0 0 25.8008 25.459"><g><path d="M12.7148 25.4395C19.7266 25.4395 25.4395 19.7266 25.4395 12.7246C25.4395 5.71289 19.7266 0 12.7148 0C5.71289 0 0 5.71289 0 12.7246C0 19.7266 5.71289 25.4395 12.7148 25.4395Z" fill="currentColor"/></g></symbol><symbol id="i-folder" viewBox="0 0 28.7305 22.9395"><g><path d="M3.79883 22.8027L24.8633 22.8027C27.0996 22.8027 28.3691 21.5234 28.3691 19.043L28.3691 6.08398C28.3691 3.59375 27.0898 2.32422 24.5703 2.32422L12.4121 2.32422C11.4941 2.32422 10.9961 2.12891 10.3418 1.5625L9.59961 0.9375C8.76953 0.214844 8.17383 0 6.91406 0L3.33008 0C1.19141 0 0 1.18164 0 3.57422L0 19.043C0 21.5332 1.2793 22.8027 3.79883 22.8027ZM3.83789 21.0742C2.4707 21.0742 1.72852 20.3516 1.72852 18.9453L1.72852 3.68164C1.72852 2.37305 2.40234 1.71875 3.67188 1.71875L6.48438 1.71875C7.38281 1.71875 7.87109 1.91406 8.53516 2.5L9.27734 3.125C10.0781 3.81836 10.7227 4.05273 11.9824 4.05273L24.541 4.05273C25.8789 4.05273 26.6406 4.77539 26.6406 6.17188L26.6406 18.9551C26.6406 20.3516 25.8789 21.0742 24.541 21.0742ZM3.125 7.72461L25.2344 7.72461L25.2344 7.09961C25.2344 6.2793 24.7949 5.83008 23.8672 5.83008L4.49219 5.83008C3.56445 5.83008 3.125 6.2793 3.125 7.09961Z" fill="currentColor"/></g></symbol><symbol id="i-forum" viewBox="0 0 35.5469 28.1543"><g><path d="M27.5098 5.53711L27.5098 6.44531L25.7812 6.44531L25.7812 5.54688C25.7812 3.11523 24.4824 1.76758 21.9922 1.76758L5.51758 1.76758C2.99805 1.76758 1.72852 3.11523 1.72852 5.54688L1.72852 15.4883C1.72852 17.9199 2.99805 19.2676 5.51758 19.2676L7.04102 19.2676C7.62695 19.2676 7.85156 19.4922 7.85156 20.0879L7.85156 23.7598L11.9629 19.8145C12.3157 19.4456 12.5961 19.3138 13.026 19.2786C13.0639 19.9186 13.1777 20.493 13.3664 20.9985L8.96484 24.8828C8.33008 25.4395 7.95898 25.7227 7.42188 25.7227C6.66992 25.7227 6.24023 25.1953 6.24023 24.3555L6.24023 20.9961L5.50781 20.9961C1.96289 20.9961 0 18.9941 0 15.498L0 5.53711C0 2.04102 1.96289 0.0292969 5.50781 0.0292969L22.002 0.0292969C25.5371 0.0292969 27.5098 2.05078 27.5098 5.53711Z" fill="currentColor"/><path d="M18.0859 23.7988L22.8906 23.7988L27.002 27.3242C27.6367 27.8711 27.998 28.1543 28.5156 28.1543C29.248 28.1543 29.6777 27.627 29.6777 26.8164L29.6777 23.7988L30.1074 23.7988C33.4277 23.7988 35.1855 22.0117 35.1855 18.7305L35.1855 11.5234C35.1855 8.24219 33.4277 6.44531 30.1074 6.44531L18.0859 6.44531C14.7656 6.44531 13.0078 8.24219 13.0078 11.5234L13.0078 18.75C13.0078 22.0215 14.7656 23.7988 18.0859 23.7988ZM18.1348 22.0703C15.7812 22.0703 14.7461 20.9668 14.7461 18.6914L14.7461 11.5723C14.7461 9.30664 15.7812 8.17383 18.1348 8.17383L30.0586 8.17383C32.4121 8.17383 33.4473 9.30664 33.4473 11.5723L33.4473 18.6816C33.4473 20.9473 32.4023 22.0703 30.0586 22.0703L28.8867 22.0703C28.418 22.0703 28.0469 22.3438 28.0469 22.9492L28.0469 26.1816L23.9746 22.5391C23.584 22.1875 23.2812 22.0703 22.8125 22.0703Z" fill="currentColor"/></g></symbol><symbol id="i-image" viewBox="0 0 29.9512 22.959"><g><path d="M3.68164 22.168L25.2441 22.168C27.4609 22.168 28.4961 20.9277 28.5059 18.75L20.9082 11.6699C20.332 11.1328 19.6875 10.8691 18.9746 10.8691C18.2617 10.8691 17.6465 11.123 17.0605 11.6504L11.3379 16.7578L8.98438 14.6094C8.44727 14.1309 7.89062 13.877 7.27539 13.877C6.68945 13.877 6.16211 14.1113 5.6543 14.5898L0.878906 18.9453C1.00586 21.1328 1.8457 22.168 3.68164 22.168ZM3.79883 22.959L25.7812 22.959C28.3105 22.959 29.5898 21.6797 29.5898 19.1992L29.5898 3.76953C29.5898 1.2793 28.3105 0 25.7812 0L3.79883 0C1.2793 0 0 1.26953 0 3.76953L0 19.1992C0 21.6992 1.2793 22.959 3.79883 22.959ZM3.83789 21.2305C2.4707 21.2305 1.72852 20.5078 1.72852 19.1016L1.72852 3.85742C1.72852 2.46094 2.4707 1.72852 3.83789 1.72852L25.752 1.72852C27.0898 1.72852 27.8516 2.46094 27.8516 3.85742L27.8516 19.1016C27.8516 20.5078 27.0898 21.2305 25.752 21.2305Z" fill="currentColor"/><path d="M9.30664 11.6406C10.9375 11.6406 12.2656 10.3125 12.2656 8.67188C12.2656 7.04102 10.9375 5.69336 9.30664 5.69336C7.66602 5.69336 6.33789 7.04102 6.33789 8.67188C6.33789 10.3125 7.66602 11.6406 9.30664 11.6406Z" fill="currentColor"/></g></symbol><symbol id="i-layers" viewBox="0 0 25.7031 28.0957"><g><path d="M24.082 18.7207C24.9707 19.2383 25.3418 19.6484 25.3418 20.2832C25.3418 20.9082 24.9707 21.3184 24.082 21.8457L14.0918 27.627C13.5547 27.9492 13.125 28.0957 12.666 28.0957C12.2168 28.0957 11.7871 27.9492 11.2402 27.627L1.25977 21.8457C0.361328 21.3184 0 20.9082 0 20.2832C0 19.6484 0.361328 19.2383 1.25977 18.7207L3.64969 17.334L5.41249 18.3568L2.35352 20.1074C2.28516 20.1465 2.22656 20.1953 2.22656 20.2832C2.22656 20.3613 2.28516 20.4102 2.35352 20.4492L12.1484 26.0547C12.3438 26.1719 12.5 26.2305 12.666 26.2305C12.8418 26.2305 12.9883 26.1719 13.1836 26.0547L22.9785 20.4492C23.0566 20.4102 23.1055 20.3613 23.1055 20.2832C23.1055 20.1953 23.0566 20.1465 22.9785 20.1074L19.9224 18.3585L21.6898 17.334Z" fill="currentColor"/><path d="M24.082 12.8223C24.9707 13.3496 25.3418 13.7598 25.3418 14.3848C25.3418 15.0195 24.9707 15.4297 24.082 15.9473L14.0918 21.7383C13.5547 22.0508 13.125 22.207 12.666 22.207C12.2168 22.207 11.7871 22.0508 11.2402 21.7383L1.25977 15.9473C0.361328 15.4297 0 15.0195 0 14.3848C0 13.7598 0.361328 13.3496 1.25977 12.8223L3.95264 11.2598L5.72309 12.287L2.35352 14.2188C2.28516 14.2578 2.22656 14.3066 2.22656 14.3848C2.22656 14.4727 2.28516 14.5117 2.35352 14.5605L12.1484 20.166C12.3438 20.2734 12.5 20.332 12.666 20.332C12.8418 20.332 12.9883 20.2734 13.1836 20.166L22.9785 14.5605C23.0566 14.5117 23.1055 14.4727 23.1055 14.3848C23.1055 14.3066 23.0566 14.2578 22.9785 14.2188L19.6117 12.2886L21.3865 11.2598Z" fill="currentColor"/><path d="M12.666 15.957C13.125 15.957 13.5547 15.8008 14.0918 15.4883L24.082 9.69727C24.9707 9.17969 25.3418 8.76953 25.3418 8.13477C25.3418 7.50977 24.9707 7.09961 24.082 6.57227L14.0918 0.791016C13.5547 0.46875 13.125 0.322266 12.666 0.322266C12.2168 0.322266 11.7871 0.46875 11.2402 0.791016L1.25977 6.57227C0.361328 7.09961 0 7.50977 0 8.13477C0 8.76953 0.361328 9.17969 1.25977 9.69727L11.2402 15.4883C11.7871 15.8008 12.2168 15.957 12.666 15.957ZM12.666 14.082C12.5 14.082 12.3438 14.0234 12.1484 13.916L2.35352 8.31055C2.28516 8.26172 2.22656 8.22266 2.22656 8.13477C2.22656 8.05664 2.28516 8.00781 2.35352 7.96875L12.1484 2.35352C12.3438 2.24609 12.5 2.1875 12.666 2.1875C12.8418 2.1875 12.9883 2.24609 13.1836 2.35352L22.9785 7.96875C23.0566 8.00781 23.1055 8.05664 23.1055 8.13477C23.1055 8.22266 23.0566 8.26172 22.9785 8.31055L13.1836 13.916C12.9883 14.0234 12.8418 14.082 12.666 14.082Z" fill="currentColor"/></g></symbol><symbol id="i-link" viewBox="0 0 26.6919 26.5943"><g><path d="M12.8723 8.07741L11.4172 9.54225C13.2337 9.60084 14.4153 10.1087 15.3333 11.0364C17.5794 13.2727 17.5696 16.4856 15.3235 18.7219L11.2122 22.8333C8.95631 25.0794 5.76295 25.0989 3.52662 22.8626C1.27077 20.6067 1.2903 17.4036 3.53639 15.1672L6.30983 12.384C6.02662 11.72 5.9485 10.9094 6.08522 10.177L2.21803 14.0442C-0.721422 16.9837-0.760484 21.1633 2.2278 24.1516C5.21608 27.1399 9.40553 27.1008 12.3352 24.1614L16.6419 19.8547C19.5813 16.9055 19.6204 12.7258 16.6321 9.73756C15.7434 8.85866 14.6399 8.27272 12.8723 8.07741ZM13.4583 18.302L14.9036 16.8372C13.0969 16.7786 11.9153 16.2708 10.9973 15.343C8.75123 13.1067 8.761 9.89381 11.0071 7.65748L15.1184 3.54616C17.3743 1.30006 20.5676 1.28053 22.804 3.51686C25.0598 5.77272 25.0403 8.97584 22.7942 11.2122L20.0208 13.9954C20.304 14.6594 20.3821 15.47 20.2454 16.2024L24.1126 12.3352C27.052 9.39577 27.0813 5.21608 24.1028 2.2278C21.1047-0.760484 16.9251-0.721422 13.9954 2.21803L9.68873 6.52467C6.74928 9.46412 6.71022 13.6536 9.6985 16.6419C10.5872 17.5208 11.6809 18.1067 13.4583 18.302Z" fill="currentColor"/></g></symbol><symbol id="i-lock" viewBox="0 0 17.5 25.2051"><g><path d="M2.73438 24.541L14.4043 24.541C16.1523 24.541 17.1387 23.5352 17.1387 21.6602L17.1387 12.7734C17.1387 10.8984 16.1523 9.89258 14.4043 9.89258L2.73438 9.89258C0.976562 9.89258 0 10.8984 0 12.7734L0 21.6602C0 23.5352 0.976562 24.541 2.73438 24.541ZM2.77344 22.9102C2.13867 22.9102 1.73828 22.4805 1.73828 21.7676L1.73828 12.6562C1.73828 11.9434 2.13867 11.5234 2.77344 11.5234L14.375 11.5234C15.0098 11.5234 15.3906 11.9434 15.3906 12.6562L15.3906 21.7676C15.3906 22.4805 15.0098 22.9102 14.375 22.9102ZM2.23633 10.7129L3.95508 10.7129L3.95508 6.72852C3.95508 3.47656 6.01562 1.63086 8.56445 1.63086C11.1133 1.63086 13.1934 3.47656 13.1934 6.72852L13.1934 10.7129L14.9121 10.7129L14.9121 6.92383C14.9121 2.38281 11.9434 0 8.56445 0C5.19531 0 2.23633 2.38281 2.23633 6.92383Z" fill="currentColor"/></g></symbol><symbol id="i-mark-read" viewBox="0 0 30.498 28.9746"><g><path d="M3.79883 28.9746L26.6309 28.9746C28.8477 28.9746 30.1367 27.6953 30.1367 25.2148L30.1367 12.2559C30.1367 10.4004 29.8438 9.59961 28.5156 8.70117L17.4023 1.13281C15.6348-0.078125 14.4043-0.078125 12.6367 1.13281L1.62109 8.70117C0.302734 9.59961 0 10.4004 0 12.2559L0 25.2148C0 27.6953 1.29883 28.9746 3.79883 28.9746ZM3.75977 27.3242C2.41211 27.3242 1.65039 26.582 1.65039 25.1953L1.65039 11.9922C1.65039 10.9277 1.8457 10.4492 2.62695 9.92188L13.7598 2.34375C14.6875 1.69922 15.3516 1.69922 16.2891 2.34375L27.5098 9.92188C28.291 10.4395 28.4766 10.9277 28.4766 11.9922L28.4766 25.2148C28.4766 26.582 27.7246 27.3242 26.377 27.3242ZM15.0586 15.4492C14.2773 15.4492 13.5547 15.7422 12.8516 16.3867L0.957031 27.0801L2.08984 28.2129L13.8184 17.6562C14.2285 17.2852 14.6289 17.1094 15.0586 17.1094C15.4883 17.1094 15.8984 17.2852 16.3086 17.6562L28.0273 28.2129L29.1602 27.0801L17.2754 16.3867C16.5723 15.7422 15.8398 15.4492 15.0586 15.4492ZM2.03125 9.61914L0.908203 10.7617L9.99023 19.834L11.123 18.7109ZM28.1055 9.60938L19.0039 18.7109L20.1367 19.834L29.2383 10.752Z" fill="currentColor"/></g></symbol><symbol id="i-menu" viewBox="0 0 25.6738 12.9395"><g><path d="M0.820312 12.9395L24.4824 12.9395C24.9414 12.9395 25.3125 12.5781 25.3125 12.1094C25.3125 11.6602 24.9414 11.2988 24.4824 11.2988L0.820312 11.2988C0.361328 11.2988 0 11.6602 0 12.1094C0 12.5781 0.361328 12.9395 0.820312 12.9395Z" fill="currentColor"/><path d="M0.820312 7.31445L24.4824 7.31445C24.9414 7.31445 25.3125 6.95312 25.3125 6.49414C25.3125 6.03516 24.9414 5.67383 24.4824 5.67383L0.820312 5.67383C0.361328 5.67383 0 6.03516 0 6.49414C0 6.95312 0.361328 7.31445 0.820312 7.31445Z" fill="currentColor"/><path d="M0.820312 1.67969L24.4824 1.67969C24.9414 1.67969 25.3125 1.31836 25.3125 0.869141C25.3125 0.410156 24.9414 0.0488281 24.4824 0.0488281L0.820312 0.0488281C0.361328 0.0488281 0 0.410156 0 0.869141C0 1.31836 0.361328 1.67969 0.820312 1.67969Z" fill="currentColor"/></g></symbol><symbol id="i-open-in-new" viewBox="0 0 23.3203 22.959"><g><path d="M3.79883 22.959L19.1504 22.959C21.6797 22.959 22.959 21.6797 22.959 19.1992L22.959 3.76953C22.959 1.2793 21.6797 0 19.1504 0L3.79883 0C1.2793 0 0 1.26953 0 3.76953L0 19.1992C0 21.6992 1.2793 22.959 3.79883 22.959ZM3.83789 21.2305C2.4707 21.2305 1.72852 20.5078 1.72852 19.1016L1.72852 3.85742C1.72852 2.46094 2.4707 1.72852 3.83789 1.72852L19.1211 1.72852C20.459 1.72852 21.2305 2.46094 21.2305 3.85742L21.2305 19.1016C21.2305 20.5078 20.459 21.2305 19.1211 21.2305Z" fill="currentColor"/><path d="M14.1797 7.77344L12.0703 9.74609L6.91406 14.9023C6.76758 15.0586 6.66016 15.2637 6.66016 15.4883C6.66016 15.9766 6.97266 16.2891 7.45117 16.2891C7.71484 16.2891 7.91992 16.1914 8.07617 16.0449L13.2227 10.8984L15.1953 8.79883C15.9863 7.94922 14.9902 7.02148 14.1797 7.77344ZM14.7461 11.1523L14.7461 13.7012C14.7461 14.2188 15.0586 14.541 15.5371 14.541C16.0156 14.541 16.3281 14.1895 16.3281 13.6816L16.3281 7.5293C16.3281 6.89453 15.9863 6.64062 15.4395 6.64062L9.24805 6.64062C8.74023 6.64062 8.41797 6.95312 8.41797 7.42188C8.41797 7.90039 8.75 8.22266 9.26758 8.22266L12.0312 8.22266L15.0195 7.91992Z" fill="currentColor"/></g></symbol><symbol id="i-refresh" viewBox="0 0 22.4219 30.0098"><g><path d="M11.0254 26.9434C17.1191 26.9434 22.0605 22.002 22.0605 15.8984C22.0605 15.4297 21.6699 15.0391 21.1914 15.0391C20.7227 15.0391 20.332 15.4297 20.332 15.8984C20.332 21.0352 16.1621 25.2051 11.0254 25.2051C5.88867 25.2051 1.72852 21.0352 1.72852 15.8984C1.72852 10.7617 5.88867 6.60156 11.0254 6.60156C12.2266 6.60156 13.3691 6.82617 14.4141 7.24609C14.9707 7.46094 15.6055 7.14844 15.625 6.50391C15.6445 5.9668 15.2637 5.74219 14.9512 5.625C13.7695 5.15625 12.4316 4.88281 11.0254 4.88281C4.93164 4.88281 0 9.81445 0 15.9082C0 22.002 4.93164 26.9434 11.0254 26.9434ZM14.6484 6.34766L9.82422 11.1621C9.64844 11.3281 9.58008 11.543 9.58008 11.7773C9.58008 12.2656 9.94141 12.6465 10.4297 12.6465C10.6934 12.6465 10.8887 12.5488 11.0547 12.3926L16.3574 7.04102C16.5723 6.80664 16.6602 6.5918 16.6602 6.34766C16.6602 6.11328 16.5527 5.86914 16.3574 5.66406L11.0547 0.273438C10.8887 0.107422 10.6934 0 10.4199 0C9.94141 0 9.58008 0.400391 9.58008 0.888672C9.58008 1.11328 9.64844 1.34766 9.81445 1.51367Z" fill="currentColor"/></g></symbol><symbol id="i-rss" viewBox="0 0 32.1387 22.3609"><g><path d="M0 11.1853C0 15.3943 1.61133 19.2224 4.36523 22.0642C4.74609 22.4744 5.29297 22.4353 5.5957 22.0935C5.9082 21.7615 5.83984 21.2634 5.46875 20.8826C2.97852 18.3045 1.62109 14.8963 1.62109 11.1853C1.62109 7.47438 2.97852 4.05641 5.46875 1.48805C5.83984 1.09742 5.9082 0.609143 5.5957 0.267346C5.29297-0.074451 4.74609-0.113514 4.36523 0.296643C1.61133 3.14821 0 6.97633 0 11.1853ZM31.7773 11.1853C31.7773 6.97633 30.166 3.14821 27.4121 0.296643C27.0312-0.113514 26.4941-0.074451 26.1816 0.267346C25.8789 0.609143 25.9375 1.09742 26.3086 1.48805C28.7988 4.05641 30.1562 7.47438 30.1562 11.1853C30.1562 14.8963 28.7988 18.3045 26.3086 20.8826C25.9375 21.2634 25.8789 21.7615 26.1816 22.0935C26.4941 22.4353 27.0312 22.4744 27.4121 22.0642C30.166 19.2224 31.7773 15.3943 31.7773 11.1853Z" fill="currentColor"/><path d="M4.39453 11.1853C4.39453 14.1638 5.49805 16.9177 7.43164 18.9685C7.8125 19.3884 8.35938 19.3982 8.68164 19.0271C9.00391 18.6658 8.91602 18.197 8.55469 17.7966C6.91406 16.0193 6.01562 13.7048 6.01562 11.1853C6.01562 8.66578 6.91406 6.35133 8.55469 4.57399C8.91602 4.16383 9.00391 3.69508 8.68164 3.33375C8.35938 2.97242 7.8125 2.97242 7.43164 3.39235C5.49805 5.44313 4.39453 8.19703 4.39453 11.1853ZM27.3828 11.1853C27.3828 8.19703 26.2891 5.44313 24.3555 3.39235C23.9746 2.97242 23.418 2.97242 23.0957 3.33375C22.7734 3.69508 22.8613 4.16383 23.2324 4.57399C24.8633 6.35133 25.7617 8.66578 25.7617 11.1853C25.7617 13.7048 24.8633 16.0193 23.2324 17.7966C22.8613 18.197 22.7734 18.6658 23.0957 19.0271C23.418 19.3982 23.9746 19.3884 24.3555 18.9685C26.2891 16.9177 27.3828 14.1638 27.3828 11.1853Z" fill="currentColor"/><path d="M8.78906 11.1853C8.78906 12.865 9.375 14.4373 10.4102 15.658C10.7617 16.1072 11.3574 16.1072 11.6895 15.7361C12.002 15.3748 11.875 14.9353 11.5527 14.4959C10.8105 13.6072 10.4102 12.4548 10.4102 11.1853C10.4102 9.91578 10.8105 8.75367 11.5527 7.865C11.875 7.43531 12.002 6.99586 11.6895 6.63453C11.3574 6.26344 10.7617 6.26344 10.4102 6.70289C9.375 7.9236 8.78906 9.49586 8.78906 11.1853ZM22.9883 11.1853C22.9883 9.49586 22.4023 7.9236 21.377 6.70289C21.0156 6.26344 20.4199 6.26344 20.0879 6.63453C19.7754 6.99586 19.9023 7.43531 20.2344 7.865C20.9668 8.75367 21.3672 9.91578 21.3672 11.1853C21.3672 12.4548 20.9668 13.6072 20.2344 14.4959C19.9023 14.9353 19.7754 15.3748 20.0879 15.7361C20.4199 16.1072 21.0156 16.1072 21.377 15.658C22.4023 14.4373 22.9883 12.865 22.9883 11.1853Z" fill="currentColor"/><path d="M13.6523 11.2146C13.6523 12.3963 14.6875 13.4021 15.9082 13.4021C17.1289 13.4021 18.1348 12.3963 18.1348 11.1853C18.1348 9.94508 17.1387 8.93922 15.9082 8.93922C14.668 8.93922 13.6523 9.98414 13.6523 11.2146Z" fill="currentColor"/></g></symbol><symbol id="i-search" viewBox="0 0 24.7656 24.6387"><g><path d="M0 9.88281C0 15.3223 4.43359 19.7559 9.88281 19.7559C12.0801 19.7559 14.1016 19.0332 15.7422 17.8125L22.1777 24.2578C22.4219 24.5117 22.7637 24.6387 23.1152 24.6387C23.8867 24.6387 24.4043 24.0527 24.4043 23.3203C24.4043 22.959 24.2773 22.6465 24.043 22.4023L17.6367 15.9668C18.9648 14.2969 19.7656 12.1777 19.7656 9.88281C19.7656 4.43359 15.332 0 9.88281 0C4.43359 0 0 4.43359 0 9.88281ZM1.82617 9.88281C1.82617 5.43945 5.43945 1.82617 9.88281 1.82617C14.3262 1.82617 17.9297 5.43945 17.9297 9.88281C17.9297 14.3164 14.3262 17.9297 9.88281 17.9297C5.43945 17.9297 1.82617 14.3164 1.82617 9.88281Z" fill="currentColor"/></g></symbol><symbol id="i-settings" viewBox="0 0 27.0508 26.6699"><g><path d="M12.0703 26.6699L14.6191 26.6699C15.5371 26.6699 16.2305 26.123 16.4355 25.2246L16.9922 22.8223L17.5195 22.6367L19.6094 23.9258C20.3906 24.4141 21.2695 24.3164 21.9238 23.6621L23.6816 21.8945C24.3457 21.2305 24.4531 20.3613 23.9648 19.5898L22.6562 17.5L22.8418 16.9922L25.2441 16.4355C26.1328 16.2305 26.6895 15.5273 26.6895 14.6094L26.6895 12.1094C26.6895 11.2012 26.1426 10.5078 25.2441 10.293L22.8613 9.7168L22.666 9.18945L23.9746 7.10938C24.4629 6.32812 24.3652 5.45898 23.6914 4.79492L21.9336 3.02734C21.2891 2.38281 20.4102 2.26562 19.6289 2.75391L17.5391 4.04297L16.9922 3.83789L16.4355 1.44531C16.2305 0.537109 15.5371 0 14.6191 0L12.0703 0C11.1523 0 10.459 0.537109 10.2539 1.44531L9.69727 3.83789L9.14062 4.04297L7.06055 2.75391C6.2793 2.26562 5.40039 2.38281 4.75586 3.02734L2.98828 4.79492C2.32422 5.45898 2.22656 6.32812 2.71484 7.10938L4.02344 9.18945L3.81836 9.7168L1.44531 10.293C0.546875 10.5078 0 11.2012 0 12.1094L0 14.6094C0 15.5273 0.556641 16.2305 1.44531 16.4355L3.83789 16.9922L4.0332 17.5L2.72461 19.5898C2.23633 20.3613 2.34375 21.2305 2.99805 21.8945L4.76562 23.6621C5.41992 24.3164 6.29883 24.4141 7.08008 23.9258L9.16016 22.6367L9.69727 22.8223L10.2539 25.2246C10.459 26.123 11.1523 26.6699 12.0703 26.6699ZM12.2461 24.9902C11.9824 24.9902 11.8359 24.8633 11.7871 24.6191L11.0547 21.5332C10.332 21.3379 9.64844 21.0645 9.12109 20.752L6.42578 22.4316C6.2207 22.5586 6.00586 22.5488 5.82031 22.3438L4.30664 20.8301C4.11133 20.6445 4.10156 20.459 4.23828 20.2344L5.9082 17.5391C5.64453 17.0312 5.3418 16.3477 5.14648 15.625L2.05078 14.9023C1.80664 14.8535 1.67969 14.707 1.67969 14.4336L1.67969 12.2754C1.67969 12.002 1.79688 11.8652 2.05078 11.8066L5.13672 11.0742C5.33203 10.3223 5.67383 9.61914 5.88867 9.15039L4.22852 6.46484C4.08203 6.23047 4.0918 6.03516 4.28711 5.84961L5.81055 4.3457C6.00586 4.16016 6.19141 4.13086 6.42578 4.26758L9.10156 5.91797C9.62891 5.63477 10.3516 5.33203 11.0645 5.13672L11.7871 2.05078C11.8359 1.79688 11.9824 1.67969 12.2461 1.67969L14.4434 1.67969C14.7168 1.67969 14.8535 1.78711 14.9023 2.05078L15.6348 5.15625C16.377 5.3418 17.0312 5.64453 17.5684 5.92773L20.2539 4.26758C20.498 4.13086 20.6738 4.16016 20.8789 4.3457L22.4023 5.84961C22.5879 6.03516 22.5977 6.23047 22.4512 6.46484L20.791 9.15039C21.0254 9.61914 21.3574 10.3125 21.5527 11.0742L24.6387 11.8066C24.8926 11.8652 25.0098 12.002 25.0098 12.2754L25.0098 14.4336C25.0098 14.707 24.8828 14.8535 24.6387 14.9023L21.543 15.625C21.3477 16.3477 21.0547 17.0312 20.7715 17.5391L22.4414 20.2344C22.5781 20.459 22.5684 20.6445 22.3828 20.8301L20.8691 22.3438C20.6738 22.5488 20.4688 22.5586 20.2539 22.4316L17.5586 20.752C17.041 21.0645 16.3672 21.3379 15.6348 21.5332L14.9023 24.6191C14.8535 24.873 14.7168 24.9902 14.4434 24.9902ZM13.3496 18.1348C16.0059 18.1348 18.1543 15.9863 18.1543 13.3301C18.1543 10.6641 16.0059 8.52539 13.3496 8.52539C10.6836 8.52539 8.53516 10.6641 8.53516 13.3301C8.53516 15.9863 10.6836 18.1348 13.3496 18.1348ZM13.3496 16.4648C11.6113 16.4648 10.2148 15.0586 10.2148 13.3301C10.2148 11.5918 11.6113 10.1953 13.3496 10.1953C15.0781 10.1953 16.4844 11.5918 16.4844 13.3301C16.4844 15.0586 15.0781 16.4648 13.3496 16.4648Z" fill="currentColor"/></g></symbol><symbol id="i-share" viewBox="0 0 22.4512 34.1699"><g><path d="M22.0898 15.0977L22.0898 24.7363C22.0898 28.0762 20.2344 29.9414 16.8848 29.9414L5.20508 29.9414C1.85547 29.9414 0 28.0762 0 24.7363L0 15.0977C0 11.7578 1.85547 9.90234 5.20508 9.90234L7.98828 9.90234L7.98828 11.6309L5.19531 11.6309C2.97852 11.6309 1.72852 12.8809 1.72852 15.0977L1.72852 24.7461C1.72852 26.9629 2.97852 28.2129 5.19531 28.2129L16.8848 28.2129C19.1113 28.2129 20.3613 26.9629 20.3613 24.7461L20.3613 15.0977C20.3613 12.8809 19.1113 11.6309 16.8848 11.6309L14.1016 11.6309L14.1016 9.90234L16.8848 9.90234C20.2344 9.90234 22.0898 11.7578 22.0898 15.0977Z" fill="currentColor"/><path d="M6.75781 7.68555C6.96289 7.68555 7.19727 7.59766 7.35352 7.42188L9.48242 5.19531L11.0449 3.55469L12.6074 5.19531L14.7266 7.42188C14.8828 7.59766 15.1074 7.68555 15.3125 7.68555C15.7617 7.68555 16.1035 7.36328 16.1035 6.92383C16.1035 6.69922 16.0059 6.52344 15.8496 6.35742L11.6699 2.29492C11.4551 2.08008 11.2598 2.01172 11.0449 2.01172C10.8301 2.01172 10.6348 2.08008 10.4199 2.29492L6.24023 6.35742C6.07422 6.52344 5.98633 6.69922 5.98633 6.92383C5.98633 7.36328 6.30859 7.68555 6.75781 7.68555ZM11.0449 20.1855C11.5039 20.1855 11.9043 19.8047 11.9043 19.3555L11.9043 6.25L11.7773 3.125C11.7578 2.72461 11.4453 2.39258 11.0449 2.39258C10.6445 2.39258 10.332 2.72461 10.3125 3.125L10.1855 6.25L10.1855 19.3555C10.1855 19.8047 10.5859 20.1855 11.0449 20.1855Z" fill="currentColor"/></g></symbol><symbol id="i-star" viewBox="0 0 28.0136 28.1738"><g><path d="M5.30072 26.2109C5.75971 26.5527 6.33588 26.4453 7.02924 25.9375L13.8261 20.957L20.6132 25.9375C21.3163 26.4453 21.8828 26.5527 22.3515 26.2109C22.8007 25.8691 22.9081 25.3027 22.6249 24.4824L19.9589 16.4941L26.8046 11.5723C27.5078 11.0742 27.7714 10.5566 27.5956 10.0098C27.4199 9.47266 26.9023 9.19922 26.0331 9.20898L17.6249 9.25781L15.0663 1.23047C14.7929 0.410156 14.3925 0 13.8261 0C13.2499 0 12.8496 0.410156 12.5859 1.23047L10.0175 9.25781L1.60932 9.20898C0.740177 9.19922 0.232364 9.47266 0.056583 10.0098C-0.128964 10.5566 0.144474 11.0742 0.837833 11.5723L7.68354 16.4941L5.01752 24.4824C4.74408 25.3027 4.8515 25.8691 5.30072 26.2109ZM6.82416 24.1211C6.79486 24.0918 6.80463 24.0723 6.82416 23.9941L9.38275 16.5234C9.539 16.0742 9.45111 15.7129 9.05072 15.4395L2.57611 10.918C2.50775 10.8789 2.47846 10.8496 2.49799 10.8105C2.51752 10.7715 2.54682 10.7715 2.63471 10.7715L10.5253 10.8789C10.9941 10.8887 11.2968 10.6934 11.4433 10.2344L13.7382 2.68555C13.7675 2.59766 13.7871 2.56836 13.8261 2.56836C13.8652 2.56836 13.8847 2.59766 13.9042 2.68555L16.1992 10.2344C16.3456 10.6934 16.6484 10.8887 17.1171 10.8789L25.0175 10.7715C25.0956 10.7715 25.1347 10.7715 25.1445 10.8105C25.164 10.8496 25.1347 10.8789 25.0663 10.918L18.6015 15.4395C18.1913 15.7129 18.1035 16.0742 18.2597 16.5234L20.8183 23.9941C20.8378 24.0723 20.8574 24.0918 20.8281 24.1211C20.7988 24.1602 20.7597 24.1309 20.6913 24.0918L14.4023 19.3262C14.0312 19.043 13.6113 19.043 13.2499 19.3262L6.95111 24.0918C6.89252 24.1309 6.85346 24.1602 6.82416 24.1211Z" fill="currentColor"/></g></symbol><symbol id="i-title" viewBox="0 0 28.9648 18.623"><g><path d="M22.1191 18.5938C24.1699 18.5938 26.0547 17.4707 26.8066 15.7715L26.8457 15.7715L26.8457 17.7148C26.8457 18.252 27.207 18.6035 27.7246 18.6035C28.2422 18.6035 28.6035 18.252 28.6035 17.666L28.6035 9.13086C28.6035 6.35742 26.6309 4.58008 23.4766 4.58008C21.0449 4.58008 19.1309 5.66406 18.418 7.37305C18.3008 7.67578 18.2031 7.96875 18.2031 8.22266C18.2031 8.70117 18.5645 9.00391 19.0234 9.00391C19.375 9.00391 19.6289 8.86719 19.7852 8.55469C20.4297 6.96289 21.6113 6.14258 23.4277 6.14258C25.5371 6.14258 26.7871 7.36328 26.7871 9.27734L26.7871 10.3906L22.5293 10.6445C19.3359 10.8301 17.5977 12.2949 17.5977 14.6191C17.5977 17.002 19.4531 18.5938 22.1191 18.5938ZM22.5293 17.0898C20.7129 17.0898 19.4531 16.0645 19.4531 14.5703C19.4531 13.1348 20.5859 12.1777 22.7637 12.0312L26.7871 11.748L26.7871 13.291C26.7871 15.4004 24.8828 17.0898 22.5293 17.0898Z" fill="currentColor"/><path d="M0.908203 18.5938C1.45508 18.5938 1.73828 18.3789 1.94336 17.793L7.54883 2.42188L7.61719 2.42188L13.2227 17.793C13.4277 18.3789 13.7109 18.5938 14.2578 18.5938C14.8242 18.5938 15.1855 18.2617 15.1855 17.7148C15.1855 17.5391 15.1465 17.3633 15.0684 17.1387L8.93555 0.976562C8.69141 0.332031 8.26172 0 7.58789 0C6.92383 0 6.48438 0.322266 6.25977 0.966797L0.117188 17.1484C0.0390625 17.373 0 17.5488 0 17.7246C0 18.2715 0.341797 18.5938 0.908203 18.5938ZM3.52539 12.9395L11.6602 12.9395C12.0996 12.9395 12.4609 12.5879 12.4609 12.1387C12.4609 11.6895 12.0996 11.3379 11.6602 11.3379L3.52539 11.3379C3.08594 11.3379 2.72461 11.6895 2.72461 12.1387C2.72461 12.5879 3.08594 12.9395 3.52539 12.9395Z" fill="currentColor"/></g></symbol><symbol id="i-video" viewBox="0 0 32.5 20.6348"><g><path d="M6.24023 20.6152L19.6289 20.6152C22.6172 20.6152 24.3652 18.8965 24.3652 15.918L24.3652 4.69727C24.3652 1.71875 22.6172 0 19.6289 0L6.24023 0C3.36914 0 1.50391 1.71875 1.50391 4.69727L1.50391 15.918C1.50391 18.8965 3.26172 20.6152 6.24023 20.6152ZM6.55273 18.9941C4.41406 18.9941 3.23242 17.8906 3.23242 15.6543L3.23242 4.9707C3.23242 2.72461 4.41406 1.62109 6.55273 1.62109L19.3164 1.62109C21.4551 1.62109 22.6367 2.72461 22.6367 4.9707L22.6367 15.6543C22.6367 17.8906 21.4551 18.9941 19.3164 18.9941ZM24.1016 6.95312L24.1016 8.98438L30.1172 4.07227C30.2734 3.94531 30.4004 3.85742 30.5371 3.85742C30.7324 3.85742 30.8301 4.01367 30.8301 4.25781L30.8301 16.3574C30.8301 16.6113 30.7324 16.7578 30.5371 16.7578C30.4004 16.7578 30.2734 16.6602 30.1172 16.543L24.1016 11.6309L24.1016 13.6719L29.2773 17.998C29.7754 18.3984 30.293 18.6719 30.8105 18.6719C31.8262 18.6719 32.5 17.9297 32.5 16.8164L32.5 3.80859C32.5 2.69531 31.8262 1.94336 30.8105 1.94336C30.293 1.94336 29.7754 2.2168 29.2773 2.62695Z" fill="currentColor"/></g></symbol><symbol id="i-visibility-off" viewBox="0 0 34.4141 26.5528"><g><path d="M7.79253 7.15637C4.18854 9.41589 1.9043 12.3433 1.9043 13.2813C1.9043 15.1074 8.56445 22.2852 17.0312 22.2852C18.811 22.2852 20.5113 21.9673 22.0788 21.4361L23.4874 22.844C21.5396 23.5695 19.3679 24.0137 17.0312 24.0137C7.10938 24.0137 0 15.8301 0 13.2813C0 11.7921 2.43672 8.38295 6.44783 5.81228ZM34.0527 13.2813C34.0527 14.7335 31.7829 18.0149 27.9691 20.5667L26.6442 19.2419C30.0218 17.0539 32.1484 14.3132 32.1484 13.2813C32.1484 11.6797 25.4883 4.27736 17.0312 4.27736C15.4106 4.27736 13.8562 4.54857 12.4039 5.00158L11.0015 3.59918C12.8424 2.94832 14.8712 2.55861 17.0312 2.55861C27.0215 2.55861 34.0527 10.7324 34.0527 13.2813ZM15.0528 14.4133C15.2518 14.7625 15.5418 15.0527 15.8917 15.2518L20.211 19.5692C19.258 20.0592 18.1765 20.3321 17.0312 20.3321C13.1348 20.3321 9.96094 17.1582 9.96094 13.2617C9.96094 12.1176 10.2332 11.0372 10.7224 10.0849ZM24.1016 13.2617C24.1016 14.2714 23.8891 15.2325 23.5027 16.1004L14.1926 6.79025C15.0605 6.40386 16.0216 6.19143 17.0312 6.19143C20.9375 6.19143 24.1016 9.35549 24.1016 13.2617Z" fill="currentColor"/><path d="M27.0605 24.209C27.3828 24.5313 27.9004 24.5508 28.2422 24.209C28.5938 23.8477 28.5645 23.3594 28.2422 23.0274L7.00195 1.80666C6.68945 1.48439 6.15234 1.47463 5.82031 1.80666C5.49805 2.11916 5.49805 2.66603 5.82031 2.9883Z" fill="currentColor"/></g></symbol><symbol id="i-warning" viewBox="0 0 26.6504 24.0723"><g><path d="M3.26172 23.8672L23.0176 23.8672C25.0586 23.8672 26.2891 22.4414 26.2891 20.6348C26.2891 20.0488 26.123 19.4434 25.8008 18.8867L15.9277 1.62109C15.3125 0.537109 14.2285 0 13.1445 0C12.0508 0 10.9766 0.537109 10.3613 1.62109L0.488281 18.8867C0.15625 19.4531 0 20.0488 0 20.6348C0 22.4414 1.23047 23.8672 3.26172 23.8672ZM3.28125 22.1777C2.31445 22.1777 1.73828 21.4453 1.73828 20.625C1.73828 20.332 1.81641 20 1.98242 19.6875L11.8359 2.44141C12.1289 1.92383 12.6465 1.71875 13.1445 1.71875C13.6426 1.71875 14.1504 1.92383 14.4336 2.44141L24.2969 19.6973C24.4629 20.0098 24.541 20.332 24.541 20.625C24.541 21.4453 23.9551 22.1777 22.9883 22.1777Z" fill="currentColor"/><path d="M13.1348 15.4395C13.6523 15.4395 13.9648 15.1367 13.9746 14.5605L14.1309 7.85156C14.1406 7.28516 13.7109 6.86523 13.125 6.86523C12.5293 6.86523 12.1191 7.27539 12.1289 7.8418L12.2754 14.5605C12.2852 15.127 12.5879 15.4395 13.1348 15.4395ZM13.1348 19.4141C13.7988 19.4141 14.375 18.8867 14.375 18.2227C14.375 17.5488 13.8086 17.0215 13.1348 17.0215C12.4609 17.0215 11.8945 17.5586 11.8945 18.2227C11.8945 18.877 12.4707 19.4141 13.1348 19.4141Z" fill="currentColor"/></g></symbol></svg>
 
 
 <div class="preview-bar">
@@ -480,7 +522,7 @@ html[data-vp=phone] .thumb{width:56px;height:56px}
       <aside class="rail" aria-label="订阅">
         <div class="rail-head">
           <div class="brand">
-            <span class="brand-mark" aria-hidden><svg class="ic" style="--s:15px"><use href="#i-rss"/></svg></span>
+            <span class="brand-mark" aria-hidden><svg width="20" height="20" viewBox="0 0 512 512" fill="none" stroke="currentColor" stroke-width="58" stroke-linecap="round"><path d="M172 112V400M172 244a84 84 0 0 1 168 0v156"/></svg></span>
             <span class="brand-name">Hark</span>
           </div>
           <button class="ibtn" aria-label="添加订阅"><svg class="ic" style="--s:16px"><use href="#i-add"/></svg></button>
@@ -492,37 +534,37 @@ html[data-vp=phone] .thumb{width:56px;height:56px}
         </div>
 
         <div class="views" role="group" aria-label="视图筛选">
-          <button class="view" aria-pressed="true" title="全部视图"><svg class="ic" style="--s:18px"><use href="#i-layers"/></svg></button>
-          <button class="view" aria-pressed="false" title="文章"><svg class="ic" style="--s:18px"><use href="#i-article"/></svg></button>
-          <button class="view" aria-pressed="false" title="社交"><svg class="ic" style="--s:18px"><use href="#i-forum"/></svg></button>
-          <button class="view" aria-pressed="false" title="图片"><svg class="ic" style="--s:18px"><use href="#i-image"/></svg></button>
-          <button class="view" aria-pressed="false" title="视频"><svg class="ic" style="--s:18px"><use href="#i-video"/></svg></button>
+          <button class="view" aria-pressed="true" title="全部视图"><svg class="ic" style="--s:16px"><use href="#i-layers"/></svg></button>
+          <button class="view" aria-pressed="false" title="文章"><svg class="ic" style="--s:16px"><use href="#i-article"/></svg></button>
+          <button class="view" aria-pressed="false" title="社交"><svg class="ic" style="--s:16px"><use href="#i-forum"/></svg></button>
+          <button class="view" aria-pressed="false" title="图片"><svg class="ic" style="--s:16px"><use href="#i-image"/></svg></button>
+          <button class="view" aria-pressed="false" title="视频"><svg class="ic" style="--s:16px"><use href="#i-video"/></svg></button>
         </div>
 
         <div class="rail-body">
           <div class="nav-group">
-            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:15px"><use href="#i-star"/></svg></span><span class="t">收藏</span><span class="count">8</span></button>
+            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:16px"><use href="#i-star"/></svg></span><span class="t">收藏</span><span class="count">8</span></button>
           </div>
 
           <div class="nav-group">
             <div class="nav-label">列表</div>
-            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:18px"><use href="#i-layers"/></svg></span><span class="t">周末长读</span><span class="count">4</span></button>
-            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:18px"><use href="#i-layers"/></svg></span><span class="t">设计系统</span><span class="count">12</span></button>
+            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:16px"><use href="#i-layers"/></svg></span><span class="t">周末长读</span><span class="count">4</span></button>
+            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:16px"><use href="#i-layers"/></svg></span><span class="t">设计系统</span><span class="count">12</span></button>
           </div>
 
           <div class="nav-group">
-            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:15px"><use href="#i-folder"/></svg></span><span class="t">技术</span><span class="count">23</span></button>
+            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:16px"><use href="#i-folder"/></svg></span><span class="t">技术</span><span class="count">23</span></button>
             <button class="nav-item is-child" aria-current="true"><span class="slot favicon">H</span><span class="t">Hacker News</span><span class="count">12</span></button>
             <button class="nav-item is-child"><span class="slot favicon">L</span><span class="t">Lobsters</span><span class="count">5</span></button>
             <button class="nav-item is-child"><span class="slot favicon">G</span><span class="t">Go Blog</span><span class="count">6</span></button>
-            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:15px"><use href="#i-folder"/></svg></span><span class="t">设计</span><span class="count">9</span></button>
+            <button class="nav-item"><span class="slot"><svg class="ic" style="--s:16px"><use href="#i-folder"/></svg></span><span class="t">设计</span><span class="count">9</span></button>
 
             <button class="nav-item"><span class="slot favicon">P</span><span class="t">Practical Typography</span><span class="count">2</span></button>
             <button class="nav-item"><span class="slot favicon">R</span><span class="t">Rust Blog</span>
               <span class="flagslot"><span class="flagicon" title="私密订阅"><svg class="ic" style="--s:12px"><use href="#i-lock"/></svg></span></span>
               <span class="count">1</span></button>
             <button class="nav-item"><span class="slot favicon">S</span><span class="t">Simon Willison</span>
-              <span class="flagslot"><span class="warnicon" role="img" aria-label="最近的抓取失败了" title="最近的抓取失败了"><svg class="ic" style="--s:13px"><use href="#i-warning"/></svg></span></span>
+              <span class="flagslot"><span class="warnicon" role="img" aria-label="最近的抓取失败了" title="最近的抓取失败了"><svg class="ic" style="--s:14px"><use href="#i-warning"/></svg></span></span>
               <span class="count">3</span></button>
             <button class="nav-item"><span class="slot favicon">B</span><span class="t">Bringhurst 笔记</span>
               <span class="flagslot"><span class="flagicon" title="已从时间线隐藏"><svg class="ic" style="--s:12px"><use href="#i-visibility-off"/></svg></span></span>
@@ -560,7 +602,7 @@ html[data-vp=phone] .thumb{width:56px;height:56px}
                 <span class="entry-title">Show HN: 我用 Go 写了一个 RSS 阅读器，单二进制、零外部依赖</span>
                 <span class="entry-summary">抓取、解析、去重、入库全部在服务端完成，订阅数量只受本机资源约束，不需要任何外部账号。</span>
               </span>
-              <span class="thumb" aria-hidden><svg class="ic" style="--s:18px"><use href="#i-image"/></svg></span>
+              <span class="thumb" aria-hidden><svg class="ic" style="--s:16px"><use href="#i-image"/></svg></span>
             </button>
           </div>
 
@@ -597,7 +639,7 @@ html[data-vp=phone] .thumb{width:56px;height:56px}
                 <span class="entry-title">行宽、行高与字距：正文可读性的三个变量</span>
                 <span class="entry-summary">680px 行宽约合 72 个字符，是长段落连读的舒适区间。</span>
               </span>
-              <span class="thumb" aria-hidden><svg class="ic" style="--s:18px"><use href="#i-article"/></svg></span>
+              <span class="thumb" aria-hidden><svg class="ic" style="--s:16px"><use href="#i-article"/></svg></span>
             </button>
           </div>
 
@@ -685,10 +727,10 @@ HARK_DATA_DIR="./data" \
     <div class="swatches">
       <div class="swatch"><div class="chip" style="background:var(--ground)"></div><div class="meta"><b>ground</b><span>#F3F3F3 / #1C1C1C</span><em>窗口底板</em></div></div>
       <div class="swatch"><div class="chip" style="background:var(--surface);border-bottom:1px solid var(--line)"></div><div class="meta"><b>surface</b><span>#FFFFFF / #252525</span><em>内容纸面</em></div></div>
-      <div class="swatch"><div class="chip" style="background:var(--surface-2)"></div><div class="meta"><b>surface-2</b><span>#F7F7F7 / #2D2D2D</span><em>rail 与凹槽</em></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--surface-2)"></div><div class="meta"><b>surface-2</b><span>#F7F7F7 / #2D2D2D</span><em>行内凹槽</em></div></div>
       <div class="swatch"><div class="chip" style="background:var(--surface-3)"></div><div class="meta"><b>surface-3</b><span>#F0F0F0 / #333333</span><em>控件填充</em></div></div>
-      <div class="swatch"><div class="chip" style="background:var(--brand)"></div><div class="meta"><b>brand</b><span>#005A9E / #79B8F2</span><em>未读、焦点、主填充</em></div></div>
-      <div class="swatch"><div class="chip" style="background:var(--brand-container)"></div><div class="meta"><b>brand-container</b><span>#E8F1FB / #27384A</span><em>品牌淡底</em></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--brand)"></div><div class="meta"><b>brand</b><span>#005A9E / #57AEFF</span><em>未读、焦点墨色</em></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--brand-container)"></div><div class="meta"><b>brand-container</b><span>#EBF5FF / #1F3951</span><em>品牌淡底</em></div></div>
       <div class="swatch"><div class="chip" style="background:var(--ink-1)"></div><div class="meta"><b>ink-1</b><span>#242424 / #F5F5F5</span><em>正文</em></div></div>
       <div class="swatch"><div class="chip" style="background:var(--ink-3)"></div><div class="meta"><b>ink-3</b><span>#616161 / #B0B0B0</span><em>摘要</em></div></div>
       <div class="swatch"><div class="chip" style="background:var(--ink-4)"></div><div class="meta"><b>ink-4</b><span>#676767 / #A3A3A3</span><em>元信息</em></div></div>
@@ -713,14 +755,14 @@ HARK_DATA_DIR="./data" \
       <div class="card">
         <div class="note" style="margin:0 0 12px;font-weight:600;color:var(--ink-2)">按钮四变体</div>
         <div class="row"><button class="btn btn-primary">主按钮</button><button class="btn">次级按钮</button><button class="btn btn-quiet">安静按钮</button><button class="btn btn-danger">删除</button></div>
-        <div class="row"><button class="btn btn-sm">小按钮</button><button class="btn btn-sm btn-quiet">小号安静</button><span class="badge">12</span><span class="badge warn">失败</span></div>
+        <div class="row"><button class="btn btn-sm">小按钮</button><button class="btn btn-sm btn-quiet">小号安静</button><span class="badge">12</span><svg class="ic" style="--s:14px;color:var(--warning)" role="img" aria-label="抓取失败"><use href="#i-warning"/></svg></div>
         <div class="hr"></div>
         <div class="row">
           <button class="icon-btn" aria-label="收藏"><svg class="ic" style="--s:16px"><use href="#i-star"/></svg></button>
           <button class="icon-btn" data-on="true" aria-label="已选中"><svg class="ic" style="--s:16px"><use href="#i-dot"/></svg></button>
           <button class="icon-btn" aria-label="刷新"><svg class="ic" style="--s:16px"><use href="#i-refresh"/></svg></button>
         </div>
-        <div class="note">图标按钮 28×28，热区 34；触屏时热区扩到 44。</div>
+        <div class="note">图标按钮绘制 32×32，::after 伪元素把热区扩到 44×44（inset:-6px）。</div>
       </div>
 
       <div class="card">
@@ -740,7 +782,7 @@ HARK_DATA_DIR="./data" \
             <button role="radio" aria-checked="false">无衬线</button>
           </div>
         </div>
-        <div class="note">深色下选中块加 1px 描边：色阶只有 1.11:1，靠阴影在深色里看不出来。切到深色主题可以看到。</div>
+        <div class="note">深色下选中块加 1px 描边：选中块 #252525 与轨道 #333333 只有 1.28:1，靠阴影在深色里看不出来。切到深色主题可以看到。</div>
       </div>
 
       <div class="card" style="grid-column:1/-1">
@@ -752,49 +794,57 @@ HARK_DATA_DIR="./data" \
               <div class="accent-sub">选择应用界面的强调色</div>
             </div>
             <div class="accent-current">
-              <span class="dotf" style="background:#005A9E"></span>
+              <span class="dotf" style="background:var(--brand-fill)"></span>
               <span>蓝 · 默认</span>
               <button class="accent-reset" type="button">恢复默认</button>
             </div>
           </div>
 
           <div class="accent-swatches">
-            <div role="radiogroup" aria-label="强调色" style="display:flex;gap:8px;flex-wrap:wrap">
-              <button class="accent-swatch" role="radio" aria-checked="true" aria-label="蓝"
-                      style="background:#0075DB">
-                <svg class="ic mark" style="--s:16px"><use href="#i-check"/></svg></button>
-              <button class="accent-swatch" role="radio" aria-checked="false" aria-label="青"
-                      style="background:#008099"></button>
-              <button class="accent-swatch" role="radio" aria-checked="false" aria-label="绿"
-                      style="background:#188646"></button>
-              <button class="accent-swatch" role="radio" aria-checked="false" aria-label="琥珀"
-                      style="background:#9E6900"></button>
-              <button class="accent-swatch" role="radio" aria-checked="false" aria-label="红"
-                      style="background:#EB0000"></button>
-              <button class="accent-swatch" role="radio" aria-checked="false" aria-label="紫"
-                      style="background:#AB45DE"></button>
-              <button class="accent-swatch" role="radio" aria-checked="false" aria-label="灰"
-                      style="background:#757575"></button>
+            <div role="radiogroup" aria-label="强调色预设">
+              <span class="accent-swatch-wrap" data-selected="true">
+                <button class="accent-swatch" role="radio" aria-checked="true" aria-label="蓝" data-preset="blue">
+                  <span class="accent-ring" aria-hidden="true"></span>
+                  <svg class="ic mark" style="--s:16px"><use href="#i-check"/></svg>
+                </button>
+              </span>
+              <span class="accent-swatch-wrap" data-selected="false">
+                <button class="accent-swatch" role="radio" aria-checked="false" aria-label="紫" data-preset="violet">
+                  <span class="accent-ring" aria-hidden="true"></span>
+                  <svg class="ic mark" style="--s:16px"><use href="#i-check"/></svg>
+                </button>
+              </span>
+              <span class="accent-swatch-wrap" data-selected="false">
+                <button class="accent-swatch" role="radio" aria-checked="false" aria-label="红" data-preset="red">
+                  <span class="accent-ring" aria-hidden="true"></span>
+                  <svg class="ic mark" style="--s:16px"><use href="#i-check"/></svg>
+                </button>
+              </span>
+              <span class="accent-swatch-wrap" data-selected="false">
+                <button class="accent-swatch" role="radio" aria-checked="false" aria-label="绿" data-preset="green">
+                  <span class="accent-ring" aria-hidden="true"></span>
+                  <svg class="ic mark" style="--s:16px"><use href="#i-check"/></svg>
+                </button>
+              </span>
+              <span class="accent-swatch-wrap" data-selected="false">
+                <button class="accent-swatch" role="radio" aria-checked="false" aria-label="橙" data-preset="amber">
+                  <span class="accent-ring" aria-hidden="true"></span>
+                  <svg class="ic mark" style="--s:16px"><use href="#i-check"/></svg>
+                </button>
+              </span>
             </div>
-            <!-- 第 8 位在 radiogroup 之外：它没有选中态，只是展开色谱 -->
-            <button class="accent-custom" type="button" aria-label="自定义"
-                    aria-expanded="true" aria-controls="accent-spectrum">
-              <svg class="ic" style="--s:14px"><use href="#i-add"/></svg>
-            </button>
-          </div>
-
-          <div class="accent-spectrum" id="accent-spectrum">
-            <div class="spectrum-track" id="spectrum-track" role="slider" tabindex="0" aria-label="自定义色相"
-                 aria-valuemin="0" aria-valuemax="360" aria-valuenow="208" aria-valuetext="蓝色">
-              <div class="spectrum-handle" id="spectrum-handle"></div>
-            </div>
+            <span class="accent-swatch-wrap" data-expanded="false">
+              <button class="accent-custom" aria-label="自定义强调色" aria-expanded="false" aria-controls="hark-accent-spectrum">
+                <span class="accent-ring" aria-hidden="true"></span>
+                <svg class="ic" style="--s:14px"><use href="#i-add"/></svg>
+              </button>
+            </span>
             <div class="accent-hint">拖动取样，或用 ← → 微调（4°），Shift + ← → 调 1°；Home / End 到两端</div>
           </div>
         </div>
-        <div class="note" style="margin-top:10px">
-          7 个纯色槽 + 1 个自定义入口。选中态由<strong>环 + 对勾 + 读数行色名</strong>三条线索共同表达，不依赖颜色——
-          实测 7 个色点的相对亮度落在 0.056–0.132，跨 2.36 倍，分成 7 档后每档仅 1.13 倍，低于人眼靠亮度区分色块所需的 1.3–1.5 倍。
-          所以<strong>色板的顺序不可重排</strong>：位置与名称才是身份，颜色只是外观。
+        <div class="note" style="margin-top:8px">
+          <strong>5 套预设强调色 + 1 个自定义入口</strong>（顺序固定为蓝、紫、红、绿、橙，与 <code>webapp/src/lib/accent.ts</code> 的 <code>PRESETS</code> 一致）。
+          选中态由<strong>环 + 对勾 + 读数行色名</strong>三条线索共同表达，不依赖颜色；第 6 位是展开色谱的 button，不进 radiogroup，避免读屏误报「已选中」。
         </div>
       </div>
 
@@ -815,14 +865,14 @@ HARK_DATA_DIR="./data" \
           <div class="toast ok" role="status"><svg class="ic" style="--s:14px"><use href="#i-check"/></svg>已收藏</div>
           <div class="toast err" role="alert"><svg class="ic" style="--s:14px"><use href="#i-close"/></svg>无法解析这个地址</div>
         </div>
-        <div class="note">Toast 用「表面抬高 + 发丝线 + 阴影」表示浮层，不用反色实底——一个全灰界面里最响的块不该只承载「已收藏」这种轻确认。错误项与成功项<strong>形状完全一致</strong>，只有图标着色不同：左侧竖条压在圆角上会切出括号形缺口，既破形又是重复表达。成功 2.6s、错误 5.2s 自动消失；错误项自带 <code style="font-family:var(--font-mono);font-size:11px">role="alert"</code>，读屏立即播报。</div>
+        <div class="note">普通 Toast 用 HUD 玻璃（浅主题为深玻璃 + 反白字，深主题为浅玻璃 + 深色字）配 pill 圆角与玻璃内高光；错误 Toast 用 <code>danger-container</code> 底 + <code>danger</code> 字（浅 5.55:1、深 8.79:1），避免深色浅粉 danger 底配白字仅 1.71:1 的不可读组合。成功 2.6s、错误 5.2s 自动消失；错误项自带 <code>role="alert"</code>。</div>
       </div>
 
       <div class="card" style="grid-column:1/-1">
         <div class="note" style="margin:0 0 12px;font-weight:600;color:var(--ink-2)">空状态与骨架</div>
         <div class="grid-2">
           <div class="empty">
-            <span class="mark"><svg class="ic" style="--s:15px"><use href="#i-rss"/></svg></span>
+            <span class="mark"><svg class="ic" style="--s:16px"><use href="#i-rss"/></svg></span>
             <span class="t">这里还没有文章</span>
             <span class="b">订阅一个源之后，它的文章会出现在这里。</span>
           </div>
@@ -856,7 +906,7 @@ HARK_DATA_DIR="./data" \
 
     <h2>交互层级：只有三种东西浮起来</h2>
     <div class="card">
-      <div class="note">菜单与 Toast 用 elevation-1，对话框与抽屉用 elevation-2，分段控件的选中块用 1px 投影。三列主体之间只用 1px 发丝线与色阶，不允许阴影分隔——阴影是「物体浮在桌面上」的语义，用在并排的栏目上会暗示错误的层叠关系。</div>
+      <div class="note">菜单与 Toast 用 glass-bg-strong / HUD 玻璃 + elevation-1，对话框与抽屉用 elevation-2，分段控件的选中块用 shadow-1。三列主体之间只用 1px 发丝线与色阶，不允许阴影分隔——阴影是「物体浮在桌面上」的语义，用在并排的栏目上会暗示错误的层叠关系。</div>
     </div>
 
   </div>

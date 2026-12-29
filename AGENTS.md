@@ -1,6 +1,6 @@
 # AGENTS.md — hark
 
-> 自托管的 RSS 阅读器后端：Go 单二进制 + SQLite，为自建前端与兼容前端同时供数据。
+> 自托管的 RSS 阅读器后端：Go 单二进制 + SQLite，为本项目前端与兼容接口同时供数据。
 > 优先级：用户当前指令 > 本文件 > `docs/` 下的文档。
 > 详细设计见 [docs/architecture/modules.md](docs/architecture/modules.md)，文档体系入口见 [docs/README.md](docs/README.md)。
 
@@ -17,11 +17,11 @@
 
 反直觉事实，先记住再动手：
 
-- 仓库根就是部署单元。`webapp/`、`theme/`、`cmd/`、`internal/` 平级，没有 `cloud/` 这一层。
-- 两套接口并存。`webapp/` 读 `/api/v1/*`；兼容前端读根级路径。两者共用同一批数据表。兼容前端的产物不在本仓库，只有设置 `HARK_WEB_DIR` 时才会被服务。
-- `/sync/state` 与 `/sync/delta` **故意返回 404**。这是让渲染层退回全量刷新的机制，不要"修好"它。
-- 自建前端优先级高于渲染层：`HARK_APP_DIR/index.html` 存在时直接用它，`HARK_WEB_DIR` 只作回退。
-- `theme/` 只对兼容前端生效，对 `webapp/` 无影响。
+- 仓库根就是部署单元。`webapp/`、`cmd/`、`internal/` 平级，没有 `cloud/` 这一层。
+- 两套接口并存。`webapp/` 读 `/api/v1/*`；根级路径保留 Folo 形状的兼容接口，两者共用同一批数据表。
+- `/sync/state` 与 `/sync/delta` **故意返回 404**。这是让兼容客户端退回全量刷新的机制，不要"修好"它。
+- 只有一套前端：`HARK_APP_DIR/index.html` 存在时服务它，否则返回 503 说明页。兼容前端与 `theme/` 已删除。
+- 图标全部来自 SF Symbols（`webapp/src/components/sf-symbols.tsx`，由 `scripts/icons.mjs` 生成），不手写路径。
 
 ## 2. 目录结构
 
@@ -43,12 +43,10 @@
 | `internal/snowflake/` | 有序 ID 生成 | ID 生成 | 业务判断 |
 | `internal/netguard/` | 出站目标地址校验 | 地址规则与拨号校验 | 业务判断 |
 | `internal/ratelimit/` | 登录失败限速 | 计数与窗口 | 业务分支 |
-| `webapp/` | 自建前端源码 | 组件、hook、样式 | 构建产物（`dist/` 已忽略） |
-| （外部） | 兼容前端构建产物，由 `HARK_WEB_DIR` 指定 | 只读 | **手改**（重建即覆盖） |
-| `theme/` | 主题层 | 契约、模块、样式 | 引用自建前端的类名 |
+| `webapp/` | 前端源码 | 组件、hook、样式 | 构建产物（`dist/` 已忽略） |
 | `scripts/` | 构建与验收脚本 | Node 脚本 | 依赖本地绝对路径 |
 | `docs/` | 项目文档 | 见 `docs/README.md` | 未登记的游离文档 |
-| `repo/`、`electron-runtime/` | 外部检出与运行时 | 不提交 | 本项目改动（主题补丁放 `theme/`） |
+| `repo/`、`electron-runtime/` | 外部检出与运行时 | 不提交 | 本项目改动 |
 
 ## 3. 常用命令（已核实）
 
@@ -61,9 +59,9 @@ go vet ./...                              # 无输出
 go test ./...                             # 9 个包有测试，207 个测试函数，全部 ok
 
 # 端到端验收（自带本地假源，不访问外网）
-node scripts/verify.mjs                   # verified — 191 checks passed
+node scripts/verify.mjs                   # verified — 182 checks passed
 
-# 自建前端
+# 前端
 cd webapp && npm install && npm run build # tsc -b 后 vite build，产物 webapp/dist
 
 # 本地起实例（路径默认相对当前工作目录，在仓库根不需要任何变量）
@@ -120,7 +118,7 @@ cmd → handlers → middleware → auth → store → models → database
 | 构造函数 | `New` 加类型名 | `NewAPIServer` |
 | 处理函数 | 与端点语义一致的名词 | `Feeds`、`MarkRead` |
 | 响应字段（v1） | 小驼峰，完整拼写 | `publishedAt`、`feedTitle` |
-| 响应字段（兼容接口） | 保持渲染层期望写法，不统一 | `view`、`feeds` |
+| 响应字段（兼容接口） | 保持兼容客户端期望写法，不统一 | `view`、`feeds` |
 | 环境变量 | 大写下划线 | `HARK_FETCH_INTERVAL_MINUTES` |
 | 错误包装 | `fmt.Errorf("上下文: %w", err)` | — |
 
@@ -143,7 +141,7 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 以下规则来自实际踩过的问题，遇到同类情况直接遵循：
 
 **R1 空列表返回空数组，不返回 null。**
-集合字段未命中时写 `[]T{}` 再编码。依据：渲染层对 `null` 会抛 `Cannot convert undefined or null to object`，界面白屏。
+集合字段未命中时写 `[]T{}` 再编码。依据：兼容客户端对 `null` 会抛 `Cannot convert undefined or null to object`，界面白屏。
 适用条件：所有返回集合的端点。
 
 **R2 未实现的接口返回 JSON 404，不回落 HTML。**
@@ -151,10 +149,10 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 适用条件：`NoRoute` 与所有新产品路径。
 
 **R3 `/sync/*` 保持 404。**
-依据：渲染层 404 时标记同步引擎不可用并退回全量刷新；返回空 delta 会让客户端信任游标，此后永远看不到新文章。
+依据：兼容客户端在 404 时标记同步引擎不可用并退回全量刷新；返回空 delta 会让客户端信任游标，此后永远看不到新文章。
 
-**R4 `HARK_APP_DIR` 优先于 `HARK_WEB_DIR`。**
-依据：新前端回退路径靠环境变量切换，不改代码。修改探测顺序等于拆掉回退能力。
+**R4 前端只从 `HARK_APP_DIR` 读取。**
+依据：兼容前端与主题层已删除；缺失 `index.html` 时返回 503 说明页，不回落到其他目录。
 
 **R5 数据库连接池保持 1。**
 依据：SQLite 单写者，扩大池只会把排队变成 `database is locked`。
@@ -163,17 +161,17 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 **R6 `feeds` 表的 `etag`、`last_modified` 必须显式写 `column:`。**
 依据：GORM 会把 `ETag` 派生成 `e_tag`，而查询里写的是 `etag`，运行期才报错；SQLite 不支持改列名。
 
-**R7 兼容前端的产物文件不手改。**
-依据：该目录是外部渲染层的构建输出，重建即覆盖。需要调整用 `theme/`；本项目自带的界面改 `webapp/`。
+**R7 `webapp/dist` 是构建产物，不手改。**
+依据：`npm run build` 重建即覆盖；界面改动落在 `webapp/src/`。
 
-**R8 主题层只通过 `contracts.js` 取 DOM。**
-依据：直接写选择器的改动在渲染层结构变化时无法定位失效点；契约自检能把问题收在一处。
+**R8 图标只从 `scripts/icons.mjs` 生成的 SF Symbols 取。**
+依据：手写路径会与集合的字重、边界框漂移；重新生成能保证 `sf-symbols.tsx` 与清单一致。
 
 **R9 改动路由、环境变量、子命令、脚本时同步更新对应文档。**
 落点见第 4 节的表格。依据：文档与源码冲突时，`docs/reference/` 是代理与人的共同依据。
 
 **R10 不添加第三方 RSS 解析库。**
-依据：解析是手写在 `encoding/xml` 与 `encoding/json` 上的，引入库会让 `feed` 包的字段语义与兼容前端的模型漂移。
+依据：解析是手写在 `encoding/xml` 与 `encoding/json` 上的，引入库会让 `feed` 包的字段语义与兼容接口的模型漂移。
 
 **R10b 不得在 `style` 属性里声明普通 CSS 属性。**
 依据：文档的 CSP 是 `style-src 'self'`，浏览器拒绝内联样式时不报错，React 也只是静默丢弃——一处 `style={{ width: 120 }}` 就等于元素丢了尺寸，而测试与构建都不会发现。随数据变化的值以自定义属性（`--x: …`）写在 `style` 里，由样式表读取；其余样式写进 `webapp/src/styles/app.css`。改动前端后跑 `node scripts/check-inline-styles.mjs`。服务端模板页（`templates.go`）的内联脚本用一次性 nonce，不用 `unsafe-inline`。
@@ -191,7 +189,7 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 | 提交 `dist/`、`web/`、`webapp/dist/` | 构建产物，可重建；会让 diff 不可读 |
 | 提交 `data/`、`.demo/`、`.testdata/`、`*.db` | 含账号与会话等凭据，属于运行时状态 |
 | 提交 `repo/` | 嵌套 git 仓库，记录为空 gitlink，克隆后缺失 |
-| 手改兼容前端的产物文件 | 重建即覆盖，且该产物不在本仓库维护 |
+| 手写图标 SVG 路径 | 图标统一由 `scripts/icons.mjs` 生成，手写会破坏字重与边界框一致 |
 | 用 `localStorage` 存登录凭据 | 服务端只把令牌放在 HttpOnly cookie 里，目的是不让 JavaScript 读到 |
 | 在 `internal/handlers/` 里起 goroutine 做后台任务 | 抓取有自己的调度器 |
 | 给 `image`、`url` 这类字段硬编码域名 | 同源部署，一律相对路径 |
@@ -203,9 +201,7 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 
 | 坑 | 处置 |
 | --- | --- |
-| 渲染层 Service Worker 缓存 `get-session`，退出登录后仍然返回已登录 | 只在挂载外部渲染层产物时出现；用 `HARK_APP_DIR` 指回 `webapp/dist`，或在浏览器里清除该站点的 Service Worker |
-| 渲染层产出 `/assets`、`/vendor`、`/locales` 多个子目录 | 用 `NoRoute` + 动态查找，不硬编码目录清单（硬编码曾导致白屏） |
-| 验收脚本断言前端产物内容，干净克隆必然失败 | 只断言本仓库拥有的东西：主题文件可达、页面路由返回 HTML。产物内容不在验收范围内 |
+| 验收脚本断言前端产物内容，干净克隆必然失败 | 只断言本仓库拥有的东西：页面路由返回 HTML、已删除的 `/theme/` 返回 404。产物内容不在验收范围内 |
 | 旧数据带十六进制 ID，点开文章报 not found | `./hark backfill-ids --dry-run` 确认后执行，需先停服务 |
 | `description` 里存 HTML，列表显示字面标签 | `./hark backfill-text --dry-run` 确认后执行 |
 | 旧数据 `media` 为空，社交与图片视图没有配图 | `./hark backfill-media --dry-run` 确认后执行，需先停服务；重复执行幂等 |
@@ -225,9 +221,9 @@ func (h *APIServer) ExampleThing(c *gin.Context) {
 | 能力边界与里程碑 | [docs/requirements/product-scope.md](docs/requirements/product-scope.md) |
 | 模块与依赖 | [docs/architecture/modules.md](docs/architecture/modules.md) |
 | 数据模型 | [docs/architecture/data-model.md](docs/architecture/data-model.md) |
-| 两套前端 | [docs/architecture/frontends.md](docs/architecture/frontends.md) |
+| 前端 | [docs/architecture/frontends.md](docs/architecture/frontends.md) |
+| 设计系统 | [docs/design/design-system.md](docs/design/design-system.md) |
 | 订阅源图标 | [docs/architecture/feed-icons.md](docs/architecture/feed-icons.md) |
-| 主题层 | [docs/architecture/theme.md](docs/architecture/theme.md) |
 | 自建接口 | [docs/api/v1.md](docs/api/v1.md) |
 | 兼容接口 | [docs/api/compat.md](docs/api/compat.md) |
 | 部署与运维 | [docs/operations/](docs/operations/) |

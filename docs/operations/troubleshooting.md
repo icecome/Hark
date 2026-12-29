@@ -76,7 +76,7 @@ lsof -i :8080        # 或 Windows: netstat -ano | findstr :8080
 
 判据：响应体是提示缺少前端构建产物的页面。
 
-原因：`HARK_APP_DIR` 与 `HARK_WEB_DIR` 都没有 `index.html`。镜像默认只带 `/app`，`/web` 只有在外部挂载时才有。
+原因：`HARK_APP_DIR` 指向的目录没有 `index.html`。镜像默认只带 `/app`。
 
 ```bash
 docker compose exec hark ls /app/index.html
@@ -85,8 +85,7 @@ docker compose exec hark ls /app/index.html
 | 结果 | 处置 |
 | --- | --- |
 | `/app` 缺失 | 重新构建镜像，确认 `webapp` 阶段的 `npm run build` 成功 |
-| `/app` 缺失但挂了 `/web` | 设置 `HARK_APP_DIR=""` 回退到外部渲染层产物 |
-| 两者都缺 | 构建 `webapp/`；镜像本身不再打包第二个前端 |
+| 本机运行 | 在 `webapp/` 下执行 `npm run build`，或把 `HARK_APP_DIR` 指向已有产物 |
 
 ### 4.2 界面空白，控制台无报错
 
@@ -101,25 +100,11 @@ docker compose exec hark ls /app/index.html
 
 处置：确认调用的路径在 `router.go` 里已注册，且被 `isAPICall` 覆盖。
 
-### 4.3 页面标题还是外部品牌名
+### 4.3 页面标题不对
 
-判据：浏览器标签显示的是渲染层自带的品牌名，而不是本实例的名称。
+判据：浏览器标签显示的不是本实例的名称。
 
-只会在挂载了外部渲染层产物（`HARK_WEB_DIR`）时出现。仓库不再提供改写该产物元数据的脚本，因此处置方式是把 `HARK_APP_DIR` 指回自建前端产物：
-
-```bash
-HARK_APP_DIR="./webapp/dist" ./dist/hark.exe
-```
-
-自建前端的标题写在 `webapp/index.html` 里，随源码一起维护。
-
-### 4.4 退出登录退不出去，刷新后又是登录状态
-
-判据：点退出，页面重载后仍是已登录。
-
-只会在挂载了外部渲染层产物时出现：它的 Service Worker 缓存了 `get-session` 响应，缓存活过 cookie。自建前端不注册 Service Worker，不存在这个问题。
-
-处置：改用自建前端（`HARK_APP_DIR` 指向 `webapp/dist`），或在浏览器里清除该站点的 Service Worker。
+页面标题写在 `webapp/index.html` 里，随源码一起维护。改完后重新执行 `npm run build`，并确认 `HARK_APP_DIR` 指向新产物。
 
 ### 4.5 `/settings` 在浏览器里返回 JSON
 
@@ -204,29 +189,23 @@ docker compose exec hark /hark backfill-text
 
 ## 7. 界面样式
 
-### 7.1 主题完全不生效
+### 7.1 样式没有生效
 
-判据：页面是渲染层原样。
+判据：界面退回浏览器默认样式。
 
 | 检查 | 命令 | 判据 |
 | --- | --- | --- |
-| 主题文件可访问 | `curl -s http://<主机>:8080/theme/tokens.css \| head -3` | 有 CSS 内容 |
-| 页面是否引入主题 | `curl -s http://<主机>:8080/ \| grep '/theme/'` | 列出九个文件 |
-| `HARK_THEME_DIR` 是否为空 | 对比 compose 环境变量 | 不为空 |
+| 产物是否包含样式资源 | `ls webapp/dist/assets` | 存在 `.css` 文件 |
+| 是否指向旧产物 | 对比 `HARK_APP_DIR` 与构建目录 | 指向 `webapp/dist` |
+| 令牌自检 | `node scripts/check-tokens.mjs --strict` | 无未声明引用与未使用令牌 |
 
-### 7.2 主题部分生效
+处置：在 `webapp/` 下重新执行 `npm run build`，再重启服务。
 
-判据：部分样式正常，某一块错位或缺失。
+### 7.2 颜色或间距与预期不符
 
-原因：DOM 契约失效，通常是渲染层结构变了。
+判据：某一块错位或颜色不对，其余正常。
 
-处置：浏览器控制台执行 `Hark.check()`，逐条看哪个契约解析失败或走了 fallback。修复方式见 [docs/architecture/theme.md](../architecture/theme.md#2-契约机制)。
-
-### 7.3 自建前端样式与主题不一致
-
-判据：两套界面的颜色与间距完全不同。
-
-这是预期行为：`theme/` 只作用于兼容前端，自建前端使用自己的 `webapp/src/styles/tokens.css`。两者不是同一套实现。
+设计令牌在 `webapp/src/styles/tokens.css`，全部以 `--hs-` 开头；强调色由 `webapp/src/lib/accent.ts` 在运行期写入。先用 `node scripts/check-tokens.mjs` 确认没有拼错的变量名，再对照 [docs/design/design-system.md](../design/design-system.md)。
 
 ## 8. 错误信息速查表
 
@@ -244,12 +223,12 @@ docker compose exec hark /hark backfill-text
 | `code: 1004` | 接口 | 管理员未完成初始化 | 走 `/setup` |
 | `code: 1404` | 接口 | 该实例没有这个端点 | 确认路径；`/sync/*` 属预期 |
 | `code: 1501` | 接口 | 该实例没有公开注册 | 由管理员在 `/admin/users` 创建账号 |
-| `Cannot convert undefined or null to object` | 前端控制台 | 接口返回了 `data: null` 而渲染层期望对象 | 对应端点返回空对象而非 null |
+| `Cannot convert undefined or null to object` | 前端控制台 | 接口返回了 `data: null` 而前端期望对象 | 对应端点返回空对象而非 null |
 
 ## 9. 拿不到结论时的取证顺序
 
 1. `docker compose ps` 与 `docker compose logs --tail=200 hark`。
 2. 浏览器开发者工具的 Network 面板，找状态码与响应体的第一字符。
 3. `docker compose exec hark /hark stats`，确认数据层是否正常。
-4. 若是界面问题，`Hark.check()` 与 `node scripts/inspect.mjs` 给出结构测量结果。
+4. 若是界面问题，`node scripts/inspect.mjs` 给出结构测量结果。
 5. 以上都不足以定位时，用 `node scripts/verify.mjs` 跑一遍，确认是否属于集成回归。

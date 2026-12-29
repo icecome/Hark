@@ -8,8 +8,8 @@
 | --- | --- |
 | 首次接触项目、想跑起来 | 仓库根 [README](../README.md) → [docs/operations/deploy-docker.md](operations/deploy-docker.md) |
 | 要改 Go 后端的开发者 | [docs/architecture/modules.md](architecture/modules.md) → [docs/architecture/data-model.md](architecture/data-model.md) |
-| 要改自建前端的开发者 | [docs/api/v1.md](api/v1.md) → [docs/architecture/frontends.md](architecture/frontends.md) |
-| 要对接兼容前端（旧界面） | [docs/api/compat.md](api/compat.md) |
+| 要改前端的开发者 | [docs/api/v1.md](api/v1.md) → [docs/architecture/frontends.md](architecture/frontends.md) → [docs/design/design-system.md](design/design-system.md) |
+| 要对接兼容接口（第三方客户端） | [docs/api/compat.md](api/compat.md) |
 | 遇到故障、需要排查 | [docs/operations/troubleshooting.md](operations/troubleshooting.md) |
 | AI 编码代理 | 仓库根 [AGENTS.md](../AGENTS.md)，本目录只补充细节 |
 
@@ -25,12 +25,11 @@ docs/
 ├── architecture/             系统如何构成
 │   ├── modules.md            后端模块职责、依赖方向、扩展方式
 │   ├── data-model.md         数据表、索引、迁移方式
-│   ├── frontends.md          两套前端（自建 webapp 与兼容前端）的并存与切换
+│   ├── frontends.md          前端的目录结构、构建方式与请求落点
 │   ├── feed-icons.md         订阅源图标的来源、抓取、存储与展示
-│   └── theme.md              主题层的契约、模块与注入顺序
 ├── api/                      接口契约
-│   ├── v1.md                 自建前端的稳定接口 /api/v1/*
-│   └── compat.md             兼容前端期望的接口形状与兼容点
+│   ├── v1.md                 前端的稳定接口 /api/v1/*
+│   └── compat.md             兼容接口（根级路径）的响应形状与兼容点
 ├── operations/               部署与运维
 │   ├── deploy-docker.md      Docker 部署、反向代理、首次初始化
 │   ├── deploy-binary.md      不用 Docker 的编译与直接运行
@@ -42,9 +41,9 @@ docs/
 │   ├── routes.md             全部注册路由的清单与所属域
 │   ├── cli.md                二进制子命令与参数
 │   ├── scripts.md            scripts/ 下每个脚本的用途、用法、前置条件
-│   └── naming.md             命名约定：模块路径、环境变量、cookie、主题前缀
+│   └── naming.md             命名约定：模块路径、环境变量、cookie、CSS 变量前缀
 ├── design/                   视觉规范与图示素材
-│   ├── design-system.md      **设计系统入口**：色彩、字体、间距、组件、IA、迁移、裁决记录
+│   ├── design-system.md      **设计系统入口**：色彩、字体、间距、组件、IA、验证、裁决记录
 │   ├── accent-theming.md     强调色可更换规范：5 套色板实测、推导算法、调色盘 + HEX 组件与交互
 │   ├── ux-spec.md            体验规范全文：站点地图、线框、交互流程、无障碍、48 条验收
 │   ├── account-management.md 账号管理：角色模型、权限矩阵、接口与落地批次
@@ -82,7 +81,7 @@ docs/
 
 同一事实在多处出现时，按以下顺序取：
 
-1. 源码（`internal/`、`cmd/`、`webapp/src/`、`theme/`）
+1. 源码（`internal/`、`cmd/`、`webapp/src/`）
 2. `docs/reference/` 与 `docs/api/`（可从源码机械核对）
 3. `docs/architecture/`、`docs/operations/`
 4. 仓库根 `README.md` 与 `README.deploy.md`（面向首次接触者的导览）

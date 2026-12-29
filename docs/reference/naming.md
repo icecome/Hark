@@ -18,14 +18,11 @@
 | 环境变量 | `HARK_` 前缀 + 大写下划线 | `HARK_DATA_DIR` |
 | 数据库文件 | `data/hark.db` | 位于 `HARK_DATA_DIR` 下 |
 | 会话 cookie | `hark_session` | HttpOnly |
-| 主题 CSS 变量 | `--hk-` 前缀 | `--hk-primary` |
-| 主题 DOM 属性 | `data-hk-` 前缀 | `data-hk-col`、`data-hk-shell` |
-| 主题 JS 全局对象 | `window.Hark` | `Hark.check()` |
-| 自建前端 CSS 变量 | `--hs-` 前缀（hark studio） | `--hs-accent`，与主题层命名空间分开 |
+| 前端 CSS 变量 | `--hs-` 前缀（hark studio） | `--hs-accent` |
 | 容器名 | `hark` | `docker-compose.yml` 的 `container_name` |
 | 镜像名 | `hark:latest` | `docker-compose.yml` 的 `image` |
 | 数据卷挂载点 | `/data` | 容器内路径 |
-| 前端产物挂载点 | `/app`（自建）、`/web`（渲染层）、`/theme` | 容器内路径 |
+| 前端产物挂载点 | `/app` | 容器内路径 |
 
 ## 2. Go 代码命名
 
@@ -46,12 +43,12 @@
 | 对象 | 规则 | 示例 |
 | --- | --- | --- |
 | HTTP 响应字段 | 小驼峰 | `publishedAt`、`feedTitle`、`isPrivate` |
-| 兼容接口字段 | 保持渲染层期望的写法，不做统一 | `view`、`feeds`、`entries` |
-| CSS 类名（webapp） | 小写连字符 | `.sidebar-rail` |
-| CSS 变量（webapp） | `--` 前缀，与主题层不共用命名空间 | `--app-surface` |
+| 兼容接口字段 | 保持兼容客户端期望的写法，不做统一 | `view`、`feeds`、`entries` |
+| CSS 类名（webapp） | 小写连字符 | `.nav-item` |
+| CSS 变量（webapp） | `--hs-` 前缀 | `--hs-surface-2` |
 | 环境变量 | 全大写，单词间单下划线 | `HARK_FETCH_INTERVAL_MINUTES` |
 
-两套接口的字段风格不同是刻意的：`/api/v1` 由本项目定义，用完整拼写；兼容接口由渲染层决定，不能改。
+两套接口的字段风格不同是刻意的：`/api/v1` 由本项目定义，用完整拼写；兼容接口由既有客户端决定，不能改。
 
 ## 4. 注释中保留外部标记的规则
 
@@ -59,9 +56,9 @@
 
 | 场景 | 是否保留外部名 | 原因 |
 | --- | --- | --- |
-| 说明接口为什么是这个形状 | 保留 | 契约由已有渲染层决定，删掉解释后人不知道为何不能改 |
+| 说明接口为什么是这个形状 | 保留 | 契约由既有客户端决定，删掉解释后人不知道为何不能改 |
 | 说明 `rsshub://` 前缀 | 保留 | 该前缀是外部定义的标记，不是本项目发明 |
-| 说明 `view` 字段含义 | 保留 | 语义来自兼容渲染层的数据模型 |
+| 说明 `view` 字段含义 | 保留 | 语义来自兼容接口的数据模型 |
 | 描述本项目自身能力 | 不保留 | 直接用踪声的表述 |
 | 用户可见的界面文案 | 不保留 | 品牌写在本项目的 `webapp/index.html` 里，随源码维护 |
 

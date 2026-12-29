@@ -46,7 +46,7 @@
 三条与本文设计直接相关的实现事实：
 
 1. **角色与禁用状态是每次请求从库里读的**，不是塞进 cookie 的。`middleware.Session` 每请求调 `store.SessionUser(tokenHash)`，先查 `sessions` 再查 `users`，所以降级、禁用立即生效，不需要等会话过期（[store.go:255-280](../../internal/store/store.go#L255-L280)）。这是后续所有权限改动的安全底座。
-2. **`get-session` 返回的 `user.role` 恒为 `"pro"`**，那是兼容渲染层的订阅等级字段，与本项目的管理员角色无关（[dto.go:70-100](../../internal/handlers/dto.go#L70-L100)）。前端要判断角色，读 `/api/setup/status` 的 `data.role`，那里返回的是 `models.Role`（[setup.go:134-155](../../internal/handlers/setup.go#L134-L155)）。两个同名字段不同义，是本项目最容易踩的一处。
+2. **`get-session` 返回的 `user.role` 恒为 `"pro"`**，那是兼容接口的订阅等级字段，与本项目的管理员角色无关（[dto.go:70-100](../../internal/handlers/dto.go#L70-L100)）。前端要判断角色，读 `/api/setup/status` 的 `data.role`，那里返回的是 `models.Role`（[setup.go:134-155](../../internal/handlers/setup.go#L134-L155)）。两个同名字段不同义，是本项目最容易踩的一处。
 3. **退订不会清理 `feeds` 行，调度器原本也不按订阅者过滤**。`DueFeeds` 直接扫全表（[service.go:651-664](../../internal/fetch/service.go#L651-L664)）。只有一个人用时看不出问题；一旦账号可增可删，删掉一个订阅了 200 个源的账号，那 200 个源会一直被重复抓取。这是账号管理落地前必须先解决的前置问题。
 
 ---

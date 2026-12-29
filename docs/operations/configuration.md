@@ -4,7 +4,7 @@
 
 ## 覆盖范围与读者
 
-- 覆盖：17 个环境变量的完整清单、校验规则、部署场景下的推荐配置。
+- 覆盖：15 个环境变量的完整清单、校验规则、部署场景下的推荐配置。
 - 读者：部署与维护踪声实例的人。
 - 定义位置：`internal/config/config.go`。
 - 部署步骤见 [docs/operations/deploy-docker.md](deploy-docker.md)。
@@ -15,9 +15,7 @@
 | --- | --- | --- | --- |
 | `HARK_ADDR` | `:8080` | string | 监听地址 |
 | `HARK_DATA_DIR` | `data` | 路径 | SQLite 所在目录，备份单位；相对当前工作目录 |
-| `HARK_WEB_DIR` | `web` | 路径 | 兼容前端构建产物；相对当前工作目录 |
-| `HARK_APP_DIR` | `webapp/dist` | 路径 | 自建前端构建产物；留空则回退到 `HARK_WEB_DIR`；相对当前工作目录 |
-| `HARK_THEME_DIR` | `theme` | 路径 | 主题包目录；相对当前工作目录 |
+| `HARK_APP_DIR` | `webapp/dist` | 路径 | 前端构建产物目录；缺失 `index.html` 时返回 503；相对当前工作目录 |
 | `HARK_SESSION_DAYS` | `30` | 整数，最小 1 | 登录有效期（天） |
 | `HARK_SETUP_TOKEN_HOURS` | `24` | 整数 | 一次性令牌有效期（小时） |
 | `HARK_FETCH_INTERVAL_MINUTES` | `120` | 整数，最小 1 | 订阅源默认抓取间隔（分钟） |
@@ -60,22 +58,13 @@ database: data/hark.db (19 feeds)
 
 容器里 `HARK_DATA_DIR=/data` 由 Dockerfile 显式设置，不受这条默认值影响。
 
-### HARK_APP_DIR 与 HARK_WEB_DIR
+### HARK_APP_DIR
 
-两者决定服务哪套前端，探测顺序：
-
-1. `HARK_APP_DIR/index.html` 存在 → 用自建前端。
-2. 否则 `HARK_WEB_DIR/index.html` 存在 → 用兼容前端。
-3. 都不存在 → 返回 503。
+唯一的界面来源。`HARK_APP_DIR/index.html` 存在时服务该目录，否则返回 503 说明页。
 
 | 目标 | 配置 |
 | --- | --- |
-| 自建前端（默认） | `HARK_APP_DIR=/app` |
-| 切回兼容前端 | `HARK_APP_DIR=""`，保证 `HARK_WEB_DIR=/web` |
-
-### HARK_THEME_DIR
-
-指向 `theme/` 目录，服务在 `/theme/` 路径静态提供。置空则不注入主题，兼容前端按原样显示。对自建前端无影响。
+| 默认 | `HARK_APP_DIR=webapp/dist`（镜像里是 `/app`） |
 
 ## 3. 会话与账号
 
@@ -200,7 +189,7 @@ database: data/hark.db (19 feeds)
 grep -oE 'HARK_[A-Z_]+' internal/config/config.go | sort -u
 ```
 
-输出应为 17 个变量，与第 1 节表格一一对应。有差异说明本文或代码有一方过期。
+输出应为 15 个变量，与第 1 节表格一一对应。有差异说明本文或代码有一方过期。
 
 ## 7. 场景配置
 
@@ -210,8 +199,6 @@ grep -oE 'HARK_[A-Z_]+' internal/config/config.go | sort -u
 HARK_ADDR=":8099" \
 HARK_DATA_DIR="./.testdata/a" \
 HARK_APP_DIR="./webapp/dist" \
-HARK_WEB_DIR="./web" \
-HARK_THEME_DIR="./theme" \
 ./dist/hark.exe
 ```
 

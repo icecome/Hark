@@ -12,8 +12,34 @@
 
 | 资源 | 版本 | 许可 | 用途 |
 | --- | --- | --- | --- |
-| Material Symbols Rounded（路径数据） | `@material-symbols/svg-400` 0.49.0 | Apache-2.0 | 图标字形，以 SVG path 编译进前端包，不是字体文件 |
+| SF Symbols（路径数据） | `sf-symbols-lib` 2.0.1 | MIT | 图标字形，以 SVG path 编译进前端包，不是字体文件 |
 | 系统字体 | 无 | 不随产物分发 | 界面使用操作系统自带字族，仓库内不含字体文件 |
+
+`sf-symbols-lib` 的 MIT 许可全文：
+
+```
+MIT License
+
+Copyright (c) 2026 Frank Gregor (@LAYERED)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## 2. Go 依赖
 
@@ -42,8 +68,8 @@
 | `github.com/pelletier/go-toml/v2` | v2.2.2 | MIT |
 | `github.com/remyoudompheng/bigfft` | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause |
 | `github.com/ugorji/go/codec` | v1.2.12 | MIT |
-| `golang.org/x/crypto` | v0.59.0 | BSD-3-Clause |
-| `golang.org/x/net` | v0.62.0 | BSD-3-Clause |
+| `golang.org/x/crypto` | v0.60.0 | BSD-3-Clause |
+| `golang.org/x/net` | v0.64.0 | BSD-3-Clause |
 | `golang.org/x/sys` | v0.50.0 | BSD-3-Clause |
 | `golang.org/x/text` | v0.44.0 | BSD-3-Clause |
 | `google.golang.org/protobuf` | v1.34.1 | BSD-3-Clause |
