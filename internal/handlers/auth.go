@@ -335,7 +335,7 @@ func (h *Auth) GetProviders(c *gin.Context) {
 
 // SignInWithEmail answers POST /better-auth/sign-in/email.
 //
-// The renderer's sign-in form posts here rather than to this service's own /api/login. The body and
+// Compatibility clients' sign-in forms post here rather than to this service's own /api/login. The body and
 // the answer follow the better-auth shape the client parses: a user object plus a session, or an
 // error with a readable message.
 func (h *Auth) SignInWithEmail(c *gin.Context) {

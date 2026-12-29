@@ -1,10 +1,10 @@
 // Package config loads every knob from the environment.
 //
 // The defaults are what a single-container deployment needs with no configuration at all: a
-// SQLite file under ./data, a two-hour fetch interval, and the bundled renderer served from
-// ./web. Paths are relative to the working directory, so running the binary from the repository
-// root uses the repository's own data/ directory — the same directory a maintenance command
-// finds when it is run there. The container image overrides all four with absolute paths.
+// SQLite file under ./data, a two-hour fetch interval, and the frontend build served from
+// ./webapp/dist. Paths are relative to the working directory, so running the binary from the
+// repository root uses the repository's own data/ directory — the same directory a maintenance
+// command finds when it is run there. The container image overrides all three with absolute paths.
 package config
 
 import (
@@ -24,16 +24,8 @@ type Config struct {
 	// DataDir holds the SQLite file. One file, so backups are a single copy.
 	DataDir string
 
-	// WebDir is the bundled renderer (index.html + assets).
-	WebDir string
-
-	// ThemeDir is the standalone theme package; may be empty, in which case the stock build
-	// is served untouched.
-	ThemeDir string
-
-	// AppDir is this project's own frontend build. When it holds an index.html it is served instead
-	// of WebDir, which lets the two frontends ship in the same image while the new one is verified.
-	// An empty value keeps the Folo renderer.
+	// AppDir is the frontend build (index.html + assets). When it holds an index.html it is served
+	// for every page route.
 	AppDir string
 
 	// SessionDays is how long a login cookie stays valid.
@@ -81,14 +73,12 @@ type Config struct {
 const (
 	defaultAddr = ":8080"
 	// Paths are relative to the working directory, not to the filesystem root. A binary run from
-	// the repository root then uses the repository's own data/, theme/ and webapp/dist — the same
+	// the repository root then uses the repository's own data/ and webapp/dist — the same
 	// places a maintenance command run from that directory finds. An absolute default of "/data"
 	// resolved to D:\data on Windows and to /data on Linux, so a command run inside the repository
-	// silently operated on an empty database elsewhere. The container image sets all four to
+	// silently operated on an empty database elsewhere. The container image sets both to
 	// absolute paths, which is where the old values came from.
 	defaultDataDir         = "data"
-	defaultWebDir          = "web"
-	defaultThemeDir        = "theme"
 	defaultAppDir          = "webapp/dist"
 	defaultSessionDays     = 30
 	defaultSetupTokenHours = 24
@@ -104,8 +94,6 @@ func Load() (*Config, error) {
 	cfg := &Config{
 		Addr:              env("HARK_ADDR", defaultAddr),
 		DataDir:           env("HARK_DATA_DIR", defaultDataDir),
-		WebDir:            env("HARK_WEB_DIR", defaultWebDir),
-		ThemeDir:          env("HARK_THEME_DIR", defaultThemeDir),
 		AppDir:            env("HARK_APP_DIR", defaultAppDir),
 		SessionDays:       envInt("HARK_SESSION_DAYS", defaultSessionDays),
 		SetupTokenTTL:     time.Duration(envInt("HARK_SETUP_TOKEN_HOURS", defaultSetupTokenHours)) * time.Hour,
@@ -135,7 +123,7 @@ func Load() (*Config, error) {
 	}
 
 	// Resolve to absolute paths once so every log line and error names the same file.
-	for _, p := range []*string{&cfg.DataDir, &cfg.WebDir, &cfg.ThemeDir, &cfg.AppDir} {
+	for _, p := range []*string{&cfg.DataDir, &cfg.AppDir} {
 		if *p == "" {
 			continue
 		}

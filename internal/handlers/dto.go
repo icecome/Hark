@@ -1,11 +1,7 @@
 // Package handlers speaks the Folo client's HTTP contract.
 //
-// The renderer is Folo's, unmodified: this service implements the JSON that client already
-// expects, so the contract is Folo-shaped by necessity rather than by preference.
-//
-// The desktop and web clients are built against @follow-app/client-sdk, so the JSON here has to
-// match those types field for field. Two response envelopes appear and they are not
-// interchangeable:
+// Compatibility clients are built against @follow-app/client-sdk, so this service implements the
+// JSON they already expect; the contract is Folo-shaped by necessity rather than by preference.
 //
 //	{ "code": 0, "data": ... }   StructuredSuccessResponse — most routes
 //	{ "code": 0, ...fields }     PlainSuccessResponse      — get-session, settings, ai/chat/config
@@ -41,7 +37,7 @@ func isoPtr(t *time.Time) any {
 // SessionUser mirrors AuthUser in the SDK. `role` is deliberately always "pro": the client uses it
 // to decide which features to unlock, and this service has no paid tiers to unlock.
 //
-// `handle` keeps its name because the renderer reads it; the value is the account's minted id, not
+// `handle` keeps its name because compatibility clients read it; the value is the account's minted id, not
 // a login name. There is nothing to sign in with but an address and a password.
 type SessionUser struct {
 	ID      string `json:"id"`

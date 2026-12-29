@@ -1,6 +1,6 @@
 // Package snowflake generates identifiers shaped like the ones the client expects.
 //
-// This is not a stylistic choice. The renderer's `isBizId` accepts only a 13-to-19 digit decimal
+// This is not a stylistic choice. A compatibility client's `isBizId` accepts only a 13-to-19 digit decimal
 // string, unpacks a timestamp from its high bits, and rejects anything else. It runs before every
 // detail fetch: an entry whose id does not pass makes `fetchEntryDetail` return null, and the
 // reading pane reports "entry not found" even though the row is in the database.

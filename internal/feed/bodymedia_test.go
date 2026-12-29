@@ -102,7 +102,7 @@ func TestMergeMediaDropsDuplicatesAcrossSources(t *testing.T) {
 
 func TestMergeMediaWithNothingStatedProducesArray(t *testing.T) {
 	// An empty media column must stay a JSON array: the client decodes it as a list, and "null"
-	// made the renderer treat a picture-less entry as a malformed one.
+	// made compatibility clients treat a picture-less entry as a malformed one.
 	got := mergeMedia("", nil)
 	if got != "[]" {
 		t.Fatalf("got %q, want []", got)

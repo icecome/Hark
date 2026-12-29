@@ -1,15 +1,14 @@
 package handlers
 
-// A stable API for the self-built frontend.
+// A stable API for this project's frontend.
 //
-// Everything else in this package speaks the shape Folo's renderer expects: `feeds` plural, dates
-// as millisecond ISO strings, `view` as a numeric enum, and so on. That shape exists because an
-// unmodified client reads it, and it is the reason the theme layer has to patch DOM at runtime.
+// Everything else in this package speaks the Folo-shaped compatibility contract: `feeds` plural,
+// dates as millisecond ISO strings, `view` as a numeric enum, and so on. That shape exists because
+// compatibility clients read it unmodified, so it cannot be simplified in place.
 //
-// The endpoints below are the opposite: a small, explicit contract designed for a frontend that
+// The endpoints below are the opposite: a small, explicit contract designed for the frontend that
 // this project owns. They never return a field the frontend does not need, dates are RFC 3339, and
-// names are spelled out. Both surfaces share the same tables, so the two frontends can run side by
-// side while the new one is built.
+// names are spelled out. Both surfaces share the same tables.
 
 import (
 	"encoding/json"

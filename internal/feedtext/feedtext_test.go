@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// The HN case: CDATA-wrapped paragraphs with links, which the renderer was showing as literal tags.
+// The HN case: CDATA-wrapped paragraphs with links, which compatibility clients were showing as literal tags.
 const hnDescription = `
 <p>Article URL: <a href="https://commandcode.ai/moat">https://commandcode.ai/moat</a></p>
 <p>Comments URL: <a href="https://news.ycombinator.com/item?id=50652184">https://news.ycombinator.com/item?id=50652184</a></p>

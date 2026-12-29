@@ -456,7 +456,7 @@ func TestSameGUIDInTwoFeedsStaysTwoEntries(t *testing.T) {
 	}
 }
 
-// Ids are the wire format the renderer validates: 13 to 19 decimal digits, with a timestamp in the
+// Ids are the wire format compatibility clients validate: 13 to 19 decimal digits, with a timestamp in the
 // high bits that lands between 2024 and 2050. A hex id fails that check and the entry it belongs to
 // is reported as missing.
 func TestGeneratedIDsLookLikeBizIDs(t *testing.T) {

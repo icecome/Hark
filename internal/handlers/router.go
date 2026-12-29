@@ -60,11 +60,9 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 	// compression wraps whatever the first four left.
 	r.Use(staticChain()...)
 
-	// The shell is mounted next because it is the fallback for everything registered later: the
-	// theme route answers a missing file by calling it.
+	// The shell is mounted next because it is the fallback for everything registered later.
 	mountAdminAssets(r)
 	mountShell(r, cfg)
-	mountTheme(r, cfg)
 
 	// Cap every request body. The outbound side already limits what it reads; without this the
 	// inbound side is open, and a signed-out POST to /api/login can allocate as much memory as the
@@ -140,7 +138,7 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 		api.POST("/reads", data.MarkRead)
 		api.GET("/collections", data.Collections)
 		api.POST("/collections", data.ToggleCollection)
-		// Both names answer the same handler on purpose: the renderer calls /lists/list, and the
+		// Both names answer the same handler on purpose: compatibility clients call /lists/list, and the
 		// bare /lists is the path it used before. The external build is not in this repository, so
 		// the old name stays until a release note says it is gone.
 		api.GET("/lists", data.Lists)
@@ -165,12 +163,11 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 		api.GET("/sync/delta", syncAbsent)
 	}
 
-	// ---------------------------------------------------------------- stable API for the self-built frontend
+	// ---------------------------------------------------------------- stable API for this project's frontend
 	//
 	// A second surface beside the Folo-shaped one. It returns a small explicit contract instead of
-	// the field names an unmodified renderer expects, so the new frontend does not inherit the
-	// constraints that force the theme layer to patch the DOM at runtime. Both surfaces read the
-	// same tables, so the two frontends can run side by side during the migration.
+	// the field names compatibility clients expect, so this project's frontend does not inherit the
+	// constraints of the compatibility shape. Both surfaces read the same tables.
 	v1 := r.Group("/api/v1")
 	// The same gate as the Folo surface. An account that has not finished onboarding still carries
 	// the placeholder address every scanner tries, so no data path may answer before it is renamed.
@@ -212,7 +209,7 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 		//
 		// /api/v1/settings is deliberately absent: the Folo-shaped settings payload is all empty
 		// tabs, no client calls it, and a route that answers nothing is a route that keeps an
-		// interface alive for nobody. The renderer reaches /settings, which the shell route owns.
+		// interface alive for nobody. Compatibility clients reach /settings, which the shell route owns.
 		v1.GET("/categories", org.Categories)
 		v1.GET("/subscriptions/export", org.ExportOPML)
 
@@ -252,12 +249,12 @@ func Router(cfg *config.Config, st *store.Store, auther *Auth, setup *Setup, adm
 		adminAPI.POST("/users/:id/reset-password", admin.ResetPassword)
 	}
 
-	// ---------------------------------------------------------------- theme + shell
+	// ---------------------------------------------------------------- settings + shell
 	//
-	// /settings is two things at once: a page of this frontend and one of the Folo client's data
-	// paths. The route is registered here rather than inside the api group so that a browser
-	// navigation still reaches the shell — and the sign-in screen — instead of a JSON 401, while a
-	// program asking for JSON still gets the settings payload.
+	// /settings is two things at once: a page of this frontend and one of the API's data paths.
+	// The route is registered here rather than inside the api group so that a browser navigation
+	// still reaches the shell — and the sign-in screen — instead of a JSON 401, while a program
+	// asking for JSON still gets the settings payload.
 	r.GET("/settings", func(c *gin.Context) {
 		if !isAPICall(c) {
 			serveShell(c, cfg)
@@ -473,30 +470,10 @@ func mountAdminAssets(r *gin.Engine) {
 	}
 }
 
-// mountTheme serves the standalone theme package.
-//
-// The theme is a separate directory so it can be replaced wholesale without touching the bundled
-// build: tokens.css, overrides.css and the primitives live there, and index.html loads them after
-// the app's own stylesheet.
-//
-// The mount is wrapped in serverStatic because a root-level group takes the application's
-// middleware with it: the theme is the fallback renderer's entry point and needs the same headers
-// as the app itself.
-func mountTheme(r *gin.Engine, cfg *config.Config) {
-	if cfg.ThemeDir == "" {
-		return
-	}
-	if info, err := os.Stat(cfg.ThemeDir); err != nil || !info.IsDir() {
-		return
-	}
-	serverStatic(r.Group("/")).
-		GET("/theme/*filepath", serveThemedFile(cfg.ThemeDir))
-}
-
 // staticChain is the middleware every answer from disk carries, wherever it is registered.
 //
 // A route keeps the middleware that was registered before it, so these five have to be one value:
-// the static mounts are added in several places — the theme route, the shell fallback, the engine's
+// the static mounts are added in several places — the admin assets, the app shell and the engine's
 // NoRoute — and each would otherwise repeat the list and drift from the others.
 func staticChain() []gin.HandlerFunc {
 	return []gin.HandlerFunc{securityHeaders(), responsePolicy(), noStaleTimestamps(), staticCacheRule(), gzipStatic()}
@@ -508,117 +485,32 @@ func serverStatic(g *gin.RouterGroup) *gin.RouterGroup {
 	return g
 }
 
-// shellHandler answers an unmatched page request, set by mountApp or mountShell.
+// mountShell serves the frontend build with a history fallback.
 //
-// The theme route is registered before the shell mount and a missing theme file has to end up on the
-// shell rather than on an empty 404; gin offers no way to jump to NoRoute from inside a handler, and
-// the static mount's own fallback reads engine.noRoute at the moment the mount is registered, which
-// is before it exists.
-var shellHandler gin.HandlerFunc = notFound
-
-// notFound is the answer before a shell is mounted: nothing matched and there is nothing to serve.
-func notFound(c *gin.Context) {
-	c.Header("Content-Type", "text/html; charset=utf-8")
-	c.String(http.StatusNotFound, "Not found")
-}
-
-// serveThemedFile answers one /theme/* request from the directory, or hands the request to the
-// shell.
-//
-// The directory is the one value a route parameter cannot carry, so it is closed over here. The
-// `*filepath` value is dropped because FileServer rebuilds the path from the request itself.
-func serveThemedFile(root string) gin.HandlerFunc {
-
-	return func(c *gin.Context) {
-		path := strings.TrimSuffix(strings.TrimPrefix(c.Param("filepath"), "/"), "/")
-		if path == "" {
-			// A directory is not a document here: the theme package has no index to list.
-			shellHandler(c)
-			return
-		}
-
-		file, err := os.Open(filepath.Join(root, filepath.FromSlash(path)))
-		if err != nil {
-			// A missing theme file was a 200 shell before the route existed, and the fallback
-			// renderer depends on that: its pages are paths under the theme too.
-			shellHandler(c)
-			return
-		}
-		info, statErr := file.Stat()
-		_ = file.Close()
-		if statErr != nil || info.IsDir() {
-			shellHandler(c)
-			return
-		}
-
-		// Not the FileServer: it copies through the response's ReadFrom, which flushes the headers
-		// and switches to sendfile, and the body would then pass the compression middleware
-		// unseen. ServeContent keeps the answer in this process, where it can still be encoded.
-		serveStaticFile(c, filepath.Join(root, filepath.FromSlash(path)), info)
-	}
-}
-
-// mountShell serves the React build with a history fallback.
-//
-// Two frontends can be present at once:
-//
-//	web/     the Folo renderer, kept while the new one is verified
-//	webapp/  this project's own frontend, served when it exists
-//
-// The self-built one wins when both are present, so switching is a matter of which directory the
-// image contains. Setting HARK_APP_DIR to an empty value keeps the Folo build, which is the
-// fallback if the new frontend ever regresses.
+// The build directory is served from NoRoute rather than a wildcard route: gin cannot mount a
+// catch-all alongside the explicit routes above, and a lookup here is both simpler and easier to
+// reason about than a list of subdirectories (the build emits /assets today, and hard-coding that
+// list is what produced a blank page once already).
 func mountShell(r *gin.Engine, cfg *config.Config) {
-	// Prefer the self-built frontend when it was built into the image.
-	appDir := cfg.AppDir
-	if appDir != "" {
-		if info, err := os.Stat(filepath.Join(appDir, "index.html")); err == nil && !info.IsDir() {
-			mountApp(r, appDir)
+	if cfg.AppDir != "" {
+		if info, err := os.Stat(filepath.Join(cfg.AppDir, "index.html")); err == nil && !info.IsDir() {
+			mountApp(r, cfg.AppDir)
 			return
 		}
 	}
 
-	indexPath := filepath.Join(cfg.WebDir, "index.html")
-	hasWeb := false
-	if info, err := os.Stat(indexPath); err == nil && !info.IsDir() {
-		hasWeb = true
-	}
-
-	// The build directory is served from NoRoute rather than a wildcard route: gin cannot mount a
-	// catch-all alongside the explicit routes above, and a lookup here is both simpler and easier
-	// to reason about than a list of subdirectories (the renderer emits /assets, /vendor and
-	// /locales today, and hard-coding that list is what produced a blank page once already).
-
-	fileDir := ""
-	if hasWeb {
-		fileDir = cfg.WebDir
-	}
-
-	shell := func(c *gin.Context) {
-		serveFallback(c, fileDir, func(c *gin.Context) {
-			if !hasWeb {
-				c.Header("Content-Type", "text/html; charset=utf-8")
-				c.String(http.StatusServiceUnavailable, missingWebPage)
-				return
-			}
-			// The theme styles are injected here rather than edited into the build, so upgrading
-			// the Folo build never loses the customisation.
+	r.NoRoute(func(c *gin.Context) {
+		serveFallback(c, "", func(c *gin.Context) {
 			c.Header("Content-Type", "text/html; charset=utf-8")
-			c.Status(http.StatusOK)
-			_, _ = c.Writer.Write(renderShell(indexPath, cfg.ThemeDir != ""))
+			c.String(http.StatusServiceUnavailable, missingWebPage)
 		})
-	}
-	// Kept where a missing theme file can reach it: gin cannot jump to NoRoute from a handler, and
-	// the static mount's own fallback read engine.noRoute before it was set.
-	shellHandler = shell
-	r.NoRoute(shell)
+	})
 }
 
-// serveShell writes the single-page shell, whichever build is present.
+// serveShell writes the single-page shell.
 //
 // A page route is answered with the same document no matter how deep the path goes: the app reads
-// the address bar itself. The self-built frontend wins when it exists; otherwise the Folo build is
-// served with the theme layer injected.
+// the address bar itself.
 func serveShell(c *gin.Context, cfg *config.Config) {
 	if cfg.AppDir != "" {
 		indexPath := filepath.Join(cfg.AppDir, "index.html")
@@ -630,15 +522,8 @@ func serveShell(c *gin.Context, cfg *config.Config) {
 		}
 	}
 
-	indexPath := filepath.Join(cfg.WebDir, "index.html")
-	if _, err := os.Stat(indexPath); err != nil {
-		c.Header("Content-Type", "text/html; charset=utf-8")
-		c.String(http.StatusServiceUnavailable, missingWebPage)
-		return
-	}
 	c.Header("Content-Type", "text/html; charset=utf-8")
-	c.Status(http.StatusOK)
-	_, _ = c.Writer.Write(renderShell(indexPath, cfg.ThemeDir != ""))
+	c.String(http.StatusServiceUnavailable, missingWebPage)
 }
 
 // isAPICall reports whether the request is a program asking for data rather than a page.
@@ -712,7 +597,7 @@ func serveBuildFile(c *gin.Context, webDir, urlPath string) bool {
 		return false
 	}
 
-	// index.html is handled by the shell path so the theme links are injected.
+	// index.html is handled by the shell path.
 	if filepath.Base(abs) == "index.html" {
 		return false
 	}
@@ -743,16 +628,16 @@ func serveStaticFile(c *gin.Context, abs string, info os.FileInfo) {
 	http.ServeContent(c.Writer, c.Request, filepath.Base(abs), info.ModTime(), f)
 }
 
-// gzipStatic compresses the static build and theme files on the way out.
+// gzipStatic compresses the static build files on the way out.
 //
 // The reverse proxy in front of a deployment usually compresses already, and this middleware is
 // for the case where it does not: the main bundle is 478 KB uncompressed and 140 KB compressed,
 // which is most of a first paint on a mobile connection.
 //
-// It only applies to the two directories this binary serves from disk, and the decision is made
-// before the handler writes anything, because a compressed response cannot be assembled after the
-// headers are gone. The Content-Length the handler set is dropped for that reason: the compressed
-// length is not known until the last byte, and a wrong length truncates the body.
+// It only applies to the directory this binary serves from disk, and the decision is made before
+// the handler writes anything, because a compressed response cannot be assembled after the headers
+// are gone. The Content-Length the handler set is dropped for that reason: the compressed length
+// is not known until the last byte, and a wrong length truncates the body.
 func gzipStatic() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Request.URL.Path
@@ -889,12 +774,11 @@ func acceptsGzip(header string) bool {
 
 // staticAssetPath reports whether a path belongs to a directory served from disk.
 func staticAssetPath(path string) bool {
-	return path == "/theme" || strings.HasPrefix(path, "/theme/") ||
-		path == "/assets" || strings.HasPrefix(path, "/assets/")
+	return path == "/assets" || strings.HasPrefix(path, "/assets/")
 }
 
 // minCompressSize is where gzip starts to pay. Below it the framing and the gzip dictionary cost
-// more than the body they replace, and a theme file is often a few hundred bytes.
+// more than the body they replace, and a static asset is often a few hundred bytes.
 const minCompressSize = 1024
 
 // compressibleTypes are the build artifacts worth gzipping. Pictures, fonts and the icon proxy's
@@ -935,8 +819,7 @@ func compressible(contentType string) bool {
 //     routes get the shell.
 //
 // `dir` is the directory the build produced; empty means there is nothing to serve from disk. The
-// shell itself is the caller's: the self-built frontend is written as-is, while the Folo build gets
-// the theme injected.
+// shell itself is the caller's.
 func serveFallback(c *gin.Context, dir string, writeShell func(*gin.Context)) {
 	path := c.Request.URL.Path
 
@@ -964,15 +847,14 @@ func serveFallback(c *gin.Context, dir string, writeShell func(*gin.Context)) {
 	writeShell(c)
 }
 
-// mountApp serves the self-built frontend.
+// mountApp serves the frontend build.
 //
-// It has no theme layer to inject: the app compiles its own design tokens and styles into the
-// bundle, so the shell it ships is served untouched. The Folo theme package under /theme is
-// unrelated to it and stays in place only for the fallback renderer.
+// The app compiles its own design tokens and styles into the bundle, so the shell it ships is
+// served untouched.
 func mountApp(r *gin.Engine, appDir string) {
 	indexPath := filepath.Join(appDir, "index.html")
 
-	shell := func(c *gin.Context) {
+	r.NoRoute(func(c *gin.Context) {
 		serveFallback(c, appDir, func(c *gin.Context) {
 			c.Header("Content-Type", "text/html; charset=utf-8")
 			c.Status(http.StatusOK)
@@ -980,12 +862,7 @@ func mountApp(r *gin.Engine, appDir string) {
 				_, _ = c.Writer.Write(raw)
 			}
 		})
-	}
-	// A missing theme file reaches the shell through this value; gin cannot jump to NoRoute from a
-	// handler, and reading engine.noRoute at mount time returns nothing, because the field is
-	// assigned by the very call below.
-	shellHandler = shell
-	r.NoRoute(shell)
+	})
 }
 
 // missingWebPage explains a missing build instead of showing a blank screen.
@@ -998,36 +875,7 @@ h1{margin:0 0 10px;font-size:20px}p{margin:0 0 12px;color:#525252}
 code{background:#f7f7f7;padding:1px 5px;border-radius:5px;font:12.5px ui-monospace,monospace}</style>
 </head><body><div class="c">
 <h1>缺少前端构建</h1>
-<p>接口在运行，但 web 目录里没有找到 <code>index.html</code>。</p>
-<p>构建兼容前端产物并把 <code>HARK_WEB_DIR</code> 指向它，或使用自带构建的镜像。</p>
+<p>接口在运行，但 webapp/dist 目录里没有找到 <code>index.html</code>。</p>
+<p>在 <code>webapp/</code> 运行 <code>npm run build</code>，或使用自带构建的镜像。</p>
 <p>账号页面仍然可用：<a href="/setup">/setup</a></p>
 </div></body></html>`
-
-// renderShell reads the built index.html and appends the theme links.
-func renderShell(indexPath string, theme bool) []byte {
-	raw, err := os.ReadFile(indexPath)
-	if err != nil {
-		return []byte(missingWebPage)
-	}
-	if !theme {
-		return raw
-	}
-	// Appended before </head> so the theme rules load after the app's own stylesheet and win
-	// without !important wherever specificity allows.
-	// Stylesheets first so the first paint already carries the theme, then the scripts in dependency
-	// order: contracts defines the DOM contract, the modules read it, theme.js drives them.
-	inject := `<link rel="stylesheet" href="/theme/tokens.css">` +
-		`<link rel="stylesheet" href="/theme/layout.css">` +
-		`<link rel="stylesheet" href="/theme/components.css">` +
-		`<script defer src="/theme/contracts.js"></script>` +
-		`<script defer src="/theme/layout.js"></script>` +
-		`<script defer src="/theme/nav.js"></script>` +
-		`<script defer src="/theme/session.js"></script>` +
-		`<script defer src="/theme/content.js"></script>` +
-		`<script defer src="/theme/theme.js"></script>`
-	html := string(raw)
-	if idx := strings.LastIndex(html, "</head>"); idx >= 0 {
-		return []byte(html[:idx] + inject + html[idx:])
-	}
-	return raw
-}

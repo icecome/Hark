@@ -131,13 +131,13 @@ func TestGzipStaticSkipsTrivialBodies(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(gzipStatic())
-	r.GET("/theme/tiny.svg", func(c *gin.Context) {
+	r.GET("/assets/tiny.svg", func(c *gin.Context) {
 		c.Header("Content-Type", "image/svg+xml")
 		c.Status(http.StatusOK)
 		_, _ = c.Writer.WriteString("<svg/>")
 	})
 
-	req := httptest.NewRequest(http.MethodGet, "/theme/tiny.svg", nil)
+	req := httptest.NewRequest(http.MethodGet, "/assets/tiny.svg", nil)
 	req.Header.Set("Accept-Encoding", "gzip")
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)

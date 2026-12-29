@@ -1,7 +1,7 @@
 // Package feedtext normalises the HTML that feeds put in their text fields.
 //
 // A feed's `description` is HTML in practice — CDATA-wrapped paragraphs, links, entities — even
-// though the format calls it text. The renderer treats `description` as Markdown, so passing HTML
+// though the format calls it text. Compatibility clients treat `description` as Markdown, so passing HTML
 // through verbatim shows the raw tags as literal text ("<p>Article URL: <a href=...>"). Feeds that
 // ship their whole article in `content:encoded` are the same shape and want the opposite handling:
 // there the tags are meant to be rendered, not escaped.
@@ -34,7 +34,7 @@ var hiddenTags = map[string]bool{
 // ToText turns an HTML fragment into plain text suitable for a Markdown renderer.
 //
 // The result keeps paragraph breaks (as newlines) and link text (as bare text) but no markup, so
-// the renderer escapes nothing and shows no tags. Inline tags such as <b> and <a> simply
+// compatibility clients escape nothing and show tags literally. Inline tags such as <b> and <a> simply
 // disappear, which loses emphasis — acceptable for a summary line, and the reading pane has the
 // full article.
 //
