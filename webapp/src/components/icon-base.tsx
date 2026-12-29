@@ -1,10 +1,11 @@
 /**
- * One SF Symbol: the symbol's own viewBox plus the inner SVG markup extracted from
- * `sf-symbols-lib` by `scripts/icons.mjs`.
+ * One Remix Icon glyph: the shared 24x24 grid plus the inner SVG markup extracted from
+ * `remixicon` by `scripts/icons.mjs`.
  *
- * Symbols are monochrome outlines filled with `currentColor`. Each keeps its own bounding box, so
- * a wide glyph (tray, folder) keeps its proportions inside the square box a control reserves for
- * it; the default `preserveAspectRatio` centres it instead of stretching it.
+ * Every glyph is drawn on the same 24x24 grid at one optical line weight and filled with
+ * `currentColor`. Rendering each glyph directly on that grid keeps naturally small glyphs
+ * (plus, chevron, xmark) at their intended size next to wide glyphs (tray, folder) and needs
+ * no per-symbol rescaling.
  *
  * The markup is injected with `dangerouslySetInnerHTML` because parsing dozens of path strings
  * into JSX elements at every render would be pointless work for static data generated in-repo.
@@ -22,8 +23,10 @@ export interface GlyphProps {
   "aria-hidden"?: boolean
 }
 
-/** Builds an icon component from one vendored SF Symbol. */
+/** Builds an icon component from one vendored Remix Icon glyph. */
 export function createGlyph(displayName: string, source: GlyphSource) {
+  const body = source.body
+
   function Icon({ size = 16, className }: GlyphProps) {
     return (
       <svg
@@ -35,7 +38,7 @@ export function createGlyph(displayName: string, source: GlyphSource) {
         className={className}
         aria-hidden="true"
         focusable="false"
-        dangerouslySetInnerHTML={{ __html: source.body }}
+        dangerouslySetInnerHTML={{ __html: body }}
       />
     )
   }

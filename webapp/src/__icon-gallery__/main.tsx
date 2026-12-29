@@ -41,15 +41,15 @@ const NAV = [
 
 const VIEWS = [
   { icon: "IconLayers", label: "全部" },
-  { icon: "IconText", label: "文章" },
+  { icon: "IconArticle", label: "文章" },
   { icon: "IconSocial", label: "社交" },
   { icon: "IconImage", label: "图片" },
   { icon: "IconVideo", label: "视频" },
 ]
 
 const ENTRIES = [
-  { title: "新的图标体系落地了", sub: "一套单色、各自边界框的 SF Symbols 图标集", unread: true, starred: false },
-  { title: "SF Symbols 的两种状态", sub: "空心与实心共用同一轮廓", unread: true, starred: true },
+  { title: "新的图标体系落地了", sub: "一套单色、统一 24x24 网格的 Remix Icon 图标集", unread: true, starred: false },
+  { title: "Remix Icon 的两种状态", sub: "线框与实心共用同一轮廓", unread: true, starred: true },
   { title: "已读与未读一眼可分", sub: "实心点表示未读，空心环表示已读", unread: false, starred: false },
 ]
 
@@ -134,8 +134,10 @@ function Shell() {
           <span className="icon-btn">{icon("IconArrowLeft", 16)}</span>
           <span className="reader-title">新的图标体系落地了</span>
           <span className="icon-btn">{icon("IconStar", 16)}</span>
-          <span className="icon-btn">{icon("IconExternal", 16)}</span>
           <span className="icon-btn">{icon("IconText", 16)}</span>
+          <span className="icon-btn">{icon("IconOpenInBrowser", 16)}</span>
+          <span className="icon-btn">{icon("IconMarkRead", 16)}</span>
+          <span className="icon-btn">{icon("IconShare", 16)}</span>
         </div>
         <p className="reader-body">
           细笔画在灰底上保持开放的字形；实心态在同一轮廓上填满。选择状态不改变形状，只改变重量，所以切换时布局不会跳动。

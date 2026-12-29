@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Renders every glyph in `sf-symbols.tsx` to a standalone HTML sheet for visual review.
+ * Renders every glyph in `remix-icons.tsx` to a standalone HTML sheet for visual review.
  *
  * Why: judging the set at 12-20px cannot be made from path data. Open the written file in a
  * browser (or screenshot it) and look at the row at each size.
@@ -18,14 +18,14 @@ import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
-const SOURCE = resolve(ROOT, "webapp", "src", "components", "sf-symbols.tsx")
+const SOURCE = resolve(ROOT, "webapp", "src", "components", "remix-icons.tsx")
 const OUT = resolve(ROOT, process.argv[2] ?? ".iconwork/preview.html")
 
 const source = readFileSync(SOURCE, "utf8")
 
-// Each export is `createGlyph("Name", { viewBox: "...", body: '<g>...</g>' })`. The body uses
+// Each export is `createGlyph("Name", { viewBox: "...", body: '<path .../>' })`. The body uses
 // single quotes because every path in the vendored set does.
-const SYMBOL = /export const (SF\w+) = createGlyph\("(\w+)", \{\s*viewBox: "([^"]+)",\s*body: '([^']+)',\s*\}\)/g
+const SYMBOL = /export const (Ri\w+) = createGlyph\("(\w+)", \{\s*viewBox: "([^"]+)",\s*body: '([^']+)',\s*\}\)/g
 
 const glyphs = [...source.matchAll(SYMBOL)].map(([, name, label, viewBox, body]) => ({
   name,
@@ -58,7 +58,7 @@ const html = `<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>Hark icon sheet — SF Symbols, monochrome</title>
+<title>Hark icon sheet — Remix Icon, monochrome</title>
 <style>
   :root { color-scheme: light dark; --ink:#1d1d1f; --dim:#6e6e73; --line:rgb(0 0 0 / .08); --bg:#fff; --bg2:#f5f5f7; }
   @media (prefers-color-scheme: dark) {
@@ -80,10 +80,10 @@ const html = `<!doctype html>
 </style>
 </head>
 <body>
-<h1>图标对照表 · SF Symbols · monochrome</h1>
-<p class="note">${glyphs.length} 个 symbol。每行是同一 symbol 在 13 / 16 / 20 / 28px 下的样子，下方小字是该 symbol 自带的 viewBox。生成自 <code>webapp/src/components/sf-symbols.tsx</code>。</p>
+<h1>图标对照表 · Remix Icon · monochrome</h1>
+<p class="note">${glyphs.length} 个 glyph。每行是同一 glyph 在 13 / 16 / 20 / 28px 下的样子，下方小字是统一的 viewBox。生成自 <code>webapp/src/components/remix-icons.tsx</code>。</p>
 <table>
-<thead><tr><th>symbol</th><th>13</th><th>16</th><th>20</th><th>28</th></tr></thead>
+<thead><tr><th>glyph</th><th>13</th><th>16</th><th>20</th><th>28</th></tr></thead>
 <tbody>
 ${rows}
 </tbody>
