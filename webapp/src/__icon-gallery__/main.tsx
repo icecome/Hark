@@ -3,7 +3,7 @@
  * esbuild at this file, mounts the real icon components and writes one static page.
  *
  * Why a build rather than hand-written markup: the gallery has to render the components this repo
- * actually ships, including the star's filled state and the `evenodd` fill rule. A hand-written
+ * actually ships, including the star's filled state and each symbol's own viewBox. A hand-written
  * sheet of <path> tags would prove nothing about what the app renders.
  *
  * It also composites a mock of the shell — rail, list, reader bar, context menu — because a glyph
@@ -48,8 +48,8 @@ const VIEWS = [
 ]
 
 const ENTRIES = [
-  { title: "新的图标体系落地了", sub: "一个圆角、细笔画、可切实心的图标集", unread: true, starred: false },
-  { title: "Material Symbols Rounded 的两种状态", sub: "线态与实心态共用同一轮廓", unread: true, starred: true },
+  { title: "新的图标体系落地了", sub: "一套单色、各自边界框的 SF Symbols 图标集", unread: true, starred: false },
+  { title: "SF Symbols 的两种状态", sub: "空心与实心共用同一轮廓", unread: true, starred: true },
   { title: "已读与未读一眼可分", sub: "实心点表示未读，空心环表示已读", unread: false, starred: false },
 ]
 
@@ -203,7 +203,7 @@ createRoot(document.getElementById("root")!).render(
       <h1>图标画廊</h1>
       <p className="note">
         下面是仓库里真实的图标组件（<code>webapp/src/components/icons.tsx</code>），不是手抄的 SVG。
-        上半部分是壳层的合成图，下半部分是逐个尺寸与两种状态的对照表。
+        上半部分是壳层的合成图，下半部分是逐个尺寸的对照表。
       </p>
     </header>
     <Shell />

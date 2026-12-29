@@ -2,12 +2,11 @@
 /**
  * Inspects the running instance with a real browser and prints a measurement report.
  *
- * Written because guessing at the renderer's DOM cost several wrong fixes: every layout rule in
- * theme/ keys off a structure that has to be measured, not assumed. The script logs in, walks the
- * layout, and reports the numbers the styles depend on — box sizes, positions, computed display and
- * any theme markers present.
+ * Written because guessing at the DOM cost several wrong fixes: layout rules key off a structure
+ * that has to be measured, not assumed. The script logs in, walks the layout, and reports the
+ * numbers the styles depend on — box sizes, positions and computed display.
  *
- * Playwright is only installed in the Folo checkout, so it is resolved from there.
+ * Playwright is not a project dependency; point PLAYWRIGHT_HOME at a checkout that has it.
  *
  *   node scripts/inspect.mjs                    # layout report
  *   node scripts/inspect.mjs --route /discover  # a different page
@@ -76,7 +75,7 @@ const report = await page.evaluate((sel) => {
       tag: el.tagName,
       id: el.id || undefined,
       cls: (el.className || "").toString().split(/\s+/).filter(Boolean).slice(0, 4).join(" ") || undefined,
-      marker: el.getAttribute("data-hk-col") || (el.hasAttribute("data-hk-shell") ? "shell" : undefined),
+      glass: cs.backdropFilter && cs.backdropFilter !== "none" ? cs.backdropFilter : undefined,
       box: `${Math.round(rect.width)}x${Math.round(rect.height)}`,
       at: `${Math.round(rect.left)},${Math.round(rect.top)}`,
       display: cs.display,
@@ -91,11 +90,11 @@ const report = await page.evaluate((sel) => {
   const out = {
     title: document.title,
     viewport: `${window.innerWidth}x${window.innerHeight}`,
-    markers: {
-      shell: !!document.querySelector("[data-hk-shell]"),
-      cols: document.querySelectorAll("[data-hk-col]").length,
+    shell: {
+      app: !!document.querySelector(".app"),
+      mode: document.querySelector(".app")?.getAttribute("data-shell") || undefined,
     },
-    columns: [...document.querySelectorAll("[data-hk-col]")].map(describe),
+    columns: [...document.querySelectorAll(".rail, .pane, .reader")].map(describe),
   }
 
   if (sel) {

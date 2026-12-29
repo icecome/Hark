@@ -1,98 +1,103 @@
 /**
  * The icon set.
  *
- * Material Symbols Rounded, vendored in `./material-symbols` so the interface never depends on a
- * package or a webfont being reachable at runtime.
+ * SF Symbols, vendored in `./sf-symbols` so the interface never depends on a package or a webfont
+ * being reachable at runtime. The symbols are the ones Apple's Human Interface Guidelines
+ * recommend for these controls, drawn monochrome and filled with `currentColor`.
  *
  * --------------------------------------------------------------------------------------------
  * The rule that makes the set read as one family.
  * --------------------------------------------------------------------------------------------
- * Weight policy: filled, always
+ * One optical family, monochrome
  * --------------------------------------------------------------------------------------------
- * Every glyph renders as a weight-400 filled silhouette. A contour at 13-20px — the sizes every
- * control in this app uses — sits too light next to a 13px label and reads as thin. Filling the
- * shape gives the glyph the same visual mass as the text beside it, which is what makes the set
- * look deliberate rather than sketchy.
+ * Every glyph comes from the same SF Symbols family at the same monochrome treatment. A symbol
+ * keeps its own bounding box (the tray is wide, the chevron is narrow) and is centred inside the
+ * square box a control reserves for it, so proportions stay true at every size.
  *
- * State is carried by the container, not by the weight: a selected rail row or a chosen theme gets
- * the accent plate and the accent ink, and the glyph stays the same mass in both states. That is
- * why nothing shifts or jumps when a row turns on.
+ * State is carried two ways that always agree: the container shows the accent plate and ink, and
+ * a binary state icon switches from its outline SF Symbol to its filled SF Symbol counterpart
+ * (`filled` prop on `StateIconProps`). Both arms are drawn from the same Apple bounding box, so
+ * nothing jumps or resizes when the state flips. Toggles whose state is "acted" rather than "on"
+ * (mark read, copy, share, refresh) stay outline in one shape and only change colour on hover or
+ * active press, keeping the bar calm.
  *
- * The one exception is a state that means "this thing exists or does not": the star. `IconStar`
- * takes `filled`, and the two arms are the same drawing, so the box never changes size. Every other
- * glyph has no arm to switch, and there is no prop for asking.
- *
- * Corner radius is a property of the path, never of a `stroke-linejoin`: every corner in the
- * artwork is a curve, so a chevron at 12px has the same roundness as an inbox at 28px. There is no
- * stroke anywhere in the set — the weight comes from the outline being a closed, filled contour.
- *
- * Shape vocabulary, if a new glyph needs choosing:
- *   - circles for state (dot, ring, star, bookmark) — the roundest shapes available, and they
- *     carry the soft reading on their own
- *   - rounded-rect frames for containers (inbox, article, folder, image) — Material draws these on
- *     a 12% corner radius, close to Apple's continuous-corner look at icon sizes
- *   - open curves for actions (add, close, refresh) — no enclosed counter to read as hard
- *
- * Size ladder: 11 (flags) / 12 (caret, clear) / 14 (dense controls, table cells) / 16 (toolbar,
- * rail rows) / 20 (reader tools, empty states) / 24 (view row). A size off this ladder is a size
- * that reads as a mistake next to its neighbours.
+ * Size ladder: 11 (flags) / 12 (caret, clear) / 14 (dense controls, table cells) / 16 (rail rows,
+ * settings nav) / 20 (toolbar and reader tools). A size off this ladder is a size that reads as a
+ * mistake next to its neighbours.
  */
 
 import {
-  MSAdd,
-  MSArrowBack,
-  MSCheck,
-  MSChevronLeft,
-  MSChevronRight,
-  MSCircle,
-  MSCircleFill,
-  MSClose,
-  MSCopy,
-  MSDarkMode,
-  MSDelete,
-  MSDesktop,
-  MSDoneAll,
-  MSDownload,
-  MSEdit,
-  MSEditSquare,
-  MSFolder,
-  MSFolderOff,
-  MSFolderOpen,
-  MSForum,
-  MSImage,
-  MSInfo,
-  MSWarning,
-  MSInbox,
-  MSKeyboard,
-  MSLayers,
-  MSLightMode,
-  MSLink,
-  MSLock,
-  MSLogout,
-  MSMarkRead,
-  MSMarkUnread,
-  MSMenu,
-  MSMore,
-  MSMoveFile,
-  MSOpenInBrowser,
-  MSOpenInNew,
-  MSPerson,
-  MSPlay,
-  MSPlaylistAdd,
-  MSRefresh,
-  MSRss,
-  MSSearch,
-  MSSettings,
-  MSShare,
-  MSStar,
-  MSStarFill,
-  MSSubject,
-  MSTitle,
-  MSUnsubscribe,
-  MSUpload,
-  MSVideocam,
-  MSVisibilityOff,
-} from "./material-symbols"
+  SFArrowClockwiseCircle,
+  SFArrowDownDocument,
+  SFArrowForwardFolder,
+  SFArrowLeft,
+  SFArrowUpDocument,
+  SFArrowUpArrowDownCircle,
+  SFArrowUpArrowDownCircleFill,
+  SFArrowUpRightSquare,
+  SFBubbleLeftAndBubbleRight,
+  SFBubbleLeftAndBubbleRightFill,
+  SFCheckmark,
+  SFCheckmarkCircle,
+  SFCheckmarkCircleFill,
+  SFChevronLeft,
+  SFChevronRight,
+  SFCircle,
+  SFCircleFill,
+  SFDesktopcomputer,
+  SFDocumentOnDocument,
+  SFDotRadiowavesLeftAndRight,
+  SFEllipsis,
+  SFEnvelope,
+  SFEnvelopeOpen,
+  SFExclamationmarkTriangle,
+  SFEyeSlash,
+  SFFolder,
+  SFFolderBadgeMinus,
+  SFFolderFill,
+  SFGearshape,
+  SFGearshapeFill,
+  SFInfoCircle,
+  SFInfoCircleFill,
+  SFKeyboard,
+  SFKeyboardFill,
+  SFLine3Horizontal,
+  SFLink,
+  SFLock,
+  SFLockFill,
+  SFMagnifyingglass,
+  SFMinusCircle,
+  SFMoon,
+  SFMoonFill,
+  SFPencil,
+  SFPerson,
+  SFPersonFill,
+  SFPhoto,
+  SFPhotoFill,
+  SFPlayFill,
+  SFPlus,
+  SFRectanglePortraitAndArrowRight,
+  SFSafari,
+  SFSquare3Layers3d,
+  SFSquare3Layers3dMiddleFilled,
+  SFSquareAndArrowUp,
+  SFSquareAndPencil,
+  SFStar,
+  SFStarFill,
+  SFSunMax,
+  SFSunMaxFill,
+  SFTextAlignleft,
+  SFTextDocument,
+  SFTextDocumentFill,
+  SFTextBadgePlus,
+  SFTextformat,
+  SFTray,
+  SFTrayFill,
+  SFTrash,
+  SFVideo,
+  SFVideoFill,
+  SFXmark,
+} from "./sf-symbols"
 
 export interface IconProps {
   size?: number
@@ -100,7 +105,7 @@ export interface IconProps {
 }
 
 export interface StateIconProps extends IconProps {
-  /** A saved or starred entry. This is a state, not a weight, so it picks the filled variant. */
+  /** Selected / on state: render the filled arm of the SF Symbol pair. */
   filled?: boolean
 }
 
@@ -109,58 +114,75 @@ export interface StateIconProps extends IconProps {
  * API on purpose: a caller that owns the state (`read ? <IconMarkRead/> : <IconMarkUnread/>`) should
  * not also have to thread a boolean.
  */
-export const IconDot = ({ size = 16, className }: IconProps) => <MSCircleFill size={size} className={className} />;
-export const IconCircle = ({ size = 16, className }: IconProps) => <MSCircle size={size} className={className} />;
+export const IconDot = ({ size = 16, className }: IconProps) => <SFCircleFill size={size} className={className} />;
+export const IconCircle = ({ size = 16, className }: IconProps) => <SFCircle size={size} className={className} />;
 /** The one glyph with a state of its own: `filled` is the star, and the unfilled arm is the outline. */
 export const IconStar = ({ size = 16, className, filled = false }: StateIconProps) =>
-  filled ? <MSStarFill size={size} className={className} /> : <MSStar size={size} className={className} />;
-export const IconInbox = ({ size = 16, className }: IconProps) => <MSInbox size={size} className={className} />;
-export const IconSearch = ({ size = 16, className }: IconProps) => <MSSearch size={size} className={className} />;
-export const IconPlus = ({ size = 16, className }: IconProps) => <MSAdd size={size} className={className} />;
-export const IconRefresh = ({ size = 16, className }: IconProps) => <MSRefresh size={size} className={className} />;
-export const IconSettings = ({ size = 16, className }: IconProps) => <MSSettings size={size} className={className} />;
-export const IconChevronRight = ({ size = 16, className }: IconProps) => <MSChevronRight size={size} className={className} />;
-export const IconChevronLeft = ({ size = 16, className }: IconProps) => <MSChevronLeft size={size} className={className} />;
-export const IconArrowLeft = ({ size = 16, className }: IconProps) => <MSArrowBack size={size} className={className} />;
-export const IconExternal = ({ size = 16, className }: IconProps) => <MSOpenInNew size={size} className={className} />;
-export const IconOpenInBrowser = ({ size = 16, className }: IconProps) => <MSOpenInBrowser size={size} className={className} />;
-export const IconMenu = ({ size = 16, className }: IconProps) => <MSMenu size={size} className={className} />;
-export const IconX = ({ size = 16, className }: IconProps) => <MSClose size={size} className={className} />;
-export const IconLayers = ({ size = 16, className }: IconProps) => <MSLayers size={size} className={className} />;
-export const IconCheck = ({ size = 16, className }: IconProps) => <MSCheck size={size} className={className} />;
-export const IconDoneAll = ({ size = 16, className }: IconProps) => <MSDoneAll size={size} className={className} />;
-export const IconTrash = ({ size = 16, className }: IconProps) => <MSDelete size={size} className={className} />;
-export const IconPen = ({ size = 16, className }: IconProps) => <MSEdit size={size} className={className} />;
-export const IconEditSquare = ({ size = 16, className }: IconProps) => <MSEditSquare size={size} className={className} />;
-export const IconUpload = ({ size = 16, className }: IconProps) => <MSUpload size={size} className={className} />;
-export const IconDownload = ({ size = 16, className }: IconProps) => <MSDownload size={size} className={className} />;
-export const IconText = ({ size = 16, className }: IconProps) => <MSSubject size={size} className={className} />;
-export const IconSun = ({ size = 16, className }: IconProps) => <MSLightMode size={size} className={className} />;
-export const IconMoon = ({ size = 16, className }: IconProps) => <MSDarkMode size={size} className={className} />;
-export const IconMonitor = ({ size = 16, className }: IconProps) => <MSDesktop size={size} className={className} />;
-export const IconLogout = ({ size = 16, className }: IconProps) => <MSLogout size={size} className={className} />;
-export const IconRss = ({ size = 16, className }: IconProps) => <MSRss size={size} className={className} />;
-export const IconUser = ({ size = 16, className }: IconProps) => <MSPerson size={size} className={className} />;
-export const IconInfo = ({ size = 16, className }: IconProps) => <MSInfo size={size} className={className} />;
-export const IconWarning = ({ size = 14, className }: IconProps) => <MSWarning size={size} className={className} />;
-export const IconKeyboard = ({ size = 16, className }: IconProps) => <MSKeyboard size={size} className={className} />;
-export const IconImage = ({ size = 16, className }: IconProps) => <MSImage size={size} className={className} />;
-export const IconVideo = ({ size = 16, className }: IconProps) => <MSVideocam size={size} className={className} />;
-export const IconSocial = ({ size = 16, className }: IconProps) => <MSForum size={size} className={className} />;
-export const IconLock = ({ size = 16, className }: IconProps) => <MSLock size={size} className={className} />;
-export const IconEyeOff = ({ size = 16, className }: IconProps) => <MSVisibilityOff size={size} className={className} />;
-export const IconCopy = ({ size = 16, className }: IconProps) => <MSCopy size={size} className={className} />;
-export const IconFolder = ({ size = 16, className }: IconProps) => <MSFolder size={size} className={className} />;
-export const IconFolderOpen = ({ size = 16, className }: IconProps) => <MSFolderOpen size={size} className={className} />;
-export const IconFolderOff = ({ size = 16, className }: IconProps) => <MSFolderOff size={size} className={className} />;
-export const IconUnsubscribe = ({ size = 16, className }: IconProps) => <MSUnsubscribe size={size} className={className} />;
-export const IconMarkRead = ({ size = 16, className }: IconProps) => <MSMarkRead size={size} className={className} />;
-export const IconMarkUnread = ({ size = 16, className }: IconProps) => <MSMarkUnread size={size} className={className} />;
-export const IconLink = ({ size = 16, className }: IconProps) => <MSLink size={size} className={className} />;
-export const IconPlaylistAdd = ({ size = 16, className }: IconProps) => <MSPlaylistAdd size={size} className={className} />;
-export const IconPlay = ({ size = 16, className }: IconProps) => <MSPlay size={size} className={className} />;
-export const IconMoveFile = ({ size = 16, className }: IconProps) => <MSMoveFile size={size} className={className} />;
-export const IconMore = ({ size = 16, className }: IconProps) => <MSMore size={size} className={className} />;
-export const IconShare = ({ size = 16, className }: IconProps) => <MSShare size={size} className={className} />;
-/** 复制标题：字形本身就是「T」，比复用 content_copy 更能说明复制的是什么。 */
-export const IconTitle = ({ size = 16, className }: IconProps) => <MSTitle size={size} className={className} />;
+  filled ? <SFStarFill size={size} className={className} /> : <SFStar size={size} className={className} />;
+export const IconInbox = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFTrayFill size={size} className={className} /> : <SFTray size={size} className={className} />;
+export const IconSearch = ({ size = 16, className }: IconProps) => <SFMagnifyingglass size={size} className={className} />;
+export const IconPlus = ({ size = 16, className }: IconProps) => <SFPlus size={size} className={className} />;
+export const IconRefresh = ({ size = 16, className }: IconProps) => <SFArrowClockwiseCircle size={size} className={className} />;
+export const IconSettings = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFGearshapeFill size={size} className={className} /> : <SFGearshape size={size} className={className} />;
+export const IconChevronRight = ({ size = 16, className }: IconProps) => <SFChevronRight size={size} className={className} />;
+export const IconChevronLeft = ({ size = 16, className }: IconProps) => <SFChevronLeft size={size} className={className} />;
+export const IconArrowLeft = ({ size = 16, className }: IconProps) => <SFArrowLeft size={size} className={className} />;
+export const IconExternal = ({ size = 16, className }: IconProps) => <SFArrowUpRightSquare size={size} className={className} />;
+export const IconOpenInBrowser = ({ size = 16, className }: IconProps) => <SFSafari size={size} className={className} />;
+export const IconMenu = ({ size = 16, className }: IconProps) => <SFLine3Horizontal size={size} className={className} />;
+export const IconX = ({ size = 16, className }: IconProps) => <SFXmark size={size} className={className} />;
+export const IconLayers = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFSquare3Layers3dMiddleFilled size={size} className={className} /> : <SFSquare3Layers3d size={size} className={className} />;
+export const IconCheck = ({ size = 16, className }: IconProps) => <SFCheckmark size={size} className={className} />;
+export const IconDoneAll = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFCheckmarkCircleFill size={size} className={className} /> : <SFCheckmarkCircle size={size} className={className} />;
+export const IconTrash = ({ size = 16, className }: IconProps) => <SFTrash size={size} className={className} />;
+export const IconPen = ({ size = 16, className }: IconProps) => <SFPencil size={size} className={className} />;
+export const IconEditSquare = ({ size = 16, className }: IconProps) => <SFSquareAndPencil size={size} className={className} />;
+export const IconUpload = ({ size = 16, className }: IconProps) => <SFArrowUpDocument size={size} className={className} />;
+export const IconDownload = ({ size = 16, className }: IconProps) => <SFArrowDownDocument size={size} className={className} />;
+export const IconText = ({ size = 16, className }: IconProps) => <SFTextAlignleft size={size} className={className} />;
+export const IconArticle = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFTextDocumentFill size={size} className={className} /> : <SFTextDocument size={size} className={className} />;
+export const IconSun = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFSunMaxFill size={size} className={className} /> : <SFSunMax size={size} className={className} />;
+export const IconMoon = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFMoonFill size={size} className={className} /> : <SFMoon size={size} className={className} />;
+export const IconMonitor = ({ size = 16, className }: IconProps) => <SFDesktopcomputer size={size} className={className} />;
+export const IconLogout = ({ size = 16, className }: IconProps) => <SFRectanglePortraitAndArrowRight size={size} className={className} />;
+export const IconRss = ({ size = 16, className }: IconProps) => <SFDotRadiowavesLeftAndRight size={size} className={className} />;
+export const IconUser = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFPersonFill size={size} className={className} /> : <SFPerson size={size} className={className} />;
+export const IconInfo = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFInfoCircleFill size={size} className={className} /> : <SFInfoCircle size={size} className={className} />;
+export const IconWarning = ({ size = 14, className }: IconProps) => <SFExclamationmarkTriangle size={size} className={className} />;
+export const IconKeyboard = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFKeyboardFill size={size} className={className} /> : <SFKeyboard size={size} className={className} />;
+export const IconImage = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFPhotoFill size={size} className={className} /> : <SFPhoto size={size} className={className} />;
+export const IconVideo = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFVideoFill size={size} className={className} /> : <SFVideo size={size} className={className} />;
+export const IconSocial = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFBubbleLeftAndBubbleRightFill size={size} className={className} /> : <SFBubbleLeftAndBubbleRight size={size} className={className} />;
+export const IconLock = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFLockFill size={size} className={className} /> : <SFLock size={size} className={className} />;
+export const IconEyeOff = ({ size = 16, className }: IconProps) => <SFEyeSlash size={size} className={className} />;
+export const IconCopy = ({ size = 16, className }: IconProps) => <SFDocumentOnDocument size={size} className={className} />;
+export const IconFolder = ({ size = 16, className }: IconProps) => <SFFolder size={size} className={className} />;
+export const IconFolderOpen = ({ size = 16, className }: IconProps) => <SFFolderFill size={size} className={className} />;
+export const IconFolderOff = ({ size = 16, className }: IconProps) => <SFFolderBadgeMinus size={size} className={className} />;
+export const IconUnsubscribe = ({ size = 16, className }: IconProps) => <SFMinusCircle size={size} className={className} />;
+export const IconMarkRead = ({ size = 16, className }: IconProps) => <SFEnvelopeOpen size={size} className={className} />;
+export const IconMarkUnread = ({ size = 16, className }: IconProps) => <SFEnvelope size={size} className={className} />;
+export const IconLink = ({ size = 16, className }: IconProps) => <SFLink size={size} className={className} />;
+export const IconPlaylistAdd = ({ size = 16, className }: IconProps) => <SFTextBadgePlus size={size} className={className} />;
+export const IconPlay = ({ size = 16, className }: IconProps) => <SFPlayFill size={size} className={className} />;
+export const IconMoveFile = ({ size = 16, className }: IconProps) => <SFArrowForwardFolder size={size} className={className} />;
+export const IconMore = ({ size = 16, className }: IconProps) => <SFEllipsis size={size} className={className} />;
+export const IconShare = ({ size = 16, className }: IconProps) => <SFSquareAndArrowUp size={size} className={className} />;
+export const IconTransfer = ({ size = 16, className, filled = false }: StateIconProps) =>
+  filled ? <SFArrowUpArrowDownCircleFill size={size} className={className} /> : <SFArrowUpArrowDownCircle size={size} className={className} />;
+/** 复制标题：字形本身就是「T」，比复用文档图标更能说明复制的是什么。 */
+export const IconTitle = ({ size = 16, className }: IconProps) => <SFTextformat size={size} className={className} />;
